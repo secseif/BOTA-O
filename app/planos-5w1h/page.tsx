@@ -1,0 +1,490 @@
+'use client';
+
+import { useState, useEffect, useTransition } from 'react';
+import { MainLayout } from '@/components/MainLayout';
+import { Modal } from '@/components/Modal';
+import { 
+  Plus, 
+  Search, 
+  Filter, 
+  Edit2, 
+  Trash2,
+  ChevronLeft, 
+  ChevronRight,
+  CloudUpload,
+  X,
+  FileText,
+  Image as ImageIcon,
+  FileSpreadsheet,
+  Loader2
+} from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { TeamMember, initialTeam } from '@/lib/data';
+import { getActionPlans, createActionPlan, updateActionPlan, deleteActionPlan } from '@/app/actions/plans';
+
+export default function ActionPlansPage() {
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [plans, setPlans] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isPending, startTransition] = useTransition();
+  const [editingPlan, setEditingPlan] = useState<any | null>(null);
+  const [team, setTeam] = useState<TeamMember[]>([]);
+  const [selectedParticipants, setSelectedParticipants] = useState<string[]>([]);
+  const [attachments, setAttachments] = useState<File[]>([]);
+  const [searchTerm, setSearchTerm] = useState('');
+
+  const [formData, setFormData] = useState<any>({
+    what: '', why: '', where: '', when: '', who: '', how: '',
+    category: 'Geral', priority: 'MÉDIO', status: 'ABERTA', participants: []
+  });
+
+  const loadData = async () => {
+    setIsLoading(true);
+    try {
+      const data = await getActionPlans();
+      setPlans(data);
+      
+      // Load team
+      const savedTeam = localStorage.getItem('botacao_team');
+      if (savedTeam) {
+        setTeam(JSON.parse(savedTeam));
+      } else {
+        setTeam(initialTeam);
+      }
+    } catch (error) {
+      console.error('Error loading data:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      setAttachments(prev => [...prev, ...Array.from(e.target.files!)]);
+    }
+  };
+
+  const removeAttachment = (index: number) => {
+    setAttachments(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const toggleParticipant = (id: string) => {
+    setSelectedParticipants(prev => 
+      prev.includes(id) ? prev.filter(p => p !== id) : [...prev, id]
+    );
+  };
+
+  const handleSave = () => {
+    startTransition(async () => {
+      try {
+        if (editingPlan) {
+          await updateActionPlan(editingPlan.id, {
+            ...formData,
+            participants: selectedParticipants
+          });
+        } else {
+          await createActionPlan({
+            ...formData,
+            participants: selectedParticipants
+          });
+        }
+        await loadData();
+        closeModal();
+      } catch (error) {
+        console.error('Error saving plan:', error);
+      }
+    });
+  };
+
+  const openCreateModal = () => {
+    setEditingPlan(null);
+    setFormData({
+      what: '', why: '', where: '', when: '', who: '', how: '',
+      category: 'Geral', priority: 'MÉDIO', status: 'ABERTA', participants: []
+    });
+    setSelectedParticipants([]);
+    setAttachments([]);
+    setIsModalOpen(true);
+  };
+
+  const openEditModal = (plan: any) => {
+    setEditingPlan(plan);
+    setFormData(plan);
+    setSelectedParticipants(plan.participants || []);
+    setAttachments([]); // In a real app, we'd load existing attachments
+    setIsModalOpen(true);
+  };
+
+  const closeModal = () => {
+    setIsModalOpen(false);
+    setEditingPlan(null);
+  };
+
+  const handleDeletePlan = (id: string) => {
+    if (confirm('Tem certeza que deseja excluir este plano?')) {
+      startTransition(async () => {
+        try {
+          await deleteActionPlan(id);
+          await loadData();
+        } catch (error) {
+          console.error('Error deleting plan:', error);
+        }
+      });
+    }
+  };
+
+  const filteredPlans = (plans || []).filter(p => 
+    (p.what?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
+    (p.who?.name?.toLowerCase() || '').includes(searchTerm.toLowerCase())
+  );
+
+  const getFileIcon = (fileName: string) => {
+    const ext = fileName.split('.').pop()?.toLowerCase();
+    if (['jpg', 'jpeg', 'png', 'gif'].includes(ext!)) return <ImageIcon className="w-4 h-4" />;
+    if (['xls', 'xlsx', 'csv'].includes(ext!)) return <FileSpreadsheet className="w-4 h-4" />;
+    return <FileText className="w-4 h-4" />;
+  };
+
+  return (
+    <MainLayout>
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
+        <div>
+          <h2 className="text-[2.75rem] font-extrabold tracking-tight text-on-surface leading-none mb-2">Planos de Ação 5W1H</h2>
+          <p className="text-on-surface-variant text-sm max-w-2xl font-medium opacity-80">Gerencie, edite e feche os planos de ação gerados pelas rotas diárias.</p>
+        </div>
+        <button 
+          onClick={openCreateModal}
+          className="bg-primary-container text-on-primary-container px-6 py-2.5 rounded-lg font-semibold flex items-center gap-2 shadow-lg shadow-primary-container/20 hover:scale-[1.02] active:scale-[0.98] transition-all"
+        >
+          <Plus className="w-5 h-5" />
+          Novo Plano
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 mb-6">
+        <div className="md:col-span-8 relative">
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-outline" />
+          <input 
+            type="text" 
+            placeholder="Buscar por descrição ou líder..." 
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full bg-surface-container-low border-none rounded-xl py-4 pl-12 pr-4 text-on-surface placeholder:text-on-surface-variant/40 focus:ring-2 focus:ring-primary/30 transition-shadow"
+          />
+        </div>
+        <div className="md:col-span-4">
+          <button className="w-full h-full bg-surface-container-low hover:bg-surface-container border border-outline-variant/15 rounded-xl flex items-center justify-center gap-3 text-on-surface-variant font-medium transition-colors">
+            <Filter className="w-5 h-5" />
+            Filtrar Status
+          </button>
+        </div>
+      </div>
+
+      <div className="bg-surface-container-low rounded-2xl overflow-hidden shadow-xl border border-outline-variant/10">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-surface-container-high/50">
+                <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">O que (What)</th>
+                <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">Responsável (Who)</th>
+                <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">Data Limite (When)</th>
+                <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70 text-center">Prioridade</th>
+                <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70 text-center">Status</th>
+                <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70 text-right">Ações</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-outline-variant/5">
+              {isLoading ? (
+                <tr>
+                  <td colSpan={6} className="px-6 py-20 text-center">
+                    <div className="flex flex-col items-center gap-3">
+                      <Loader2 className="w-10 h-10 text-primary animate-spin" />
+                      <p className="text-on-surface-variant font-medium">Carregando planos do banco de dados...</p>
+                    </div>
+                  </td>
+                </tr>
+              ) : filteredPlans.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-6 py-20 text-center">
+                    <p className="text-on-surface-variant font-medium">Nenhum plano de ação encontrado.</p>
+                  </td>
+                </tr>
+              ) : (
+                filteredPlans.map((plan) => (
+                  <tr key={plan.id} className="hover:bg-primary-container/5 transition-colors group">
+                    <td className="px-6 py-5">
+                      <div className="flex items-center gap-3">
+                        <div className={cn(
+                          "w-1.5 h-1.5 rounded-full",
+                          plan.priority === 'URGENTE' ? "bg-error animate-pulse" : "bg-tertiary"
+                        )}></div>
+                        <span className="text-sm font-semibold text-on-surface">{plan.what}</span>
+                      </div>
+                    </td>
+                    <td className="px-6 py-5">
+                      <div className="flex items-center gap-2">
+                        <div className="w-7 h-7 rounded-full bg-surface-container-highest flex items-center justify-center text-[10px] font-bold text-primary overflow-hidden">
+                          {plan.who?.image ? (
+                            <img src={plan.who.image} alt="" className="w-full h-full object-cover" />
+                          ) : (
+                            plan.who?.name?.charAt(0) || '?'
+                          )}
+                        </div>
+                        <span className="text-sm text-on-surface-variant">{plan.who?.name || 'Não atribuído'}</span>
+                      </div>
+                    </td>
+                    <td className="px-6 py-5">
+                      <span className="text-sm font-mono text-on-surface-variant">
+                        {plan.when ? new Date(plan.when).toLocaleDateString('pt-BR') : '-'}
+                      </span>
+                    </td>
+                    <td className="px-6 py-5 text-center">
+                      <span className={cn(
+                        "inline-flex px-2 py-1 rounded text-[10px] font-black uppercase tracking-tighter",
+                        plan.priority === 'URGENTE' ? "bg-error-container/20 text-error" : "bg-primary-container/20 text-primary"
+                      )}>
+                        {plan.priority}
+                      </span>
+                    </td>
+                    <td className="px-6 py-5 text-center">
+                      <span className={cn(
+                        "inline-flex px-3 py-1 rounded-full text-[11px] font-bold uppercase",
+                        plan.status === 'CONCLUIDA' ? "bg-tertiary-container/20 text-tertiary" : 
+                        plan.status === 'EM_ANDAMENTO' ? "bg-blue-500/20 text-blue-400" :
+                        plan.status === 'ATRASADA' ? "bg-error-container/20 text-error" :
+                        "bg-surface-container-highest text-primary"
+                      )}>
+                        {plan.status.replace('_', ' ')}
+                      </span>
+                    </td>
+                    <td className="px-6 py-5 text-right">
+                      <div className="flex items-center justify-end gap-2">
+                        <button 
+                          onClick={() => openEditModal(plan)}
+                          disabled={isPending}
+                          className="text-on-surface-variant hover:text-primary transition-colors p-2 rounded-lg hover:bg-primary/10 disabled:opacity-50"
+                        >
+                          <Edit2 className="w-4 h-4" />
+                        </button>
+                        <button 
+                          onClick={() => handleDeletePlan(plan.id)}
+                          disabled={isPending}
+                          className="text-on-surface-variant hover:text-error transition-colors p-2 rounded-lg hover:bg-error/10 disabled:opacity-50"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+        <div className="px-6 py-4 bg-surface-container-high/30 border-t border-outline-variant/5 flex items-center justify-between">
+          <span className="text-xs text-on-surface-variant">Mostrando {filteredPlans.length} de {plans.length} planos ativos</span>
+          <div className="flex gap-2">
+            <button className="p-1 rounded bg-surface-container hover:bg-surface-container-highest disabled:opacity-30">
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button className="p-1 rounded bg-surface-container hover:bg-surface-container-highest">
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <Modal 
+        isOpen={isModalOpen} 
+        onClose={closeModal} 
+        title={editingPlan ? "Editar Plano 5W1H" : "Novo Plano 5W1H"}
+      >
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <label className="block text-sm font-semibold text-white/70 mb-2">O Que? (What)</label>
+              <input 
+                type="text" 
+                className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none" 
+                placeholder="Ex: Vazamento de óleo" 
+                value={formData.what}
+                onChange={(e) => setFormData({...formData, what: e.target.value})}
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-white/70 mb-2">Por Que? (Why)</label>
+              <input 
+                type="text" 
+                className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none" 
+                placeholder="Desgaste na junta" 
+                value={formData.why}
+                onChange={(e) => setFormData({...formData, why: e.target.value})}
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-white/70 mb-2">Status</label>
+              <select 
+                className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none appearance-none cursor-pointer"
+                value={formData.status}
+                onChange={(e) => setFormData({...formData, status: e.target.value})}
+              >
+                <option value="ABERTA" className="bg-[#0f1115]">ABERTA</option>
+                <option value="EM_ANDAMENTO" className="bg-[#0f1115]">EM ANDAMENTO</option>
+                <option value="CONCLUIDA" className="bg-[#0f1115]">CONCLUIDA</option>
+                <option value="ATRASADA" className="bg-[#0f1115]">ATRASADA</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <label className="block text-sm font-semibold text-white/70 mb-2">Líder Responsável (Owner)</label>
+              <div className="relative">
+                <select 
+                  className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none appearance-none cursor-pointer"
+                  value={team.find(m => m.name === formData.who)?.id || ''}
+                  onChange={(e) => {
+                    const member = team.find(m => m.id === e.target.value);
+                    if (member) setFormData({...formData, who: member.name});
+                  }}
+                >
+                  <option value="" className="bg-[#0f1115]">Selecione o Líder</option>
+                  {team.filter(m => m.position === 'Líder').map(member => (
+                    <option key={member.id} value={member.id} className="bg-[#0f1115]">{member.name}</option>
+                  ))}
+                </select>
+                <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-white/40">
+                  <Plus className="w-4 h-4 rotate-45" />
+                </div>
+              </div>
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-white/70 mb-2">Onde? (Where)</label>
+              <input 
+                type="text" 
+                className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none" 
+                placeholder="Setor / Máquina" 
+                value={formData.where}
+                onChange={(e) => setFormData({...formData, where: e.target.value})}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold text-white/70 mb-2">Quem mais participará? (Who)</label>
+            <div className="bg-black/40 border border-white/10 rounded-xl p-2 max-h-48 overflow-y-auto custom-scrollbar space-y-1">
+              {team.length === 0 ? (
+                <div className="p-4 text-center text-white/20 text-xs italic">Nenhum membro cadastrado</div>
+              ) : (
+                team.map(member => (
+                  <label key={member.id} className="flex items-center gap-3 cursor-pointer hover:bg-white/5 p-3 rounded-lg transition-colors">
+                    <div className={cn(
+                      "w-5 h-5 rounded border flex items-center justify-center transition-all",
+                      selectedParticipants.includes(member.id) 
+                        ? "bg-primary border-primary" 
+                        : "border-white/20 bg-transparent"
+                    )}>
+                      {selectedParticipants.includes(member.id) && <Plus className="w-3 h-3 text-white" />}
+                    </div>
+                    <input 
+                      type="checkbox" 
+                      className="hidden"
+                      checked={selectedParticipants.includes(member.id)}
+                      onChange={() => toggleParticipant(member.id)}
+                    />
+                    <div className="flex flex-col">
+                      <span className="text-sm font-medium text-white/90">{member.name}</span>
+                      <span className="text-[10px] text-white/40 uppercase tracking-wider">{member.position}</span>
+                    </div>
+                  </label>
+                ))
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <label className="block text-sm font-semibold text-white/70 mb-2">Quando? (When)</label>
+              <input 
+                type="date" 
+                className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none [color-scheme:dark]" 
+                value={formData.when}
+                onChange={(e) => setFormData({...formData, when: e.target.value})}
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-white/70 mb-2">Como? (How)</label>
+              <input 
+                type="text" 
+                className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none" 
+                placeholder="Ação a ser tomada" 
+                value={formData.how}
+                onChange={(e) => setFormData({...formData, how: e.target.value})}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold text-white/70 mb-2">Anexar Evidência (Foto/Arquivo)</label>
+            <div className="flex items-center gap-4">
+              <div className="relative flex-1 group">
+                <input 
+                  type="file" 
+                  multiple 
+                  onChange={handleFileChange}
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+                  accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg"
+                />
+                <div className="bg-black/40 border border-white/10 rounded-xl p-4 flex items-center justify-between group-hover:bg-white/5 transition-colors">
+                  <span className="text-sm text-white/40">
+                    {attachments.length === 0 ? "Nenhum ficheiro selecionado" : `${attachments.length} ficheiro(s) selecionado(s)`}
+                  </span>
+                  <button className="bg-white/5 px-4 py-1.5 rounded-lg text-xs font-bold text-white/60 group-hover:text-white transition-colors">
+                    Escolher ficheiro
+                  </button>
+                </div>
+              </div>
+              <div className="bg-black/40 border border-white/10 p-4 rounded-xl text-white/60 hover:text-white hover:bg-white/5 transition-all cursor-pointer group">
+                <ImageIcon className="w-6 h-6 group-hover:scale-110 transition-transform" />
+              </div>
+            </div>
+            {attachments.length > 0 && (
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {attachments.map((file, index) => (
+                  <div key={index} className="flex items-center justify-between bg-white/5 p-3 rounded-xl border border-white/5 group">
+                    <div className="flex items-center gap-3 overflow-hidden">
+                      <div className="text-primary">{getFileIcon(file.name)}</div>
+                      <span className="text-xs text-white/70 truncate max-w-[150px]">{file.name}</span>
+                    </div>
+                    <button onClick={() => removeAttachment(index)} className="text-white/40 hover:text-error transition-colors p-1">
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="pt-4 flex justify-end gap-4">
+            <button 
+              onClick={closeModal}
+              className="px-8 py-3 text-sm font-bold text-white/60 hover:text-white bg-white/5 rounded-xl transition-all"
+            >
+              Cancelar
+            </button>
+            <button 
+              onClick={handleSave}
+              className="bg-[#2563eb] hover:bg-[#1d4ed8] text-white px-8 py-3 rounded-xl font-bold shadow-lg shadow-blue-500/20 transition-all active:scale-95"
+            >
+              {editingPlan ? "Salvar Alterações" : "Salvar Plano"}
+            </button>
+          </div>
+        </div>
+      </Modal>
+    </MainLayout>
+  );
+}
