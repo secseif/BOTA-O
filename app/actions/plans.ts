@@ -14,9 +14,13 @@ export async function getActionPlans() {
       select: { organizationId: true }
     })
 
+    // Busca planos da organização do usuário OU planos sem organização (legado)
     return await prisma.actionPlan.findMany({
       where: {
-        organizationId: user?.organizationId
+        OR: [
+          { organizationId: user?.organizationId },
+          { organizationId: null }
+        ]
       },
       orderBy: { createdAt: 'desc' },
       include: {
@@ -36,17 +40,39 @@ export async function createActionPlan(data: any) {
   if (!session?.user) throw new Error('Não autorizado')
 
   try {
-    const user = await prisma.user.findUnique({
+    let user = await prisma.user.findUnique({
       where: { id: session.user.id },
-      select: { organizationId: true }
+      select: { organizationId: true, id: true }
     })
+
+    // Se o usuário não tiver organização, cria uma padrão
+    if (!user?.organizationId) {
+      const org = await prisma.organization.create({
+        data: {
+          name: 'Minha Organização',
+          slug: `org-${user?.id || 'default'}`
+        }
+      })
+      
+      await prisma.user.update({
+        where: { id: session.user.id },
+        data: { organizationId: org.id }
+      })
+      
+      user = { ...user!, organizationId: org.id }
+    }
+
+    const planDate = data.when ? new Date(data.when) : new Date()
+    if (isNaN(planDate.getTime())) {
+      throw new Error('Data inválida')
+    }
 
     const plan = await prisma.actionPlan.create({
       data: {
         what: data.what,
         why: data.why,
         where: data.where,
-        when: new Date(data.when),
+        when: planDate,
         how: data.how,
         category: data.category || 'Geral',
         status: data.status || 'ABERTA',
@@ -66,7 +92,7 @@ export async function createActionPlan(data: any) {
     return { success: true, plan }
   } catch (error) {
     console.error('Error creating plan:', error)
-    return { error: 'Falha ao criar plano' }
+    return { error: error instanceof Error ? error.message : 'Falha ao criar plano' }
   }
 }
 
@@ -75,6 +101,11 @@ export async function updateActionPlan(id: string, data: any) {
   if (!session?.user) throw new Error('Não autorizado')
 
   try {
+    const user = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { organizationId: true }
+    })
+
     const oldPlan = await prisma.actionPlan.findUnique({ where: { id } })
     const plan = await prisma.actionPlan.update({
       where: { id },
@@ -92,6 +123,7 @@ export async function updateActionPlan(id: string, data: any) {
         risk: data.risk,
         participants: data.participants,
         attachments: data.attachments,
+        organizationId: oldPlan?.organizationId || user?.organizationId,
         completedAt: data.status === 'CONCLUIDA' && oldPlan?.status !== 'CONCLUIDA' ? new Date() : (data.status !== 'CONCLUIDA' ? null : oldPlan?.completedAt)
       }
     })
