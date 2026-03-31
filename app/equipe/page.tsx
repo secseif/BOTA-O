@@ -20,11 +20,9 @@ import {
 import { cn } from '@/lib/utils';
 import { initialTeam, TeamMember, Role, TEAM_POSITIONS } from '@/lib/data';
 import { FormattedDate } from '@/components/FormattedDate';
-import { getTeamStats } from '@/app/actions/stats';
 
 export default function TeamPage() {
   const [team, setTeam] = useState<TeamMember[]>([]);
-  const [teamStats, setTeamStats] = useState<any[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<TeamMember | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -55,7 +53,7 @@ export default function TeamPage() {
   };
 
   useEffect(() => {
-    const loadTeam = async () => {
+    const loadTeam = () => {
       const savedTeam = localStorage.getItem('botacao_team');
       if (savedTeam) {
         setTeam(JSON.parse(savedTeam));
@@ -63,11 +61,9 @@ export default function TeamPage() {
         setTeam(initialTeam);
         localStorage.setItem('botacao_team', JSON.stringify(initialTeam));
       }
-      
-      const stats = await getTeamStats();
-      setTeamStats(stats);
     };
-    loadTeam();
+    const timer = setTimeout(loadTeam, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   const saveTeam = (newTeam: TeamMember[]) => {
@@ -146,37 +142,6 @@ export default function TeamPage() {
           Cadastrar Membro
         </button>
       </div>
-
-      {teamStats.length > 0 && (
-        <div className="mb-8 space-y-4">
-          <h3 className="text-xs font-bold uppercase tracking-widest text-white/40 px-1">Desempenho por Equipe (Concluídas)</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {teamStats.filter(s => s.year > 0 || s.role === 'OPERADOR_I').map((stat, i) => (
-              <div key={i} className="bg-[#0f1115] p-4 rounded-2xl border border-white/5 hover:border-blue-600/20 transition-all">
-                <div className="flex items-center justify-between mb-3">
-                  <span className="text-xs font-black text-blue-500 uppercase tracking-tighter">{stat.role.replace('_', ' ')}</span>
-                  <div className="flex gap-2">
-                    <span className="text-[10px] font-bold text-white/20">Total Ano: {stat.year}</span>
-                  </div>
-                </div>
-                <div className="grid grid-cols-4 gap-2">
-                  {[
-                    { label: 'Hoje', val: stat.today },
-                    { label: 'Sem', val: stat.week },
-                    { label: 'Mês', val: stat.month },
-                    { label: '3M', val: stat.threeMonths }
-                  ].map((item, j) => (
-                    <div key={j} className="flex flex-col items-center p-2 bg-white/5 rounded-xl">
-                      <span className="text-[8px] font-bold text-white/40 uppercase">{item.label}</span>
-                      <span className="text-sm font-black text-white">{item.val}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
 
       <div className="relative mb-6">
         <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/20" />

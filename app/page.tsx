@@ -8,5 +8,5 @@ export default async function Page() {
     redirect('/login');
   }
   
-  redirect('/dashboard');
+  redirect('/planos-5w1h');
 }
