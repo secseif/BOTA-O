@@ -58,7 +58,8 @@ export async function createActionPlan(data: any) {
         leaderId: session.user.id!,
         participants: data.participants || [],
         attachments: data.attachments || [],
-        organizationId: user?.organizationId
+        organizationId: user?.organizationId,
+        completedAt: data.status === 'CONCLUIDA' ? new Date() : null
       }
     })
     revalidatePath('/planos-5w1h')
@@ -74,6 +75,7 @@ export async function updateActionPlan(id: string, data: any) {
   if (!session?.user) throw new Error('Não autorizado')
 
   try {
+    const oldPlan = await prisma.actionPlan.findUnique({ where: { id } })
     const plan = await prisma.actionPlan.update({
       where: { id },
       data: {
@@ -90,6 +92,7 @@ export async function updateActionPlan(id: string, data: any) {
         risk: data.risk,
         participants: data.participants,
         attachments: data.attachments,
+        completedAt: data.status === 'CONCLUIDA' && oldPlan?.status !== 'CONCLUIDA' ? new Date() : (data.status !== 'CONCLUIDA' ? null : oldPlan?.completedAt)
       }
     })
     revalidatePath('/planos-5w1h')
