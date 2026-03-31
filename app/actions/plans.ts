@@ -9,7 +9,15 @@ export async function getActionPlans() {
   if (!session?.user) return []
 
   try {
+    const user = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { organizationId: true }
+    })
+
     return await prisma.actionPlan.findMany({
+      where: {
+        organizationId: user?.organizationId
+      },
       orderBy: { createdAt: 'desc' },
       include: {
         who: {
@@ -28,17 +36,17 @@ export async function createActionPlan(data: any) {
   if (!session?.user) throw new Error('Não autorizado')
 
   try {
-    const planDate = data.when ? new Date(data.when) : new Date()
-    if (isNaN(planDate.getTime())) {
-      throw new Error('Data inválida')
-    }
+    const user = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { organizationId: true }
+    })
 
     const plan = await prisma.actionPlan.create({
       data: {
         what: data.what,
         why: data.why,
         where: data.where,
-        when: planDate,
+        when: new Date(data.when),
         how: data.how,
         category: data.category || 'Geral',
         status: data.status || 'ABERTA',
@@ -50,14 +58,14 @@ export async function createActionPlan(data: any) {
         leaderId: session.user.id!,
         participants: data.participants || [],
         attachments: data.attachments || [],
-        completedAt: data.status === 'CONCLUIDA' ? new Date() : null
+        organizationId: user?.organizationId
       }
     })
     revalidatePath('/planos-5w1h')
     return { success: true, plan }
   } catch (error) {
     console.error('Error creating plan:', error)
-    return { error: error instanceof Error ? error.message : 'Falha ao criar plano' }
+    return { error: 'Falha ao criar plano' }
   }
 }
 
@@ -66,7 +74,6 @@ export async function updateActionPlan(id: string, data: any) {
   if (!session?.user) throw new Error('Não autorizado')
 
   try {
-    const oldPlan = await prisma.actionPlan.findUnique({ where: { id } })
     const plan = await prisma.actionPlan.update({
       where: { id },
       data: {
@@ -83,7 +90,6 @@ export async function updateActionPlan(id: string, data: any) {
         risk: data.risk,
         participants: data.participants,
         attachments: data.attachments,
-        completedAt: data.status === 'CONCLUIDA' && oldPlan?.status !== 'CONCLUIDA' ? new Date() : (data.status !== 'CONCLUIDA' ? null : oldPlan?.completedAt)
       }
     })
     revalidatePath('/planos-5w1h')
