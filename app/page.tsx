@@ -1,8 +1,5 @@
-// app/page.tsx
-import { auth } from '@/lib/auth';
 import { redirect } from 'next/navigation';
-import { DashboardContent } from '@/components/DashboardContent';
-import { PlanosContent } from '@/components/PlanosContent';
+import { auth } from '@/lib/auth';
 
 export default async function Page() {
   const session = await auth();
@@ -11,11 +8,5 @@ export default async function Page() {
     redirect('/login');
   }
   
-  // Mostra ambos na mesma página
-  return (
-    <div>
-      <DashboardContent />
-      <PlanosContent />
-    </div>
-  );
+ redirect('/dashboard');
 }
