@@ -7,15 +7,15 @@ interface FormattedDateProps {
 }
 
 export function FormattedDate({ date }: FormattedDateProps) {
-  const [mounted, setMounted] = useState(false);
+  const [formattedDate, setFormattedDate] = useState<string>('');
 
   useEffect(() => {
-    const timer = setTimeout(() => setMounted(true), 0);
-    return () => clearTimeout(timer);
-  }, []);
+    if (!date) return;
+    const d = new Date(date);
+    setFormattedDate(d.toLocaleDateString('pt-BR'));
+  }, [date]);
 
-  if (!mounted || !date) return <span className="opacity-0">-</span>;
+  if (!formattedDate) return <span className="opacity-0">-</span>;
 
-  const d = new Date(date);
-  return <span>{d.toLocaleDateString('pt-BR')}</span>;
+  return <span>{formattedDate}</span>;
 }
