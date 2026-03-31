@@ -1,64 +1,86 @@
 'use client'
 
-import { useState, useActionState } from 'react'
-import { login } from '@/app/actions/auth'
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { motion } from 'motion/react'
 import { LogIn, Mail, Lock, Loader2 } from 'lucide-react'
 import Link from 'next/link'
+import { supabase } from '@/lib/supabase'
 
 export default function LoginPage() {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [error, setError] = useState('')
-  const [state, loginAction, isPending] = useActionState(async (prevState: any, formData: FormData) => {
+  const [loading, setLoading] = useState(false)
+  const router = useRouter()
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setLoading(true)
     setError('')
-    const result = await login(formData)
-    if (result?.error) {
-      setError(result.error)
-      return { error: result.error }
+
+    try {
+      const { error: authError } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      })
+
+      if (authError) throw authError
+
+      router.push('/dashboard')
+    } catch (err: any) {
+      setError(err.message === 'Invalid login credentials' ? 'Email ou senha incorretos' : err.message)
+    } finally {
+      setLoading(false)
     }
-    return { error: null }
-  }, { error: null })
+  }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#f5f5f4] p-4">
+    <div className="min-h-screen flex items-center justify-center bg-[#050505] p-4 font-sans">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-md bg-white rounded-3xl shadow-xl overflow-hidden border border-stone-200"
+        className="w-full max-w-md bg-[#0f1115] rounded-[2rem] shadow-2xl overflow-hidden border border-white/5"
       >
-        <div className="p-8">
+        <div className="p-8 md:p-10">
           <div className="flex justify-center mb-8">
-            <div className="w-16 h-16 bg-stone-900 rounded-2xl flex items-center justify-center">
+            <div className="w-16 h-16 bg-blue-600 rounded-2xl flex items-center justify-center shadow-lg shadow-blue-600/20">
               <LogIn className="text-white w-8 h-8" />
             </div>
           </div>
 
-          <h1 className="text-3xl font-bold text-center text-stone-900 mb-2">Bem-vindo</h1>
-          <p className="text-center text-stone-500 mb-8">Acesse sua conta para gerenciar planos</p>
+          <h1 className="text-3xl font-bold text-center text-white mb-2">Bem-vindo</h1>
+          <p className="text-center text-white/40 mb-8 text-sm">Acesse sua conta para gerenciar a produção</p>
 
-          <form action={loginAction} className="space-y-6">
+          <form onSubmit={handleLogin} className="space-y-6">
             <div>
-              <label className="block text-sm font-medium text-stone-700 mb-2">Email</label>
+              <label className="block text-xs font-bold text-white/40 uppercase tracking-widest mb-2 ml-1">Email</label>
               <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 w-5 h-5" />
+                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-white/20 w-5 h-5" />
                 <input
                   type="email"
-                  name="email"
                   required
-                  className="w-full pl-11 pr-4 py-3 bg-stone-50 border border-stone-200 rounded-xl focus:ring-2 focus:ring-stone-900 focus:border-transparent transition-all outline-none"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full pl-12 pr-4 py-4 bg-black/40 border border-white/5 rounded-2xl text-white focus:ring-2 focus:ring-blue-600/40 focus:border-transparent transition-all outline-none placeholder:text-white/10"
                   placeholder="seu@email.com"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-stone-700 mb-2">Senha</label>
+              <div className="flex justify-between items-center mb-2 ml-1">
+                <label className="block text-xs font-bold text-white/40 uppercase tracking-widest">Senha</label>
+                <Link href="#" className="text-xs font-bold text-blue-500 hover:text-blue-400">Esqueceu?</Link>
+              </div>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 w-5 h-5" />
+                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-white/20 w-5 h-5" />
                 <input
                   type="password"
-                  name="password"
                   required
-                  className="w-full pl-11 pr-4 py-3 bg-stone-50 border border-stone-200 rounded-xl focus:ring-2 focus:ring-stone-900 focus:border-transparent transition-all outline-none"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full pl-12 pr-4 py-4 bg-black/40 border border-white/5 rounded-2xl text-white focus:ring-2 focus:ring-blue-600/40 focus:border-transparent transition-all outline-none placeholder:text-white/10"
                   placeholder="••••••••"
                 />
               </div>
@@ -68,7 +90,7 @@ export default function LoginPage() {
               <motion.p
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                className="text-red-500 text-sm text-center"
+                className="text-red-400 text-xs text-center font-medium"
               >
                 {error}
               </motion.p>
@@ -76,21 +98,21 @@ export default function LoginPage() {
 
             <button
               type="submit"
-              disabled={isPending}
-              className="w-full bg-stone-900 text-white py-4 rounded-xl font-semibold hover:bg-stone-800 transition-colors flex items-center justify-center gap-2 disabled:opacity-70"
+              disabled={loading}
+              className="w-full bg-blue-600 text-white py-4 rounded-2xl font-bold hover:bg-blue-700 transition-all flex items-center justify-center gap-2 disabled:opacity-70 shadow-lg shadow-blue-600/20 active:scale-[0.98]"
             >
-              {isPending ? (
+              {loading ? (
                 <Loader2 className="w-5 h-5 animate-spin" />
               ) : (
-                'Entrar'
+                'Entrar no Sistema'
               )}
             </button>
           </form>
 
-          <div className="mt-8 pt-8 border-t border-stone-100 text-center">
-            <p className="text-stone-500">
+          <div className="mt-8 pt-8 border-t border-white/5 text-center">
+            <p className="text-white/40 text-sm">
               Não tem uma conta?{' '}
-              <Link href="/register" className="text-stone-900 font-semibold hover:underline">
+              <Link href="/register" className="text-blue-500 font-bold hover:underline">
                 Cadastre-se
               </Link>
             </p>
