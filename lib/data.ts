@@ -10,6 +10,13 @@ export const TEAM_POSITIONS = [
 
 export type TeamPosition = typeof TEAM_POSITIONS[number];
 
+export interface Team {
+  id: string;
+  name: string;
+  sector: Role;
+  coordinatorId?: string;
+}
+
 export interface TeamMember {
   id: string;
   name: string;
@@ -22,7 +29,15 @@ export interface TeamMember {
   email?: string;
   birthday?: string;
   admissionDate?: string;
+  avatarUrl?: string;
+  teamId?: string;
 }
+
+export const initialTeams: Team[] = [
+  { id: 't1', name: 'Equipe Industrial', sector: 'Operação', coordinatorId: 'eng1' },
+  { id: 't2', name: 'Equipe Laboratório', sector: 'Laboratório', coordinatorId: 'eng1' },
+  { id: 't3', name: 'Equipe Carregamento', sector: 'Carregamento', coordinatorId: 'eng1' },
+];
 
 export const initialTeam: TeamMember[] = [
   // Operação
@@ -37,7 +52,8 @@ export const initialTeam: TeamMember[] = [
     whatsapp: '11999999999',
     email: 'op1@botacao.com',
     birthday: '1995-05-15',
-    admissionDate: '2022-01-10'
+    admissionDate: '2022-01-10',
+    teamId: 't1'
   },
   { 
     id: 'op2', 
@@ -50,7 +66,8 @@ export const initialTeam: TeamMember[] = [
     whatsapp: '11988888888',
     email: 'op2@botacao.com',
     birthday: '1991-08-20',
-    admissionDate: '2021-03-15'
+    admissionDate: '2021-03-15',
+    teamId: 't1'
   },
   { 
     id: 'op3', 
@@ -63,7 +80,8 @@ export const initialTeam: TeamMember[] = [
     whatsapp: '11977777777',
     email: 'op3@botacao.com',
     birthday: '1988-12-10',
-    admissionDate: '2020-06-01'
+    admissionDate: '2020-06-01',
+    teamId: 't1'
   },
   { 
     id: 'op-aux', 
@@ -76,7 +94,8 @@ export const initialTeam: TeamMember[] = [
     whatsapp: '11966666666',
     email: 'opaux@botacao.com',
     birthday: '1999-02-28',
-    admissionDate: '2023-05-20'
+    admissionDate: '2023-05-20',
+    teamId: 't1'
   },
   
   // Laboratório
@@ -91,7 +110,8 @@ export const initialTeam: TeamMember[] = [
     whatsapp: '11955555555',
     email: 'lab1@botacao.com',
     birthday: '1993-07-12',
-    admissionDate: '2021-11-05'
+    admissionDate: '2021-11-05',
+    teamId: 't2'
   },
   
   // Engenharia / Gestão
@@ -106,7 +126,8 @@ export const initialTeam: TeamMember[] = [
     whatsapp: '11944444444',
     email: 'marcos@botacao.com',
     birthday: '1978-03-24',
-    admissionDate: '2015-01-01'
+    admissionDate: '2015-01-01',
+    teamId: 't1'
   },
 ];
 
