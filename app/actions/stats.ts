@@ -16,7 +16,10 @@ export async function getDashboardStats() {
     })
 
     const baseWhere = {
-      organizationId: user?.organizationId,
+      OR: [
+        { organizationId: user?.organizationId },
+        { organizationId: null }
+      ],
       status: 'CONCLUIDA' as const,
     }
 
@@ -78,7 +81,10 @@ export async function getTeamStats() {
     })
 
     const baseWhere = {
-      organizationId: user?.organizationId,
+      OR: [
+        { organizationId: user?.organizationId },
+        { organizationId: null }
+      ],
       status: 'CONCLUIDA' as const,
     }
 
