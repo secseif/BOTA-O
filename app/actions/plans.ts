@@ -54,7 +54,7 @@ export async function createActionPlan(data: any) {
         difficulty: data.difficulty || 'media',
         priority: data.priority || 'media',
         risk: data.risk || 'adequacao',
-        whoId: session.user.id!,
+        whoId: data.whoId || session.user.id!,
         leaderId: session.user.id!,
         participants: data.participants || [],
         attachments: data.attachments || [],
@@ -90,6 +90,7 @@ export async function updateActionPlan(id: string, data: any) {
     if (data.difficulty !== undefined) updateData.difficulty = data.difficulty
     if (data.priority !== undefined) updateData.priority = data.priority
     if (data.risk !== undefined) updateData.risk = data.risk
+    if (data.whoId !== undefined) updateData.whoId = data.whoId
     if (data.participants !== undefined) updateData.participants = data.participants
     if (data.attachments !== undefined) updateData.attachments = data.attachments
 

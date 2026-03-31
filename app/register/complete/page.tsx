@@ -175,9 +175,11 @@ function CompleteProfileForm() {
                     onChange={(e) => setFormData({ ...formData, position: e.target.value })}
                     className="w-full pl-11 pr-4 py-3 bg-stone-50 border border-stone-200 rounded-xl focus:ring-2 focus:ring-stone-900 focus:border-transparent transition-all outline-none appearance-none"
                   >
+                    <option value="DIRETOR">Diretor</option>
                     <option value="GERENTE">Gerente</option>
-                    <option value="SUPERVISOR">Supervisor</option>
                     <option value="COORDENADOR">Coordenação</option>
+                    <option value="SUPERVISOR">Supervisor</option>
+                    <option value="ANALISTA">Analista</option>
                     <option value="LIDER">Líder</option>
                     <option value="OPERADOR_I">Operador I</option>
                     <option value="AUXILIAR_OPERACAO">Auxiliar de Operação</option>

@@ -1,7 +1,7 @@
 export type Role = 'Operação' | 'Laboratório' | 'Carregamento' | 'Engenharia' | 'Gestão' | 'Manutenção';
 
 export const TEAM_POSITIONS = [
-  'Gerente', 'Supervisor', 'Coordenador', 'Líder', 
+  'Diretor', 'Gerente', 'Supervisor', 'Coordenador', 'Analista', 'Líder', 
   'Aux. de Operação', 'Operador I', 'Operador II', 'Operador III', 
   'Aux. de Laboratório', 'Laboratorista I', 'Laboratorista II', 'Laboratorista III', 'Técnico de lab', 
   'Aux. de Carregamento', 'Carregador I', 'Carregador II', 'Carregador III', 
@@ -121,7 +121,7 @@ export interface ActionPlan {
   participants: string[];
   how: string;
   priority: 'BAIXO' | 'MÉDIO' | 'URGENTE';
-  status: 'ABERTA' | 'EM_ANDAMENTO' | 'CONCLUIDA' | 'ATRASADA';
+  status: 'ABERTA' | 'EM_ANDAMENTO' | 'CONCLUIDA' | 'ATRASADA' | 'CANCELADA' | 'ADIADA' | 'AGUARDANDO_EQUIPE' | 'EQUIPE_INSTRUMENTACAO' | 'EQUIPE_CALDEIRARIA' | 'EQUIPE_MECANICA' | 'EQUIPE_ELETRICISTA' | 'AGUARDANDO_LIBERACAO' | 'AGUARDANDO_OS';
   attachments?: string[];
   organizationId?: string;
   createdAt?: Date;

@@ -3,6 +3,7 @@
 import { useState, useEffect, useTransition } from 'react';
 import { MainLayout } from '@/components/MainLayout';
 import { Modal } from '@/components/Modal';
+import Image from 'next/image';
 import { 
   Plus, 
   Search, 
@@ -273,7 +274,7 @@ export default function ActionPlansPage() {
                       <div className="flex items-center gap-2">
                         <div className="w-7 h-7 rounded-full bg-surface-container-highest flex items-center justify-center text-[10px] font-bold text-primary overflow-hidden">
                           {plan.who?.image ? (
-                            <img src={plan.who.image} alt="" className="w-full h-full object-cover" />
+                            <Image src={plan.who.image} alt="" fill className="object-cover" referrerPolicy="no-referrer" />
                           ) : (
                             plan.who?.name?.charAt(0) || '?'
                           )}
