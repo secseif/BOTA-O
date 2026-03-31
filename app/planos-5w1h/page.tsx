@@ -9,6 +9,7 @@ import {
   Filter, 
   Edit2, 
   Trash2,
+  Check,
   ChevronLeft, 
   ChevronRight,
   CloudUpload,
@@ -32,7 +33,36 @@ export default function ActionPlansPage() {
   const [team, setTeam] = useState<TeamMember[]>([]);
   const [selectedParticipants, setSelectedParticipants] = useState<string[]>([]);
   const [attachments, setAttachments] = useState<File[]>([]);
+  const [statusMenuOpen, setStatusMenuOpen] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+
+  const STATUS_CONFIG: Record<string, { label: string, color: string }> = {
+    ABERTA: { label: 'Aberta', color: 'bg-surface-container-highest text-primary' },
+    EM_ANDAMENTO: { label: 'Em Andamento', color: 'bg-blue-500/20 text-blue-400' },
+    CONCLUIDA: { label: 'Concluída', color: 'bg-tertiary-container/20 text-tertiary' },
+    ATRASADA: { label: 'Atrasada', color: 'bg-error-container/20 text-error' },
+    CANCELADA: { label: 'Cancelada', color: 'bg-error-container/20 text-error opacity-50' },
+    ADIADA: { label: 'Adiada', color: 'bg-yellow-500/20 text-yellow-400' },
+    AGUARDANDO_EQUIPE: { label: 'Aguardando Equipe', color: 'bg-purple-500/20 text-purple-400' },
+    EQUIPE_INSTRUMENTACAO: { label: 'Equipe Instrumentação', color: 'bg-purple-500/20 text-purple-400' },
+    EQUIPE_CALDEIRARIA: { label: 'Equipe Caldeiraria', color: 'bg-purple-500/20 text-purple-400' },
+    EQUIPE_MECANICA: { label: 'Equipe Mecânica', color: 'bg-purple-500/20 text-purple-400' },
+    EQUIPE_ELETRICISTA: { label: 'Equipe Eletricista', color: 'bg-purple-500/20 text-purple-400' },
+    AGUARDANDO_LIBERACAO: { label: 'Aguardando Liberação', color: 'bg-orange-500/20 text-orange-400' },
+    AGUARDANDO_OS: { label: 'Aguardando OS', color: 'bg-orange-500/20 text-orange-400' },
+  };
+
+  const handleStatusUpdate = (planId: string, newStatus: string) => {
+    startTransition(async () => {
+      try {
+        await updateActionPlan(planId, { status: newStatus });
+        await loadData();
+        setStatusMenuOpen(null);
+      } catch (error) {
+        console.error('Error updating status:', error);
+      }
+    });
+  };
 
   const [formData, setFormData] = useState<any>({
     what: '', why: '', where: '', when: '', who: '', how: '',
@@ -272,17 +302,43 @@ export default function ActionPlansPage() {
                           {isAtrasada ? "Atrasada" : "No Prazo"}
                         </span>
                       </td>
-                      <td className="px-6 py-5 text-center">
-                      <span className={cn(
-                        "inline-flex px-3 py-1 rounded-full text-[11px] font-bold uppercase",
-                        plan.status === 'CONCLUIDA' ? "bg-tertiary-container/20 text-tertiary" : 
-                        plan.status === 'EM_ANDAMENTO' ? "bg-blue-500/20 text-blue-400" :
-                        plan.status === 'ATRASADA' ? "bg-error-container/20 text-error" :
-                        "bg-surface-container-highest text-primary"
-                      )}>
-                        {plan.status.replace('_', ' ')}
-                      </span>
-                    </td>
+                      <td className="px-6 py-5 text-center relative">
+                        <button 
+                          onClick={() => setStatusMenuOpen(statusMenuOpen === plan.id ? null : plan.id)}
+                          className={cn(
+                            "inline-flex px-3 py-1 rounded-full text-[11px] font-bold uppercase transition-all hover:scale-105 active:scale-95",
+                            STATUS_CONFIG[plan.status]?.color || "bg-surface-container-highest text-primary"
+                          )}
+                        >
+                          {STATUS_CONFIG[plan.status]?.label || plan.status.replace('_', ' ')}
+                        </button>
+
+                        {statusMenuOpen === plan.id && (
+                          <>
+                            <div 
+                              className="fixed inset-0 z-40" 
+                              onClick={() => setStatusMenuOpen(null)}
+                            />
+                            <div className="absolute left-1/2 -translate-x-1/2 top-full mt-2 w-56 bg-surface-container-high border border-outline-variant/20 rounded-xl shadow-2xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+                              <div className="p-1.5 grid grid-cols-1 gap-1 max-h-[300px] overflow-y-auto custom-scrollbar">
+                                {Object.entries(STATUS_CONFIG).map(([value, config]) => (
+                                  <button
+                                    key={value}
+                                    onClick={() => handleStatusUpdate(plan.id, value)}
+                                    className={cn(
+                                      "flex items-center justify-between px-3 py-2 rounded-lg text-[10px] font-bold uppercase transition-colors",
+                                      plan.status === value ? "bg-primary/10 text-primary" : "hover:bg-white/5 text-on-surface-variant"
+                                    )}
+                                  >
+                                    <span>{config.label}</span>
+                                    {plan.status === value && <Check className="w-3 h-3" />}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          </>
+                        )}
+                      </td>
                     <td className="px-6 py-5 text-right">
                       <div className="flex items-center justify-end gap-2">
                         <button 
@@ -357,8 +413,17 @@ export default function ActionPlansPage() {
               >
                 <option value="ABERTA" className="bg-[#0f1115]">ABERTA</option>
                 <option value="EM_ANDAMENTO" className="bg-[#0f1115]">EM ANDAMENTO</option>
-                <option value="CONCLUIDA" className="bg-[#0f1115]">CONCLUIDA</option>
+                <option value="CONCLUIDA" className="bg-[#0f1115]">CONCLUÍDA</option>
+                <option value="ADIADA" className="bg-[#0f1115]">ADIADA</option>
+                <option value="AGUARDANDO_EQUIPE" className="bg-[#0f1115]">AGUARDANDO EQUIPE</option>
+                <option value="EQUIPE_INSTRUMENTACAO" className="bg-[#0f1115]">EQUIPE INSTRUMENTAÇÃO</option>
+                <option value="EQUIPE_CALDEIRARIA" className="bg-[#0f1115]">EQUIPE CALDEIRARIA</option>
+                <option value="EQUIPE_MECANICA" className="bg-[#0f1115]">EQUIPE MECÂNICA</option>
+                <option value="EQUIPE_ELETRICISTA" className="bg-[#0f1115]">EQUIPE ELETRICISTA</option>
+                <option value="AGUARDANDO_LIBERACAO" className="bg-[#0f1115]">AGUARDANDO LIBERAÇÃO</option>
+                <option value="AGUARDANDO_OS" className="bg-[#0f1115]">AGUARDANDO OS</option>
                 <option value="ATRASADA" className="bg-[#0f1115]">ATRASADA</option>
+                <option value="CANCELADA" className="bg-[#0f1115]">CANCELADA</option>
               </select>
             </div>
           </div>

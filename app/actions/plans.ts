@@ -76,24 +76,35 @@ export async function updateActionPlan(id: string, data: any) {
 
   try {
     const oldPlan = await prisma.actionPlan.findUnique({ where: { id } })
+    if (!oldPlan) throw new Error('Plano não encontrado')
+
+    const updateData: any = {}
+    if (data.what !== undefined) updateData.what = data.what
+    if (data.why !== undefined) updateData.why = data.why
+    if (data.where !== undefined) updateData.where = data.where
+    if (data.when !== undefined) updateData.when = new Date(data.when)
+    if (data.how !== undefined) updateData.how = data.how
+    if (data.category !== undefined) updateData.category = data.category
+    if (data.status !== undefined) updateData.status = data.status
+    if (data.prioritySLA !== undefined) updateData.prioritySLA = data.prioritySLA
+    if (data.difficulty !== undefined) updateData.difficulty = data.difficulty
+    if (data.priority !== undefined) updateData.priority = data.priority
+    if (data.risk !== undefined) updateData.risk = data.risk
+    if (data.participants !== undefined) updateData.participants = data.participants
+    if (data.attachments !== undefined) updateData.attachments = data.attachments
+
+    // Lógica de completedAt
+    if (data.status !== undefined) {
+      if (data.status === 'CONCLUIDA' && oldPlan.status !== 'CONCLUIDA') {
+        updateData.completedAt = new Date()
+      } else if (data.status !== 'CONCLUIDA') {
+        updateData.completedAt = null
+      }
+    }
+
     const plan = await prisma.actionPlan.update({
       where: { id },
-      data: {
-        what: data.what,
-        why: data.why,
-        where: data.where,
-        when: new Date(data.when),
-        how: data.how,
-        category: data.category,
-        status: data.status,
-        prioritySLA: data.prioritySLA,
-        difficulty: data.difficulty,
-        priority: data.priority,
-        risk: data.risk,
-        participants: data.participants,
-        attachments: data.attachments,
-        completedAt: data.status === 'CONCLUIDA' && oldPlan?.status !== 'CONCLUIDA' ? new Date() : (data.status !== 'CONCLUIDA' ? null : oldPlan?.completedAt)
-      }
+      data: updateData
     })
     revalidatePath('/planos-5w1h')
     return { success: true, plan }
