@@ -1,6 +1,5 @@
 'use client';
 
-import Image from 'next/image';
 import { useState, useEffect, useTransition } from 'react';
 import { MainLayout } from '@/components/MainLayout';
 import { Modal } from '@/components/Modal';
@@ -85,23 +84,15 @@ export default function ActionPlansPage() {
     startTransition(async () => {
       try {
         if (editingPlan) {
-          const result = await updateActionPlan(editingPlan.id, {
+          await updateActionPlan(editingPlan.id, {
             ...formData,
             participants: selectedParticipants
           });
-          if (result.error) {
-            alert(result.error);
-            return;
-          }
         } else {
-          const result = await createActionPlan({
+          await createActionPlan({
             ...formData,
             participants: selectedParticipants
           });
-          if (result.error) {
-            alert(result.error);
-            return;
-          }
         }
         await loadData();
         closeModal();
@@ -252,14 +243,7 @@ export default function ActionPlansPage() {
                       <div className="flex items-center gap-2">
                         <div className="w-7 h-7 rounded-full bg-surface-container-highest flex items-center justify-center text-[10px] font-bold text-primary overflow-hidden">
                           {plan.who?.image ? (
-                            <Image 
-                              src={plan.who.image} 
-                              alt="" 
-                              width={28} 
-                              height={28} 
-                              className="w-full h-full object-cover" 
-                              referrerPolicy="no-referrer"
-                            />
+                            <img src={plan.who.image} alt="" className="w-full h-full object-cover" />
                           ) : (
                             plan.who?.name?.charAt(0) || '?'
                           )}

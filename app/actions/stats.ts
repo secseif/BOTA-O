@@ -10,7 +10,13 @@ export async function getDashboardStats() {
 
   try {
     const now = new Date()
+    const user = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { organizationId: true }
+    })
+
     const baseWhere = {
+      organizationId: user?.organizationId,
       status: 'CONCLUIDA' as const,
     }
 
@@ -66,7 +72,13 @@ export async function getTeamStats() {
 
   try {
     const now = new Date()
+    const user = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { organizationId: true }
+    })
+
     const baseWhere = {
+      organizationId: user?.organizationId,
       status: 'CONCLUIDA' as const,
     }
 

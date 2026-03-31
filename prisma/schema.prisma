@@ -1,115 +1,204 @@
-'use server'
-
-import { prisma } from '@/lib/prisma'
-import { auth } from '@/lib/auth'
-import { revalidatePath } from 'next/cache'
-
-export async function getActionPlans() {
-  const session = await auth()
-  if (!session?.user) return []
-
-  try {
-    const user = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { organizationId: true }
-    })
-
-    return await prisma.actionPlan.findMany({
-      where: {
-        organizationId: user?.organizationId
-      },
-      orderBy: { createdAt: 'desc' },
-      include: {
-        who: {
-          select: { name: true, image: true }
-        }
-      }
-    })
-  } catch (error) {
-    console.error('Error fetching plans:', error)
-    return []
-  }
+generator client {
+  provider = "prisma-client-js"
 }
 
-export async function createActionPlan(data: any) {
-  const session = await auth()
-  if (!session?.user) throw new Error('Não autorizado')
-
-  try {
-    const user = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { organizationId: true }
-    })
-
-    const plan = await prisma.actionPlan.create({
-      data: {
-        what: data.what,
-        why: data.why,
-        where: data.where,
-        when: new Date(data.when),
-        how: data.how,
-        category: data.category || 'Geral',
-        status: data.status || 'ABERTA',
-        prioritySLA: data.prioritySLA || 'MEDIO_15D',
-        difficulty: data.difficulty || 'media',
-        priority: data.priority || 'media',
-        risk: data.risk || 'adequacao',
-        whoId: session.user.id!,
-        leaderId: session.user.id!,
-        participants: data.participants || [],
-        attachments: data.attachments || [],
-        organizationId: user?.organizationId
-      }
-    })
-    revalidatePath('/planos-5w1h')
-    return { success: true, plan }
-  } catch (error) {
-    console.error('Error creating plan:', error)
-    return { error: 'Falha ao criar plano' }
-  }
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
-export async function updateActionPlan(id: string, data: any) {
-  const session = await auth()
-  if (!session?.user) throw new Error('Não autorizado')
-
-  try {
-    const plan = await prisma.actionPlan.update({
-      where: { id },
-      data: {
-        what: data.what,
-        why: data.why,
-        where: data.where,
-        when: new Date(data.when),
-        how: data.how,
-        category: data.category,
-        status: data.status,
-        prioritySLA: data.prioritySLA,
-        difficulty: data.difficulty,
-        priority: data.priority,
-        risk: data.risk,
-        participants: data.participants,
-        attachments: data.attachments,
-      }
-    })
-    revalidatePath('/planos-5w1h')
-    return { success: true, plan }
-  } catch (error) {
-    console.error('Error updating plan:', error)
-    return { error: 'Falha ao atualizar plano' }
-  }
+enum Role {
+  GERENTE
+  SUPERVISOR
+  COORDENACAO
+  LIDER
+  OPERADOR_I
+  AUXILIAR_OPERACAO
 }
 
-export async function deleteActionPlan(id: string) {
-  const session = await auth()
-  if (!session?.user) throw new Error('Não autorizado')
+enum PrioritySLA {
+  URGENTE_24H
+  IMPORTANTE_7D
+  MEDIO_15D
+  VERIFICACAO_MAIOR_15D
+}
 
-  try {
-    await prisma.actionPlan.delete({ where: { id } })
-    revalidatePath('/planos-5w1h')
-    return { success: true }
-  } catch (error) {
-    console.error('Error deleting plan:', error)
-    return { error: 'Falha ao excluir plano' }
-  }
+enum Status {
+  ABERTA
+  EM_ANDAMENTO
+  CONCLUIDA
+  ATRASADA
+  CANCELADA
+}
+
+enum Frequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+model Organization {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  users       User[]
+  actionPlans ActionPlan[]
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  firstName     String?
+  lastName      String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  password      String?
+  whatsapp      String?
+  telegramChatId String?  @unique
+  role          Role      @default(OPERADOR_I)
+  age           Int?
+  birthDate     DateTime?
+  admissionDate DateTime?
+  organizationId String?
+  organization  Organization? @relation(fields: [organizationId], references: [id])
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts      Account[]
+  sessions      Session[]
+  actionPlans   ActionPlan[] @relation("Responsible")
+  ledPlans      ActionPlan[] @relation("Leader")
+  routines      Routine[]
+  achievements  Achievement[]
+}
+
+model Account {
+  id                 String  @id @default(cuid())
+  userId             String
+  type               String
+  provider           String
+  providerAccountId  String
+  refresh_token      String?
+  access_token       String?
+  expires_at         Int?
+  token_type         String?
+  scope              String?
+  id_token           String?
+  session_state      String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model ActionPlan {
+  id          String      @id @default(cuid())
+  what        String
+  why         String
+  where       String
+  when        DateTime
+  how         String
+  category    String?     @default("Geral")
+  prioritySLA PrioritySLA @default(MEDIO_15D)
+  status      Status      @default(ABERTA)
+  
+  whoId       String
+  who         User        @relation("Responsible", fields: [whoId], references: [id])
+  
+  leaderId    String
+  leader      User        @relation("Leader", fields: [leaderId], references: [id])
+
+  participants String[]   @default([])
+  attachments  String[]   @default([])
+
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id])
+
+  difficulty  String?   @default("media")
+  priority    String?   @default("media")
+  risk        String?   @default("adequacao")
+
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  completedAt DateTime?
+}
+
+model Routine {
+  id            String      @id @default(cuid())
+  title         String
+  frequency     Frequency   @default(DAILY)
+  responsibleId String
+  responsible   User        @relation(fields: [responsibleId], references: [id])
+  
+  items         ChecklistItem[]
+  
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+}
+
+model ChecklistItem {
+  id          String   @id @default(cuid())
+  routineId   String
+  routine     Routine  @relation(fields: [routineId], references: [id])
+  description String
+  isCompleted Boolean  @default(false)
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model KPI {
+  id        String   @id @default(cuid())
+  name      String
+  value     Float
+  target    Float
+  unit      String
+  date      DateTime @default(now())
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Achievement {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  type      String
+  points    Int
+  date      DateTime @default(now())
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Conversation {
+  id            String   @id @default(cuid())
+  whatsapp      String?  @unique
+  telegramChatId String? @unique
+  state         String   @default("IDLE") // IDLE, OPENING_WHAT, OPENING_WHY, etc.
+  data          Json?    // To store partial 5W1H data
+  lastMessageAt DateTime @default(now())
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 }
