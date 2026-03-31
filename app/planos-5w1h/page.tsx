@@ -196,6 +196,7 @@ export default function ActionPlansPage() {
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">Responsável (Who)</th>
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">Data Limite (When)</th>
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70 text-center">Prioridade</th>
+                <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70 text-center">Prazo</th>
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70 text-center">Status</th>
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70 text-right">Ações</th>
               </tr>
@@ -217,17 +218,27 @@ export default function ActionPlansPage() {
                   </td>
                 </tr>
               ) : (
-                filteredPlans.map((plan) => (
-                  <tr key={plan.id} className="hover:bg-primary-container/5 transition-colors group">
-                    <td className="px-6 py-5">
-                      <div className="flex items-center gap-3">
-                        <div className={cn(
-                          "w-1.5 h-1.5 rounded-full",
-                          plan.priority === 'URGENTE' ? "bg-error animate-pulse" : "bg-tertiary"
-                        )}></div>
-                        <span className="text-sm font-semibold text-on-surface">{plan.what}</span>
-                      </div>
-                    </td>
+                filteredPlans.map((plan) => {
+                  const isAtrasada = plan.status !== 'CONCLUIDA' && plan.when && new Date(plan.when) < new Date();
+                  
+                  return (
+                    <tr key={plan.id} className="hover:bg-primary-container/5 transition-colors group">
+                      <td className="px-6 py-5">
+                        <div className="flex flex-col">
+                          <div className="flex items-center gap-3">
+                            <div className={cn(
+                              "w-1.5 h-1.5 rounded-full",
+                              plan.priority === 'URGENTE' ? "bg-error animate-pulse" : "bg-tertiary"
+                            )}></div>
+                            <span className="text-sm font-semibold text-on-surface">{plan.what}</span>
+                          </div>
+                          {plan.risk && (
+                            <span className="text-[10px] text-on-surface-variant/50 ml-[1.125rem] mt-1 font-medium uppercase tracking-wider">
+                              Risco: {plan.risk}
+                            </span>
+                          )}
+                        </div>
+                      </td>
                     <td className="px-6 py-5">
                       <div className="flex items-center gap-2">
                         <div className="w-7 h-7 rounded-full bg-surface-container-highest flex items-center justify-center text-[10px] font-bold text-primary overflow-hidden">
@@ -245,15 +256,23 @@ export default function ActionPlansPage() {
                         {plan.when ? <FormattedDate date={plan.when} /> : '-'}
                       </span>
                     </td>
-                    <td className="px-6 py-5 text-center">
-                      <span className={cn(
-                        "inline-flex px-2 py-1 rounded text-[10px] font-black uppercase tracking-tighter",
-                        plan.priority === 'URGENTE' ? "bg-error-container/20 text-error" : "bg-primary-container/20 text-primary"
-                      )}>
-                        {plan.priority}
-                      </span>
-                    </td>
-                    <td className="px-6 py-5 text-center">
+                      <td className="px-6 py-5 text-center">
+                        <span className={cn(
+                          "inline-flex px-2 py-1 rounded text-[10px] font-black uppercase tracking-tighter",
+                          plan.priority === 'URGENTE' ? "bg-error-container/20 text-error" : "bg-primary-container/20 text-primary"
+                        )}>
+                          {plan.priority}
+                        </span>
+                      </td>
+                      <td className="px-6 py-5 text-center">
+                        <span className={cn(
+                          "inline-flex px-3 py-1 rounded-full text-[11px] font-bold uppercase",
+                          isAtrasada ? "bg-error/20 text-error animate-pulse" : "bg-green-500/20 text-green-400"
+                        )}>
+                          {isAtrasada ? "Atrasada" : "No Prazo"}
+                        </span>
+                      </td>
+                      <td className="px-6 py-5 text-center">
                       <span className={cn(
                         "inline-flex px-3 py-1 rounded-full text-[11px] font-bold uppercase",
                         plan.status === 'CONCLUIDA' ? "bg-tertiary-container/20 text-tertiary" : 
@@ -283,8 +302,9 @@ export default function ActionPlansPage() {
                       </div>
                     </td>
                   </tr>
-                ))
-              )}
+                );
+              })
+            )}
             </tbody>
           </table>
         </div>
