@@ -82,7 +82,7 @@ export async function getTeamStats() {
       status: 'CONCLUIDA' as const,
     }
 
-    const roles = ['GERENTE', 'SUPERVISOR', 'COORDENACAO', 'LIDER', 'OPERADOR_I', 'AUXILIAR_OPERACAO']
+    const roles = ['GERENTE', 'SUPERVISOR', 'COORDENADOR', 'LIDER', 'OPERADOR_I', 'AUXILIAR_OPERACAO']
     
     // We'll fetch all completed plans for the year and group them in memory for efficiency
     // or fetch per role. Per role is easier to read.

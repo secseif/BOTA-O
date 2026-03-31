@@ -177,7 +177,7 @@ function CompleteProfileForm() {
                   >
                     <option value="GERENTE">Gerente</option>
                     <option value="SUPERVISOR">Supervisor</option>
-                    <option value="COORDENACAO">Coordenação</option>
+                    <option value="COORDENADOR">Coordenação</option>
                     <option value="LIDER">Líder</option>
                     <option value="OPERADOR_I">Operador I</option>
                     <option value="AUXILIAR_OPERACAO">Auxiliar de Operação</option>
