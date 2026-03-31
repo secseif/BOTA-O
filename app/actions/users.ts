@@ -28,7 +28,8 @@ export async function getResponsibles() {
         firstName: true,
         lastName: true,
         image: true,
-        role: true
+        role: true,
+        setor: true
       },
       orderBy: { name: 'asc' }
     })

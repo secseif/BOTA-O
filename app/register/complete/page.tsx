@@ -16,6 +16,7 @@ function CompleteProfileForm() {
     birthday: '',
     whatsapp: '',
     position: 'OPERADOR_I',
+    setor: '',
     admissionDate: new Date().toISOString().split('T')[0],
   })
   const [age, setAge] = useState<number | null>(null)
@@ -184,6 +185,21 @@ function CompleteProfileForm() {
                     <option value="OPERADOR_I">Operador I</option>
                     <option value="AUXILIAR_OPERACAO">Auxiliar de Operação</option>
                   </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-stone-700 mb-2">Setor (Ex: Produção de Biodiesel)</label>
+                <div className="relative">
+                  <Briefcase className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 w-5 h-5" />
+                  <input
+                    type="text"
+                    required
+                    value={formData.setor}
+                    onChange={(e) => setFormData({ ...formData, setor: e.target.value })}
+                    className="w-full pl-11 pr-4 py-3 bg-stone-50 border border-stone-200 rounded-xl focus:ring-2 focus:ring-stone-900 focus:border-transparent transition-all outline-none"
+                    placeholder="Ex: Produção de Biodiesel"
+                  />
                 </div>
               </div>
 

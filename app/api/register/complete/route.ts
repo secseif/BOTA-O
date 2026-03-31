@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma'
 
 export async function POST(req: Request) {
   try {
-    const { userId, firstName, lastName, birthday, whatsapp, position, admissionDate, age } = await req.json()
+    const { userId, firstName, lastName, birthday, whatsapp, position, setor, admissionDate, age } = await req.json()
 
     if (!userId || !firstName || !lastName || !birthday || !whatsapp || !position || !admissionDate) {
       return NextResponse.json(
@@ -21,6 +21,7 @@ export async function POST(req: Request) {
         birthDate: new Date(birthday),
         whatsapp,
         role: position,
+        setor,
         admissionDate: new Date(admissionDate),
         age: age,
       },

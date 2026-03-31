@@ -23,6 +23,7 @@ import {
 import { cn } from '@/lib/utils';
 import { TeamMember, initialTeam } from '@/lib/data';
 import { getActionPlans, createActionPlan, updateActionPlan, deleteActionPlan } from '@/app/actions/plans';
+import { getResponsibles, getAllTeamMembers } from '@/app/actions/users';
 import { FormattedDate } from '@/components/FormattedDate';
 
 export default function ActionPlansPage() {
@@ -31,7 +32,8 @@ export default function ActionPlansPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isPending, startTransition] = useTransition();
   const [editingPlan, setEditingPlan] = useState<any | null>(null);
-  const [team, setTeam] = useState<TeamMember[]>([]);
+  const [team, setTeam] = useState<any[]>([]);
+  const [responsibles, setResponsibles] = useState<any[]>([]);
   const [selectedParticipants, setSelectedParticipants] = useState<string[]>([]);
   const [attachments, setAttachments] = useState<File[]>([]);
   const [statusMenuOpen, setStatusMenuOpen] = useState<string | null>(null);
@@ -74,16 +76,15 @@ export default function ActionPlansPage() {
   const loadData = async () => {
     setIsLoading(true);
     try {
-      const data = await getActionPlans();
-      setPlans(data);
+      const [plansData, teamData, responsiblesData] = await Promise.all([
+        getActionPlans(),
+        getAllTeamMembers(),
+        getResponsibles()
+      ]);
       
-      // Load team
-      const savedTeam = localStorage.getItem('botacao_team');
-      if (savedTeam) {
-        setTeam(JSON.parse(savedTeam));
-      } else {
-        setTeam(initialTeam);
-      }
+      setPlans(plansData);
+      setTeam(teamData);
+      setResponsibles(responsiblesData);
     } catch (error) {
       console.error('Error loading data:', error);
     } finally {
@@ -431,19 +432,21 @@ export default function ActionPlansPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-              <label className="block text-sm font-semibold text-white/70 mb-2">Líder Responsável (Owner)</label>
+              <label className="block text-sm font-semibold text-white/70 mb-2">Responsável (Owner)</label>
               <div className="relative">
                 <select 
                   className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none appearance-none cursor-pointer"
-                  value={team.find(m => m.name === formData.who)?.id || ''}
+                  value={formData.whoId || ''}
                   onChange={(e) => {
-                    const member = team.find(m => m.id === e.target.value);
-                    if (member) setFormData({...formData, who: member.name});
+                    const member = responsibles.find(m => m.id === e.target.value);
+                    if (member) setFormData({...formData, whoId: member.id, who: member.name});
                   }}
                 >
-                  <option value="" className="bg-[#0f1115]">Selecione o Líder</option>
-                  {team.filter(m => m.position === 'Líder').map(member => (
-                    <option key={member.id} value={member.id} className="bg-[#0f1115]">{member.name}</option>
+                  <option value="" className="bg-[#0f1115]">Selecione o Responsável</option>
+                  {responsibles.map(member => (
+                    <option key={member.id} value={member.id} className="bg-[#0f1115]">
+                      {member.name} ({member.role}{member.setor ? ` de ${member.setor}` : ''})
+                    </option>
                   ))}
                 </select>
                 <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-white/40">
