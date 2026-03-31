@@ -435,7 +435,7 @@ export default function ActionPlansPage() {
               <label className="block text-sm font-semibold text-white/70 mb-2">Responsável (Owner)</label>
               <div className="relative">
                 <select 
-                  className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none appearance-none cursor-pointer"
+                  className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 pl-12 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none appearance-none cursor-pointer"
                   value={formData.whoId || ''}
                   onChange={(e) => {
                     const member = responsibles.find(m => m.id === e.target.value);
@@ -449,6 +449,20 @@ export default function ActionPlansPage() {
                     </option>
                   ))}
                 </select>
+                <div className="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none">
+                  {formData.whoId && responsibles.find(m => m.id === formData.whoId)?.image && (
+                    <div className="w-6 h-6 rounded-full overflow-hidden border border-white/10">
+                      <Image 
+                        src={responsibles.find(m => m.id === formData.whoId)!.image!} 
+                        alt="" 
+                        width={24} 
+                        height={24} 
+                        className="object-cover"
+                        referrerPolicy="no-referrer"
+                      />
+                    </div>
+                  )}
+                </div>
                 <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-white/40">
                   <Plus className="w-4 h-4 rotate-45" />
                 </div>
@@ -490,11 +504,53 @@ export default function ActionPlansPage() {
                     />
                     <div className="flex flex-col">
                       <span className="text-sm font-medium text-white/90">{member.name}</span>
-                      <span className="text-[10px] text-white/40 uppercase tracking-wider">{member.position}</span>
+                      <span className="text-[10px] text-white/40 uppercase tracking-wider">{member.role}</span>
                     </div>
                   </label>
                 ))
               )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div>
+              <label className="block text-sm font-semibold text-white/70 mb-2">Dificuldade</label>
+              <select 
+                className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none appearance-none cursor-pointer"
+                value={formData.difficulty}
+                onChange={(e) => setFormData({...formData, difficulty: e.target.value})}
+              >
+                <option value="baixa" className="bg-[#0f1115]">Baixa</option>
+                <option value="media" className="bg-[#0f1115]">Média</option>
+                <option value="alta" className="bg-[#0f1115]">Alta</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-white/70 mb-2">Prioridade</label>
+              <select 
+                className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none appearance-none cursor-pointer"
+                value={formData.priority}
+                onChange={(e) => setFormData({...formData, priority: e.target.value})}
+              >
+                <option value="baixa" className="bg-[#0f1115]">Baixa</option>
+                <option value="media" className="bg-[#0f1115]">Média</option>
+                <option value="alta" className="bg-[#0f1115]">Alta</option>
+                <option value="URGENTE" className="bg-[#0f1115]">URGENTE</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-white/70 mb-2">Risco</label>
+              <select 
+                className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none appearance-none cursor-pointer"
+                value={formData.risk}
+                onChange={(e) => setFormData({...formData, risk: e.target.value})}
+              >
+                <option value="adequacao" className="bg-[#0f1115]">Adequação</option>
+                <option value="seguranca" className="bg-[#0f1115]">Segurança</option>
+                <option value="qualidade" className="bg-[#0f1115]">Qualidade</option>
+                <option value="produtividade" className="bg-[#0f1115]">Produtividade</option>
+                <option value="custo" className="bg-[#0f1115]">Custo</option>
+              </select>
             </div>
           </div>
 

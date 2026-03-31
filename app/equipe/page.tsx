@@ -15,245 +15,405 @@ import {
   Phone,
   Mail,
   Calendar,
-  User
+  User,
+  UserCheck,
+  UserMinus,
+  LayoutGrid,
+  ListFilter,
+  ArrowRight,
+  Loader2
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { initialTeam, TeamMember, Role, TEAM_POSITIONS } from '@/lib/data';
+import { TeamMember, Role, TEAM_POSITIONS } from '@/lib/data';
 import { FormattedDate } from '@/components/FormattedDate';
 import { getTeamStats } from '@/app/actions/stats';
+import { getAllTeamMembers, upsertTeamMember, deleteTeamMember } from '@/app/actions/users';
+import { getTeamsWithMembers, createTeam, assignUserToTeam, getOrganizationUsers } from '@/app/actions/teams';
+import Image from 'next/image';
 
 export default function TeamPage() {
-  const [team, setTeam] = useState<TeamMember[]>([]);
+  const [team, setTeam] = useState<any[]>([]);
+  const [teams, setTeams] = useState<any[]>([]);
   const [teamStats, setTeamStats] = useState<any[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isTeamModalOpen, setIsTeamModalOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<TeamMember | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [activeShift, setActiveShift] = useState<string>('A');
+  const [activeSector, setActiveSector] = useState<string>('Todos');
+  const [isLoading, setIsLoading] = useState(true);
+  const [newTeamName, setNewTeamName] = useState('');
+  const [newTeamSetor, setNewTeamSetor] = useState('');
   const [formData, setFormData] = useState<Partial<TeamMember>>({
     firstName: '',
     lastName: '',
     name: '',
-    role: 'Operação',
-    position: '',
+    role: 'Operador I',
+    setor: 'Operação',
     age: undefined,
     whatsapp: '',
     email: '',
     birthday: '',
-    admissionDate: ''
+    admissionDate: '',
+    image: ''
   });
 
-  const calculateAge = (birthDate: string) => {
-    if (!birthDate) return undefined;
-    const today = new Date();
-    const birth = new Date(birthDate);
-    if (isNaN(birth.getTime())) return undefined;
-    let age = today.getFullYear() - birth.getFullYear();
-    const m = today.getMonth() - birth.getMonth();
-    if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) {
-      age--;
+  const loadData = async () => {
+    setIsLoading(true);
+    try {
+      const [members, orgTeams, stats] = await Promise.all([
+        getOrganizationUsers(),
+        getTeamsWithMembers(),
+        getTeamStats()
+      ]);
+      setTeam(members);
+      setTeams(orgTeams);
+      setTeamStats(stats);
+    } catch (error) {
+      console.error('Error loading team data:', error);
+    } finally {
+      setIsLoading(false);
     }
-    return age;
   };
 
   useEffect(() => {
-    const loadTeam = async () => {
-      const savedTeam = localStorage.getItem('botacao_team');
-      if (savedTeam) {
-        setTeam(JSON.parse(savedTeam));
-      } else {
-        setTeam(initialTeam);
-        localStorage.setItem('botacao_team', JSON.stringify(initialTeam));
-      }
-      
-      const stats = await getTeamStats();
-      setTeamStats(stats);
-    };
-    loadTeam();
+    loadData();
   }, []);
-
-  const saveTeam = (newTeam: TeamMember[]) => {
-    setTeam(newTeam);
-    localStorage.setItem('botacao_team', JSON.stringify(newTeam));
-  };
 
   const openCreateModal = () => {
     setEditingMember(null);
     setFormData({
-      firstName: '', lastName: '', name: '', role: 'Operação', position: '', age: undefined,
-      whatsapp: '', email: '', birthday: '', admissionDate: ''
+      firstName: '',
+      lastName: '',
+      name: '',
+      role: 'Operador I',
+      setor: 'Operação',
+      age: undefined,
+      whatsapp: '',
+      email: '',
+      birthday: '',
+      admissionDate: '',
+      image: ''
     });
     setIsModalOpen(true);
   };
 
-  const openEditModal = (member: TeamMember) => {
+  const openEditModal = (member: any) => {
     setEditingMember(member);
-    setFormData(member);
+    setFormData({
+      firstName: member.firstName || '',
+      lastName: member.lastName || '',
+      name: member.name || '',
+      role: member.role || 'Operador I',
+      setor: member.setor || 'Operação',
+      age: member.age,
+      whatsapp: member.whatsapp || '',
+      email: member.email || '',
+      birthday: member.birthday || '',
+      admissionDate: member.admissionDate || '',
+      image: member.image || ''
+    });
     setIsModalOpen(true);
   };
 
-  const handleSaveMember = () => {
-    if (!formData.firstName || !formData.lastName || !formData.position) return;
-    
-    const fullName = `${formData.firstName} ${formData.lastName}`;
-    
-    if (editingMember) {
-      const updatedTeam = team.map(m => m.id === editingMember.id ? { ...editingMember, ...formData, name: fullName } as TeamMember : m);
-      saveTeam(updatedTeam);
-    } else {
-      const member: TeamMember = {
-        id: Math.random().toString(36).substr(2, 9),
-        firstName: formData.firstName,
-        lastName: formData.lastName,
-        name: fullName,
-        role: (formData.role as Role) || 'Operação',
-        position: formData.position!,
-        age: formData.age,
-        whatsapp: formData.whatsapp,
-        email: formData.email,
-        birthday: formData.birthday,
-        admissionDate: formData.admissionDate
-      };
-      saveTeam([...team, member]);
+  const handleSaveMember = async () => {
+    try {
+      await upsertTeamMember({
+        id: editingMember?.id,
+        ...formData
+      });
+      setIsModalOpen(false);
+      loadData();
+    } catch (error) {
+      console.error('Error saving member:', error);
     }
-    
-    setIsModalOpen(false);
   };
 
-  const handleDeleteMember = (id: string) => {
+  const handleDeleteMember = async (id: string) => {
     if (confirm('Tem certeza que deseja excluir este membro?')) {
-      const updatedTeam = team.filter(m => m.id !== id);
-      saveTeam(updatedTeam);
+      try {
+        await deleteTeamMember(id);
+        loadData();
+      } catch (error) {
+        console.error('Error deleting member:', error);
+      }
     }
   };
 
-  const filteredTeam = team.filter(m => 
-    m.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    m.role.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    m.position.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const handleCreateTeam = async () => {
+    if (!newTeamName) return;
+    try {
+      await createTeam(newTeamName, newTeamSetor);
+      setNewTeamName('');
+      setNewTeamSetor('');
+      setIsTeamModalOpen(false);
+      loadData();
+    } catch (error) {
+      console.error('Error creating team:', error);
+    }
+  };
+
+  const handleAssignToTeam = async (userId: string, teamId: string | null) => {
+    try {
+      await assignUserToTeam(userId, teamId);
+      loadData();
+    } catch (error) {
+      console.error('Error assigning user:', error);
+    }
+  };
+
+  const unassignedUsers = team.filter(m => !m.teamId);
+
+  const filteredUnassigned = unassignedUsers.filter(m => {
+    const matchesSearch = (m.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (m.role && m.role.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (m.setor && m.setor.toLowerCase().includes(searchTerm.toLowerCase()));
+    
+    const matchesSector = activeSector === 'Todos' || m.setor === activeSector;
+    
+    return matchesSearch && matchesSector;
+  });
+
+  const filteredTeams = teams.filter(t => activeSector === 'Todos' || t.setor === activeSector);
 
   return (
     <MainLayout>
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
         <div>
           <h2 className="text-[2.75rem] font-extrabold tracking-tight text-on-surface leading-none mb-2">Gestão de Equipe</h2>
-          <p className="text-on-surface-variant text-sm max-w-2xl font-medium opacity-80">Cadastre e gerencie os membros da equipe industrial, laboratório e carregamento.</p>
+          <p className="text-on-surface-variant text-sm max-w-2xl font-medium opacity-80">Gerencie as equipes e atribua usuários conforme a organização e setor.</p>
         </div>
-        <button 
-          onClick={openCreateModal}
-          className="bg-blue-600 text-white px-6 py-2.5 rounded-lg font-semibold flex items-center gap-2 shadow-lg shadow-blue-600/20 hover:scale-[1.02] active:scale-[0.98] transition-all"
-        >
-          <UserPlus className="w-5 h-5" />
-          Cadastrar Membro
-        </button>
+        <div className="flex gap-4">
+          <button 
+            onClick={() => setIsTeamModalOpen(true)}
+            className="bg-white/5 text-white px-6 py-2.5 rounded-lg font-semibold flex items-center gap-2 hover:bg-white/10 transition-all border border-white/10"
+          >
+            <Users className="w-5 h-5" />
+            Criar Equipe
+          </button>
+          <button 
+            onClick={() => setIsModalOpen(true)}
+            className="bg-blue-600 text-white px-6 py-2.5 rounded-lg font-semibold flex items-center gap-2 shadow-lg shadow-blue-600/20 hover:scale-[1.02] active:scale-[0.98] transition-all"
+          >
+            <UserPlus className="w-5 h-5" />
+            Cadastrar Membro
+          </button>
+        </div>
       </div>
 
-      {teamStats.length > 0 && (
-        <div className="mb-8 space-y-4">
-          <h3 className="text-xs font-bold uppercase tracking-widest text-white/40 px-1">Desempenho por Equipe (Concluídas)</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {teamStats.filter(s => s.year > 0 || s.role === 'OPERADOR_I').map((stat, i) => (
-              <div key={i} className="bg-[#0f1115] p-4 rounded-2xl border border-white/5 hover:border-blue-600/20 transition-all">
-                <div className="flex items-center justify-between mb-3">
-                  <span className="text-xs font-black text-blue-500 uppercase tracking-tighter">{stat.role.replace('_', ' ')}</span>
-                  <div className="flex gap-2">
-                    <span className="text-[10px] font-bold text-white/20">Total Ano: {stat.year}</span>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        {/* Sidebar: Unassigned Users */}
+        <div className="lg:col-span-4 space-y-6">
+          <div className="bg-[#0f1115] rounded-3xl border border-white/5 p-6 h-full min-h-[600px]">
+            <div className="flex items-center justify-between mb-6">
+              <h3 className="text-lg font-black text-white uppercase tracking-tighter flex items-center gap-2">
+                <UserMinus className="w-5 h-5 text-blue-500" />
+                Sem Equipe
+              </h3>
+              <span className="bg-blue-500/10 text-blue-500 text-[10px] font-black px-2 py-1 rounded-full">
+                {unassignedUsers.length}
+              </span>
+            </div>
+
+            <div className="flex flex-col md:flex-row gap-4 mb-6">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/20" />
+                <input 
+                  type="text" 
+                  placeholder="Filtrar usuários..." 
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full bg-black/40 border border-white/5 rounded-xl py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-white/20 focus:ring-1 focus:ring-blue-600/30 outline-none"
+                />
+              </div>
+              <div className="flex gap-2 overflow-x-auto pb-2 md:pb-0 no-scrollbar">
+                {['Todos', 'Operação', 'Laboratório', 'Carregamento', 'Manutenção', 'Engenharia', 'Gestão'].map((sector) => (
+                  <button
+                    key={sector}
+                    onClick={() => setActiveSector(sector)}
+                    className={cn(
+                      "px-4 py-2.5 rounded-xl font-bold text-xs transition-all whitespace-nowrap",
+                      activeSector === sector 
+                        ? "bg-blue-600 text-white shadow-lg shadow-blue-600/20" 
+                        : "bg-black/40 text-white/40 hover:text-white border border-white/5"
+                    )}
+                  >
+                    {sector}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-3 max-h-[500px] overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-white/10">
+              {filteredUnassigned.length === 0 ? (
+                <div className="text-center py-10 opacity-30">
+                  <User className="w-10 h-10 mx-auto mb-2" />
+                  <p className="text-xs font-bold">Nenhum usuário disponível</p>
+                </div>
+              ) : (
+                filteredUnassigned.map((member) => (
+                  <div key={member.id} className="bg-white/5 p-3 rounded-2xl border border-white/5 hover:border-blue-600/20 transition-all group">
+                    <div className="flex items-center gap-3">
+                      <div className="relative w-10 h-10 rounded-xl overflow-hidden bg-white/5 flex items-center justify-center text-blue-500 font-bold border border-white/10">
+                        {member.image ? (
+                          <Image src={member.image} alt={member.name || ''} fill className="object-cover" referrerPolicy="no-referrer" />
+                        ) : (
+                          (member.name || 'U').charAt(0)
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <h4 className="text-sm font-bold text-white truncate">{member.name}</h4>
+                        <p className="text-[10px] text-white/40 font-bold uppercase tracking-tighter">{member.role} • {member.setor}</p>
+                      </div>
+                    </div>
+                    
+                    <div className="mt-3 pt-3 border-t border-white/5 flex items-center justify-between">
+                      <span className="text-[9px] font-bold text-white/20 uppercase">Mover para:</span>
+                      <select 
+                        onChange={(e) => handleAssignToTeam(member.id, e.target.value)}
+                        className="bg-black/40 border border-white/10 rounded-lg text-[10px] text-white/60 px-2 py-1 outline-none focus:ring-1 focus:ring-blue-500"
+                        defaultValue=""
+                      >
+                        <option value="" disabled>Selecionar Equipe</option>
+                        {teams.map(t => (
+                          <option key={t.id} value={t.id}>{t.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Main: Teams List */}
+        <div className="lg:col-span-8 space-y-8">
+          {isLoading ? (
+            <div className="flex items-center justify-center py-20">
+              <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
+            </div>
+          ) : teams.length === 0 ? (
+            <div className="bg-[#0f1115] rounded-3xl border border-white/5 p-12 text-center">
+              <Users className="w-16 h-16 text-white/10 mx-auto mb-4" />
+              <h3 className="text-xl font-black text-white mb-2">Nenhuma equipe criada</h3>
+              <p className="text-white/40 text-sm mb-6">Crie sua primeira equipe para começar a organizar seus usuários.</p>
+              <button 
+                onClick={() => setIsTeamModalOpen(true)}
+                className="bg-blue-600 text-white px-8 py-3 rounded-xl font-bold hover:scale-105 transition-all"
+              >
+                Criar Nova Equipe
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {filteredTeams.map((team) => (
+                <div key={team.id} className="bg-[#0f1115] rounded-3xl border border-white/5 p-6 hover:border-blue-600/20 transition-all flex flex-col">
+                  <div className="flex items-center justify-between mb-6">
+                    <div>
+                      <h3 className="text-xl font-black text-white uppercase tracking-tighter">{team.name}</h3>
+                      <span className="text-[10px] font-bold text-blue-500 uppercase tracking-widest">{team.setor || 'Geral'}</span>
+                    </div>
+                    <button 
+                      className="p-2 hover:bg-white/5 rounded-xl text-white/20 hover:text-error transition-colors"
+                      title="Excluir Equipe"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="flex-1 space-y-3 mb-6">
+                    {team.members.length === 0 ? (
+                      <div className="text-center py-6 border-2 border-dashed border-white/5 rounded-2xl opacity-20">
+                        <p className="text-[10px] font-bold uppercase">Sem membros</p>
+                      </div>
+                    ) : (
+                      team.members.map((member: any) => (
+                        <div key={member.id} className="flex items-center justify-between bg-white/5 p-2 rounded-xl border border-white/5">
+                          <div className="flex items-center gap-2">
+                            <div className="relative w-8 h-8 rounded-lg overflow-hidden bg-white/5 flex items-center justify-center text-blue-500 font-bold text-xs border border-white/10">
+                              {member.image ? (
+                                <Image src={member.image} alt={member.name || ''} fill className="object-cover" referrerPolicy="no-referrer" />
+                              ) : (
+                                (member.name || 'U').charAt(0)
+                              )}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-white truncate">{member.name}</p>
+                              <p className="text-[8px] text-white/40 font-bold uppercase tracking-tighter">{member.role}</p>
+                            </div>
+                          </div>
+                          <button 
+                            onClick={() => handleAssignToTeam(member.id, null)}
+                            className="p-1.5 hover:bg-white/10 rounded-lg text-white/20 hover:text-blue-500 transition-all"
+                            title="Remover da Equipe"
+                          >
+                            <UserMinus className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  <div className="pt-4 border-t border-white/5 flex items-center justify-between">
+                    <span className="text-[10px] font-bold text-white/20 uppercase">{team.members.length} Membros</span>
+                    <button className="text-[10px] font-black text-blue-500 uppercase flex items-center gap-1 hover:gap-2 transition-all">
+                      Ver Detalhes <ArrowRight className="w-3 h-3" />
+                    </button>
                   </div>
                 </div>
-                <div className="grid grid-cols-4 gap-2">
-                  {[
-                    { label: 'Hoje', val: stat.today },
-                    { label: 'Sem', val: stat.week },
-                    { label: 'Mês', val: stat.month },
-                    { label: '3M', val: stat.threeMonths }
-                  ].map((item, j) => (
-                    <div key={j} className="flex flex-col items-center p-2 bg-white/5 rounded-xl">
-                      <span className="text-[8px] font-bold text-white/40 uppercase">{item.label}</span>
-                      <span className="text-sm font-black text-white">{item.val}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Team Creation Modal */}
+      <Modal 
+        isOpen={isTeamModalOpen} 
+        onClose={() => setIsTeamModalOpen(false)} 
+        title="Criar Nova Equipe"
+      >
+        <div className="space-y-6">
+          <div>
+            <label className="block text-sm font-semibold text-white/70 mb-2">Nome da Equipe</label>
+            <input 
+              type="text" 
+              value={newTeamName}
+              onChange={(e) => setNewTeamName(e.target.value)}
+              className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-blue-600/40 outline-none" 
+              placeholder="Ex: Manutenção Mecânica" 
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-semibold text-white/70 mb-2">Setor (Opcional)</label>
+            <input 
+              type="text" 
+              value={newTeamSetor}
+              onChange={(e) => setNewTeamSetor(e.target.value)}
+              className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-blue-600/40 outline-none" 
+              placeholder="Ex: Industrial" 
+            />
+          </div>
+          <div className="pt-4 flex justify-end gap-4">
+            <button 
+              onClick={() => setIsTeamModalOpen(false)}
+              className="px-8 py-3 text-sm font-bold text-white/60 hover:text-white bg-white/5 rounded-xl transition-all"
+            >
+              Cancelar
+            </button>
+            <button 
+              onClick={handleCreateTeam}
+              disabled={!newTeamName}
+              className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-8 py-3 rounded-xl font-bold shadow-lg shadow-blue-600/20 transition-all active:scale-95"
+            >
+              Criar Equipe
+            </button>
           </div>
         </div>
-      )}
+      </Modal>
 
-      <div className="relative mb-6">
-        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/20" />
-        <input 
-          type="text" 
-          placeholder="Buscar por nome, cargo ou setor..." 
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          className="w-full bg-[#0f1115] border border-white/5 rounded-xl py-4 pl-12 pr-4 text-white placeholder:text-white/20 focus:ring-2 focus:ring-blue-600/30 transition-shadow outline-none"
-        />
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-        {filteredTeam.map((member) => (
-          <div key={member.id} className="bg-[#0f1115] p-5 rounded-2xl border border-white/5 hover:border-blue-600/30 transition-all group relative">
-            <div className="flex items-start justify-between mb-4">
-              <div className="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center text-blue-500 font-bold text-lg">
-                {member.name.charAt(0)}
-              </div>
-              <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                <button 
-                  onClick={() => openEditModal(member)}
-                  className="p-1.5 hover:bg-white/5 rounded text-white/40 hover:text-blue-500"
-                >
-                  <Edit2 className="w-4 h-4" />
-                </button>
-                <button 
-                  onClick={() => handleDeleteMember(member.id)}
-                  className="p-1.5 hover:bg-error/10 rounded text-white/40 hover:text-error"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-            <h3 className="font-bold text-white text-lg mb-1">{member.name}</h3>
-            <div className="space-y-2">
-              <div className="flex items-center gap-2 text-xs text-white/40">
-                <Briefcase className="w-3.5 h-3.5" />
-                <span>{member.position}</span>
-              </div>
-              <div className="flex items-center gap-2 text-xs text-white/40">
-                <Tag className="w-3.5 h-3.5" />
-                <span className={cn(
-                  "px-2 py-0.5 rounded-full font-bold uppercase tracking-tighter text-[9px]",
-                  member.role === 'Operação' ? "bg-blue-500/10 text-blue-500" :
-                  member.role === 'Laboratório' ? "bg-purple-500/10 text-purple-500" :
-                  member.role === 'Carregamento' ? "bg-orange-500/10 text-orange-500" :
-                  member.role === 'Engenharia' ? "bg-blue-400/10 text-blue-400" :
-                  member.role === 'Gestão' ? "bg-emerald-500/10 text-emerald-500" :
-                  "bg-white/5 text-white/40"
-                )}>
-                  {member.role}
-                </span>
-              </div>
-              {member.whatsapp && (
-                <div className="flex items-center gap-2 text-xs text-white/40">
-                  <Phone className="w-3.5 h-3.5" />
-                  <span>{member.whatsapp}</span>
-                </div>
-              )}
-              {member.email && (
-                <div className="flex items-center gap-2 text-xs text-white/40">
-                  <Mail className="w-3.5 h-3.5" />
-                  <span className="truncate">{member.email}</span>
-                </div>
-              )}
-              {member.admissionDate && (
-                <div className="flex items-center gap-2 text-xs text-white/40">
-                  <Calendar className="w-3.5 h-3.5" />
-                  <span>Adm: <FormattedDate date={member.admissionDate} /></span>
-                </div>
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
-
+      {/* Member Creation Modal (Existing) */}
       <Modal 
         isOpen={isModalOpen} 
         onClose={() => setIsModalOpen(false)} 
@@ -287,8 +447,8 @@ export default function TeamPage() {
             <div>
               <label className="block text-sm font-semibold text-white/70 mb-2">Cargo / Função</label>
               <select 
-                value={formData.position}
-                onChange={(e) => setFormData({...formData, position: e.target.value})}
+                value={formData.role}
+                onChange={(e) => setFormData({...formData, role: e.target.value})}
                 className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-blue-600/40 outline-none appearance-none"
               >
                 <option value="" className="bg-[#0f1115]">Selecione um cargo</option>
@@ -300,8 +460,8 @@ export default function TeamPage() {
             <div>
               <label className="block text-sm font-semibold text-white/70 mb-2">Setor</label>
               <select 
-                value={formData.role}
-                onChange={(e) => setFormData({...formData, role: e.target.value as Role})}
+                value={formData.setor}
+                onChange={(e) => setFormData({...formData, setor: e.target.value})}
                 className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-blue-600/40 outline-none appearance-none"
               >
                 <option value="Operação" className="bg-[#0f1115]">Operação</option>
@@ -322,20 +482,9 @@ export default function TeamPage() {
                 value={formData.birthday}
                 onChange={(e) => {
                   const birthDate = e.target.value;
-                  const age = calculateAge(birthDate);
-                  setFormData({...formData, birthday: birthDate, age});
+                  setFormData({...formData, birthday: birthDate});
                 }}
                 className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-blue-600/40 outline-none" 
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-semibold text-white/70 mb-2">Idade (Automática)</label>
-              <input 
-                type="number" 
-                value={formData.age || ''}
-                readOnly
-                className="w-full bg-black/10 border border-white/5 rounded-xl text-white/40 text-sm p-4 outline-none cursor-not-allowed" 
-                placeholder="Calculada..." 
               />
             </div>
             <div>
@@ -348,9 +497,6 @@ export default function TeamPage() {
                 placeholder="Ex: 11999999999" 
               />
             </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
               <label className="block text-sm font-semibold text-white/70 mb-2">E-mail</label>
               <input 
@@ -361,13 +507,17 @@ export default function TeamPage() {
                 placeholder="Ex: joao@empresa.com" 
               />
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-6">
             <div>
-              <label className="block text-sm font-semibold text-white/70 mb-2">Data de Admissão</label>
+              <label className="block text-sm font-semibold text-white/70 mb-2">URL da Foto de Perfil</label>
               <input 
-                type="date" 
-                value={formData.admissionDate}
-                onChange={(e) => setFormData({...formData, admissionDate: e.target.value})}
+                type="text" 
+                value={formData.image || ''}
+                onChange={(e) => setFormData({...formData, image: e.target.value})}
                 className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-blue-600/40 outline-none" 
+                placeholder="https://exemplo.com/foto.jpg" 
               />
             </div>
           </div>
@@ -388,6 +538,76 @@ export default function TeamPage() {
           </div>
         </div>
       </Modal>
+
     </MainLayout>
+  );
+}
+
+function MemberCard({ member, openEditModal, handleDeleteMember }: { 
+  member: TeamMember, 
+  openEditModal: (m: TeamMember) => void, 
+  handleDeleteMember: (id: string) => void 
+}) {
+  return (
+    <div className="bg-[#0f1115] p-5 rounded-2xl border border-white/5 hover:border-blue-600/30 transition-all group relative">
+      <div className="flex items-start justify-between mb-4">
+        <div className="relative w-16 h-16 rounded-2xl overflow-hidden bg-white/5 flex items-center justify-center text-blue-500 font-bold text-2xl border border-white/10">
+          {member.image ? (
+            <Image 
+              src={member.image} 
+              alt={member.name} 
+              fill 
+              className="object-cover"
+              referrerPolicy="no-referrer"
+            />
+          ) : (
+            member.name.charAt(0)
+          )}
+        </div>
+        <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+          <button 
+            onClick={() => openEditModal(member)}
+            className="p-1.5 hover:bg-white/5 rounded text-white/40 hover:text-blue-500"
+          >
+            <Edit2 className="w-4 h-4" />
+          </button>
+          <button 
+            onClick={() => handleDeleteMember(member.id)}
+            className="p-1.5 hover:bg-error/10 rounded text-white/40 hover:text-error"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+      <h3 className="font-bold text-white text-lg mb-1">{member.name}</h3>
+      <div className="space-y-2">
+        <div className="flex items-center gap-2 text-xs text-white/40">
+          <Briefcase className="w-3.5 h-3.5" />
+          <span className="font-semibold text-blue-500 uppercase tracking-wider">{member.role}</span>
+        </div>
+        <div className="flex items-center gap-2 text-xs text-white/40">
+          <Tag className="w-3.5 h-3.5" />
+          <span className="uppercase tracking-tighter text-white/60">{member.setor || 'Geral'}</span>
+        </div>
+        {member.whatsapp && (
+          <div className="flex items-center gap-2 text-xs text-white/40">
+            <Phone className="w-3.5 h-3.5" />
+            <span>{member.whatsapp}</span>
+          </div>
+        )}
+        {member.email && (
+          <div className="flex items-center gap-2 text-xs text-white/40">
+            <Mail className="w-3.5 h-3.5" />
+            <span className="truncate">{member.email}</span>
+          </div>
+        )}
+        {member.admissionDate && (
+          <div className="flex items-center gap-2 text-xs text-white/40">
+            <Calendar className="w-3.5 h-3.5" />
+            <span>Adm: <FormattedDate date={member.admissionDate} /></span>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

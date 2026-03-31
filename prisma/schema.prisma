@@ -55,7 +55,19 @@ model Organization {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   users       User[]
+  teams       Team[]
   actionPlans ActionPlan[]
+}
+
+model Team {
+  id             String       @id @default(cuid())
+  name           String
+  setor          String?
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  members        User[]
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
 }
 
 model User {
@@ -68,12 +80,16 @@ model User {
   image         String?
   password      String?
   whatsapp      String?
+  isPhoneVerified Boolean @default(false)
   telegramChatId String?  @unique
-  role          Role      @default(OPERADOR_I)
+  role          String    @default("OPERADOR_I")
   age           Int?
   birthDate     DateTime?
   admissionDate DateTime?
   setor         String?
+  shift         String?   // Turno A, B, C, ADM
+  teamId        String?
+  team          Team?     @relation(fields: [teamId], references: [id])
   organizationId String?
   organization  Organization? @relation(fields: [organizationId], references: [id])
   createdAt     DateTime  @default(now())

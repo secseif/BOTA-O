@@ -3,11 +3,23 @@ import { prisma } from '@/lib/prisma'
 
 export async function POST(req: Request) {
   try {
-    const { userId, firstName, lastName, birthday, whatsapp, position, setor, admissionDate, age } = await req.json()
+    const { userId, firstName, lastName, birthday, whatsapp, position, setor, shift, admissionDate, age, image, orgKey } = await req.json()
 
-    if (!userId || !firstName || !lastName || !birthday || !whatsapp || !position || !admissionDate) {
+    if (!userId || !firstName || !lastName || !birthday || !whatsapp || !position || !admissionDate || !orgKey) {
       return NextResponse.json(
         { message: 'Todos os campos são obrigatórios' },
+        { status: 400 }
+      )
+    }
+
+    // Verify organization key
+    const organization = await prisma.organization.findUnique({
+      where: { key: orgKey }
+    })
+
+    if (!organization) {
+      return NextResponse.json(
+        { message: 'Chave da organização inválida' },
         { status: 400 }
       )
     }
@@ -20,8 +32,12 @@ export async function POST(req: Request) {
         name: `${firstName} ${lastName}`,
         birthDate: new Date(birthday),
         whatsapp,
+        isPhoneVerified: true,
         role: position,
         setor,
+        shift,
+        image,
+        organizationId: organization.id,
         admissionDate: new Date(admissionDate),
         age: age,
       },

@@ -1,7 +1,9 @@
-export type Role = 'Operação' | 'Laboratório' | 'Carregamento' | 'Engenharia' | 'Gestão' | 'Manutenção';
+export type Role = string;
 
 export const TEAM_POSITIONS = [
-  'Diretor', 'Gerente', 'Supervisor', 'Coordenador', 'Analista', 'Líder', 
+  'DIRETOR', 'GERENTE', 'SUPERVISOR DE PRODUÇÃO DE BIODIESEL', 
+  'COORDENADOR DE PRODUÇÃO DE BIODIESEL', 'ANALISTA DE PRODUÇÃO DE BIODIESEL', 
+  'LÍDER DE PRODUÇÃO DE BIODIESEL', 
   'Aux. de Operação', 'Operador I', 'Operador II', 'Operador III', 
   'Aux. de Laboratório', 'Laboratorista I', 'Laboratorista II', 'Laboratorista III', 'Técnico de lab', 
   'Aux. de Carregamento', 'Carregador I', 'Carregador II', 'Carregador III', 
@@ -15,13 +17,16 @@ export interface TeamMember {
   name: string;
   firstName?: string;
   lastName?: string;
-  role: Role;
-  position: TeamPosition | string;
+  role: string; // Cargo / Função
+  setor?: string; // Setor
   age?: number;
   whatsapp?: string;
   email?: string;
   birthday?: string;
   admissionDate?: string;
+  shift?: string;
+  teamId?: string | null;
+  image?: string | null;
 }
 
 export const initialTeam: TeamMember[] = [
@@ -37,7 +42,9 @@ export const initialTeam: TeamMember[] = [
     whatsapp: '11999999999',
     email: 'op1@botacao.com',
     birthday: '1995-05-15',
-    admissionDate: '2022-01-10'
+    admissionDate: '2022-01-10',
+    shift: 'A',
+    setor: 'Produção'
   },
   { 
     id: 'op2', 
@@ -50,7 +57,9 @@ export const initialTeam: TeamMember[] = [
     whatsapp: '11988888888',
     email: 'op2@botacao.com',
     birthday: '1991-08-20',
-    admissionDate: '2021-03-15'
+    admissionDate: '2021-03-15',
+    shift: 'B',
+    setor: 'Produção'
   },
   { 
     id: 'op3', 
@@ -106,7 +115,10 @@ export const initialTeam: TeamMember[] = [
     whatsapp: '11944444444',
     email: 'marcos@botacao.com',
     birthday: '1978-03-24',
-    admissionDate: '2015-01-01'
+    admissionDate: '2015-01-01',
+    shift: 'ADM',
+    team: 'Engenharia',
+    setor: 'Industrial'
   },
 ];
 

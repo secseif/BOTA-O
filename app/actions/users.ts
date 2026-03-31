@@ -3,7 +3,14 @@
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 
-const RESPONSIBLE_ROLES = ['LIDER', 'COORDENADOR', 'SUPERVISOR', 'GERENTE', 'DIRETOR', 'ANALISTA']
+const RESPONSIBLE_ROLES = [
+  'LÍDER DE PRODUÇÃO DE BIODIESEL',
+  'GERENTE',
+  'DIRETOR',
+  'SUPERVISOR DE PRODUÇÃO DE BIODIESEL',
+  'COORDENADOR DE PRODUÇÃO DE BIODIESEL',
+  'ANALISTA DE PRODUÇÃO DE BIODIESEL'
+]
 
 export async function getResponsibles() {
   const session = await auth()
@@ -20,7 +27,7 @@ export async function getResponsibles() {
     return await prisma.user.findMany({
       where: {
         organizationId: user.organizationId,
-        role: { in: RESPONSIBLE_ROLES as any }
+        role: { in: RESPONSIBLE_ROLES }
       },
       select: {
         id: true,
@@ -29,7 +36,9 @@ export async function getResponsibles() {
         lastName: true,
         image: true,
         role: true,
-        setor: true
+        setor: true,
+        shift: true,
+        team: true
       },
       orderBy: { name: 'asc' }
     })
@@ -37,6 +46,45 @@ export async function getResponsibles() {
     console.error('Error fetching responsibles:', error)
     return []
   }
+}
+
+export async function upsertTeamMember(data: any) {
+  const session = await auth()
+  if (!session?.user) throw new Error('Unauthorized')
+
+  const currentUser = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { organizationId: true }
+  })
+
+  if (!currentUser?.organizationId) throw new Error('User not associated with an organization')
+
+  const { id, ...rest } = data
+  const userData = {
+    ...rest,
+    organizationId: currentUser.organizationId,
+    name: `${rest.firstName} ${rest.lastName}`.trim()
+  }
+
+  if (id) {
+    return await prisma.user.update({
+      where: { id },
+      data: userData
+    })
+  } else {
+    return await prisma.user.create({
+      data: userData
+    })
+  }
+}
+
+export async function deleteTeamMember(id: string) {
+  const session = await auth()
+  if (!session?.user) throw new Error('Unauthorized')
+
+  return await prisma.user.delete({
+    where: { id }
+  })
 }
 
 export async function getAllTeamMembers() {
@@ -62,7 +110,9 @@ export async function getAllTeamMembers() {
         lastName: true,
         image: true,
         role: true,
-        setor: true
+        setor: true,
+        shift: true,
+        team: true
       },
       orderBy: { name: 'asc' }
     })
