@@ -21,6 +21,7 @@ import {
 import { cn } from '@/lib/utils';
 import { TeamMember, initialTeam } from '@/lib/data';
 import { getActionPlans, createActionPlan, updateActionPlan, deleteActionPlan } from '@/app/actions/plans';
+import { FormattedDate } from '@/components/FormattedDate';
 
 export default function ActionPlansPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -35,7 +36,8 @@ export default function ActionPlansPage() {
 
   const [formData, setFormData] = useState<any>({
     what: '', why: '', where: '', when: '', who: '', how: '',
-    category: 'Geral', priority: 'MÉDIO', status: 'ABERTA', participants: []
+    category: 'Geral', priority: 'media', status: 'ABERTA', participants: [],
+    difficulty: 'media', risk: 'adequacao'
   });
 
   const loadData = async () => {
@@ -104,7 +106,8 @@ export default function ActionPlansPage() {
     setEditingPlan(null);
     setFormData({
       what: '', why: '', where: '', when: '', who: '', how: '',
-      category: 'Geral', priority: 'MÉDIO', status: 'ABERTA', participants: []
+      category: 'Geral', priority: 'media', status: 'ABERTA', participants: [],
+      difficulty: 'media', risk: 'adequacao'
     });
     setSelectedParticipants([]);
     setAttachments([]);
@@ -239,7 +242,7 @@ export default function ActionPlansPage() {
                     </td>
                     <td className="px-6 py-5">
                       <span className="text-sm font-mono text-on-surface-variant">
-                        {plan.when ? new Date(plan.when).toLocaleDateString('pt-BR') : '-'}
+                        {plan.when ? <FormattedDate date={plan.when} /> : '-'}
                       </span>
                     </td>
                     <td className="px-6 py-5 text-center">
@@ -467,6 +470,46 @@ export default function ActionPlansPage() {
                 ))}
               </div>
             )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div>
+              <label className="block text-sm font-semibold text-white/70 mb-2">Dificuldade</label>
+              <select 
+                className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none appearance-none cursor-pointer"
+                value={formData.difficulty}
+                onChange={(e) => setFormData({...formData, difficulty: e.target.value})}
+              >
+                <option value="baixa" className="bg-[#0f1115]">Baixa</option>
+                <option value="media" className="bg-[#0f1115]">Média</option>
+                <option value="alta" className="bg-[#0f1115]">Alta</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-white/70 mb-2">Prioridade</label>
+              <select 
+                className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none appearance-none cursor-pointer"
+                value={formData.priority}
+                onChange={(e) => setFormData({...formData, priority: e.target.value})}
+              >
+                <option value="baixa" className="bg-[#0f1115]">Baixa</option>
+                <option value="media" className="bg-[#0f1115]">Média</option>
+                <option value="alta" className="bg-[#0f1115]">Alta</option>
+                <option value="urgencia" className="bg-[#0f1115]">Urgência</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-white/70 mb-2">Risco</label>
+              <select 
+                className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none appearance-none cursor-pointer"
+                value={formData.risk}
+                onChange={(e) => setFormData({...formData, risk: e.target.value})}
+              >
+                <option value="parar o processo" className="bg-[#0f1115]">Parar o Processo</option>
+                <option value="risco de segurança" className="bg-[#0f1115]">Risco de Segurança</option>
+                <option value="adequacao" className="bg-[#0f1115]">Adequação</option>
+              </select>
+            </div>
           </div>
 
           <div className="pt-4 flex justify-end gap-4">

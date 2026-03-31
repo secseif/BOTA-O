@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { initialTeam, TeamMember, Role, TEAM_POSITIONS } from '@/lib/data';
+import { FormattedDate } from '@/components/FormattedDate';
 
 export default function TeamPage() {
   const [team, setTeam] = useState<TeamMember[]>([]);
@@ -210,7 +211,7 @@ export default function TeamPage() {
               {member.admissionDate && (
                 <div className="flex items-center gap-2 text-xs text-white/40">
                   <Calendar className="w-3.5 h-3.5" />
-                  <span>Adm: {new Date(member.admissionDate).toLocaleDateString('pt-BR')}</span>
+                  <span>Adm: <FormattedDate date={member.admissionDate} /></span>
                 </div>
               )}
             </div>

@@ -7,6 +7,7 @@ import { logout } from '@/app/actions/auth';
 import { getActionPlans } from '@/app/actions/plans';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
+import { FormattedDate } from '@/components/FormattedDate';
 
 interface TopBarProps {
   onMenuClick: () => void;
@@ -132,7 +133,7 @@ export function TopBar({ onMenuClick }: TopBarProps) {
                             <div className="flex items-center gap-2 mt-1">
                               <Clock className="w-3 h-3 text-on-surface-variant" />
                               <span className="text-[10px] text-on-surface-variant font-medium">
-                                Vencido em {new Date(plan.when).toLocaleDateString('pt-BR')}
+                                Vencido em <FormattedDate date={plan.when} />
                               </span>
                             </div>
                           </div>
