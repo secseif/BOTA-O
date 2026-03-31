@@ -10,7 +10,8 @@ export function FormattedDate({ date }: FormattedDateProps) {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
+    const timer = setTimeout(() => setMounted(true), 0);
+    return () => clearTimeout(timer);
   }, []);
 
   if (!mounted || !date) return <span className="opacity-0">-</span>;
