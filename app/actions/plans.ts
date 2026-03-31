@@ -9,19 +9,7 @@ export async function getActionPlans() {
   if (!session?.user) return []
 
   try {
-    const user = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { organizationId: true }
-    })
-
-    // Busca planos da organização do usuário OU planos sem organização (legado)
     return await prisma.actionPlan.findMany({
-      where: {
-        OR: [
-          { organizationId: user?.organizationId },
-          { organizationId: null }
-        ]
-      },
       orderBy: { createdAt: 'desc' },
       include: {
         who: {
@@ -40,28 +28,6 @@ export async function createActionPlan(data: any) {
   if (!session?.user) throw new Error('Não autorizado')
 
   try {
-    let user = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { organizationId: true, id: true }
-    })
-
-    // Se o usuário não tiver organização, cria uma padrão
-    if (!user?.organizationId) {
-      const org = await prisma.organization.create({
-        data: {
-          name: 'Minha Organização',
-          slug: `org-${user?.id || 'default'}`
-        }
-      })
-      
-      await prisma.user.update({
-        where: { id: session.user.id },
-        data: { organizationId: org.id }
-      })
-      
-      user = { ...user!, organizationId: org.id }
-    }
-
     const planDate = data.when ? new Date(data.when) : new Date()
     if (isNaN(planDate.getTime())) {
       throw new Error('Data inválida')
@@ -84,7 +50,6 @@ export async function createActionPlan(data: any) {
         leaderId: session.user.id!,
         participants: data.participants || [],
         attachments: data.attachments || [],
-        organizationId: user?.organizationId,
         completedAt: data.status === 'CONCLUIDA' ? new Date() : null
       }
     })
@@ -101,11 +66,6 @@ export async function updateActionPlan(id: string, data: any) {
   if (!session?.user) throw new Error('Não autorizado')
 
   try {
-    const user = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { organizationId: true }
-    })
-
     const oldPlan = await prisma.actionPlan.findUnique({ where: { id } })
     const plan = await prisma.actionPlan.update({
       where: { id },
@@ -123,7 +83,6 @@ export async function updateActionPlan(id: string, data: any) {
         risk: data.risk,
         participants: data.participants,
         attachments: data.attachments,
-        organizationId: oldPlan?.organizationId || user?.organizationId,
         completedAt: data.status === 'CONCLUIDA' && oldPlan?.status !== 'CONCLUIDA' ? new Date() : (data.status !== 'CONCLUIDA' ? null : oldPlan?.completedAt)
       }
     })
