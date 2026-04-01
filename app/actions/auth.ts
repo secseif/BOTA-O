@@ -1,94 +1,118 @@
 'use server'
 
-import { signIn, signOut } from "@/lib/auth"
-import { AuthError } from "next-auth"
-import { isRedirectError } from "next/dist/client/components/redirect-error"
+import { prisma } from '@/lib/prisma'
+import { cookies } from 'next/headers'
+import { redirect } from 'next/navigation'
+import { signIn, signOut } from '@/lib/auth'
+import { AuthError } from 'next-auth'
 
-export async function logout() {
-  await signOut({ redirectTo: "/login" })
-}
+export async function validateBadge(badgeNumber: string) {
+  if (!badgeNumber) return { error: 'Número do crachá é obrigatório' }
 
-export async function login(formData: FormData) {
-  const email = formData.get('email') as string
-  const password = formData.get('password') as string
-
-  // Validação básica
-  if (!email || !password) {
-    return { error: 'Email e senha são obrigatórios' }
-  }
+  console.log(`Attempting badge login for: ${badgeNumber}`);
 
   try {
-    await signIn('credentials', {
-      email,
-      password,
-      redirectTo: '/',
+    const user = await prisma.user.findUnique({
+      where: { badgeNumber },
+      select: {
+        id: true,
+        name: true,
+        role: true,
+        shift: true,
+        isManagement: true,
+        organizationId: true
+      }
     })
-  } catch (error: any) {
-    // Redirecionamentos são tratados separadamente
-    if (isRedirectError(error)) {
-      throw error
+
+    if (!user) {
+      console.log(`Badge not found: ${badgeNumber}`);
+      return { error: 'Crachá não encontrado. Verifique com seu supervisor.' }
     }
-    
-    // Log do erro para debug
-    console.error('Login error:', {
-      message: error?.message,
-      type: error?.type,
-      stack: error?.stack
+
+    console.log(`User found: ${user.name}, isManagement: ${user.isManagement}`);
+
+    if (!user.isManagement) {
+      return { error: 'Este crachá não possui permissões de gestão.' }
+    }
+
+    // Em um sistema real, aqui criaríamos uma sessão.
+    // Para este MVP, vamos salvar o ID do usuário em um cookie seguro
+    // para que o sistema o reconheça nas próximas páginas.
+    const cookieStore = await cookies()
+    cookieStore.set('user_badge_id', user.id, { 
+      httpOnly: true, 
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: 60 * 60 * 12 // 12 horas de sessão
     })
-    
-    // Tratamento específico para erros de autenticação do NextAuth
+
+    return { success: true, user }
+  } catch (error) {
+    console.error('Error validating badge:', error)
+    return { error: 'Erro interno ao validar crachá.' }
+  }
+}
+
+// Funções de Login Tradicional (Restauradas)
+export async function login(formData: FormData) {
+  try {
+    await signIn('credentials', {
+      email: formData.get('email'),
+      password: formData.get('password'),
+      redirectTo: '/dashboard',
+    })
+    return { success: true }
+  } catch (error) {
     if (error instanceof AuthError) {
       switch (error.type) {
         case 'CredentialsSignin':
-          return { error: 'Email ou senha inválidos' }
-        case 'AccessDenied':
-          return { error: 'Acesso negado. Você não tem permissão para acessar.' }
-        case 'OAuthAccountNotLinked':
-          return { error: 'Conta já existe com outro provedor de login.' }
-        case 'CallbackRouteError':
-          // Verificar se é erro de banco de dados
-          const cause = error.cause as any;
-          if (cause?.err?.message?.includes('DATABASE_CONNECTION_ERROR') || 
-              cause?.message?.includes('DATABASE_CONNECTION_ERROR')) {
-            return { error: 'Erro de conexão com o banco de dados. Use as credenciais de fallback: teste@botacao.com / 123456' }
-          }
-          if (cause?.err?.message?.includes('banco de dados') || 
-              cause?.message?.includes('banco de dados')) {
-            return { error: cause.err?.message || cause?.message || 'Erro de conexão com o banco de dados' }
-          }
-          return { error: 'Erro ao processar a autenticação. Tente novamente.' }
+          return { error: 'Credenciais inválidas.' }
         default:
-          return { error: `Erro de autenticação: ${error.type}` }
+          return { error: 'Algo deu errado.' }
       }
     }
-    
-    // Verificar erros de conexão com o banco de dados
-    const errorMessage = error?.message || error?.toString() || ''
-    
-    if (errorMessage.includes('PrismaClientInitializationError') ||
-        errorMessage.includes('Authentication failed') ||
-        errorMessage.includes('Can\'t reach database server') ||
-        errorMessage.includes('Connection refused') ||
-        errorMessage.includes('getaddrinfo ENOTFOUND') ||
-        errorMessage.includes('P1001') || // Prisma: Can't reach database server
-        errorMessage.includes('P1002') || // Prisma: Connection timed out
-        errorMessage.includes('DATABASE_CONNECTION_ERROR')) {
-      return { 
-        error: 'Erro de conexão com o banco de dados. Use as credenciais de fallback: teste@botacao.com / 123456' 
-      }
-    }
-    
-    // Verificar erros de timeout
-    if (errorMessage.includes('timeout') || errorMessage.includes('timed out')) {
-      return { error: 'Tempo de conexão esgotado. Verifique sua conexão com a internet.' }
-    }
-    
-    // Verificar erros de rede
-    if (errorMessage.includes('network') || errorMessage.includes('ECONNREFUSED')) {
-      return { error: 'Erro de rede. Verifique sua conexão com a internet.' }
-    }
-    
-    // Erro genérico
-    return { error: 'Ocorreu um erro inesperado. Tente novamente.' }
+    throw error
   }
+}
+
+export async function logout() {
+  const cookieStore = await cookies()
+  const hasBadge = cookieStore.get('user_badge_id')
+  
+  cookieStore.delete('user_badge_id')
+  
+  // If it was a badge session, go to badge login
+  if (hasBadge) {
+    redirect('/login-cracha')
+  }
+  
+  // Otherwise, it's a standard session logout
+  await signOut({ redirectTo: '/login' })
+}
+
+export async function getLoggedBadgeUser() {
+  const cookieStore = await cookies()
+  const userId = cookieStore.get('user_badge_id')?.value
+
+  if (!userId) return null
+
+  try {
+    return await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        name: true,
+        role: true,
+        shift: true,
+        isManagement: true,
+        organizationId: true
+      }
+    })
+  } catch (error) {
+    return null
+  }
+}
+
+export async function logoutBadge() {
+  const cookieStore = await cookies()
+  cookieStore.delete('user_badge_id')
 }
