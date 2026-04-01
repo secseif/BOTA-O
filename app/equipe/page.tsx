@@ -21,7 +21,10 @@ import {
   LayoutGrid,
   ListFilter,
   ArrowRight,
-  Loader2
+  Loader2,
+  Camera,
+  Upload,
+  ChevronLeft
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { TeamMember, Role, TEAM_POSITIONS } from '@/lib/data';
@@ -29,12 +32,15 @@ import { FormattedDate } from '@/components/FormattedDate';
 import { getTeamStats } from '@/app/actions/stats';
 import { getAllTeamMembers, upsertTeamMember, deleteTeamMember } from '@/app/actions/users';
 import { getTeamsWithMembers, createTeam, assignUserToTeam, getOrganizationUsers } from '@/app/actions/teams';
+import { getShifts, updateShiftImage } from '@/app/actions/shifts';
 import Image from 'next/image';
 
 export default function TeamPage() {
   const [team, setTeam] = useState<any[]>([]);
   const [teams, setTeams] = useState<any[]>([]);
   const [teamStats, setTeamStats] = useState<any[]>([]);
+  const [shifts, setShifts] = useState<any[]>([]);
+  const [selectedShift, setSelectedShift] = useState<any | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isTeamModalOpen, setIsTeamModalOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<TeamMember | null>(null);
@@ -55,20 +61,23 @@ export default function TeamPage() {
     email: '',
     birthday: '',
     admissionDate: '',
-    image: ''
+    image: '',
+    shift: ''
   });
 
   const loadData = async () => {
     setIsLoading(true);
     try {
-      const [members, orgTeams, stats] = await Promise.all([
+      const [members, orgTeams, stats, allShifts] = await Promise.all([
         getOrganizationUsers(),
         getTeamsWithMembers(),
-        getTeamStats()
+        getTeamStats(),
+        getShifts()
       ]);
       setTeam(members);
       setTeams(orgTeams);
       setTeamStats(stats);
+      setShifts(allShifts);
     } catch (error) {
       console.error('Error loading team data:', error);
     } finally {
@@ -93,7 +102,8 @@ export default function TeamPage() {
       email: '',
       birthday: '',
       admissionDate: '',
-      image: ''
+      image: '',
+      shift: selectedShift?.name.replace('Turno ', '') || 'A'
     });
     setIsModalOpen(true);
   };
@@ -111,7 +121,8 @@ export default function TeamPage() {
       email: member.email || '',
       birthday: member.birthday || '',
       admissionDate: member.admissionDate || '',
-      image: member.image || ''
+      image: member.image || '',
+      shift: member.shift || 'A'
     });
     setIsModalOpen(true);
   };
@@ -162,6 +173,23 @@ export default function TeamPage() {
     }
   };
 
+  const handleShiftImageUpload = async (shiftId: string, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onloadend = async () => {
+      const base64String = reader.result as string;
+      try {
+        await updateShiftImage(shiftId, base64String);
+        loadData();
+      } catch (error) {
+        console.error('Error uploading shift image:', error);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
   const unassignedUsers = team.filter(m => !m.teamId);
 
   const filteredUnassigned = unassignedUsers.filter(m => {
@@ -171,16 +199,92 @@ export default function TeamPage() {
     
     const matchesSector = activeSector === 'Todos' || m.setor === activeSector;
     
-    return matchesSearch && matchesSector;
+    // Filter by shift if selected
+    const matchesShift = !selectedShift || m.shift === selectedShift.name.replace('Turno ', '');
+    
+    return matchesSearch && matchesSector && matchesShift;
   });
 
   const filteredTeams = teams.filter(t => activeSector === 'Todos' || t.setor === activeSector);
+
+  if (!selectedShift && !isLoading) {
+    return (
+      <MainLayout>
+        <div className="mb-12">
+          <h2 className="text-[3.5rem] font-black tracking-tighter text-on-surface leading-none mb-4 uppercase italic">Turnos</h2>
+          <p className="text-on-surface-variant text-lg max-w-2xl font-medium opacity-80">Selecione o turno para gerenciar a equipe correspondente.</p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+          {shifts.map((shift) => (
+            <div 
+              key={shift.id}
+              className="group relative bg-[#0f1115] rounded-[2.5rem] border border-white/5 p-8 hover:border-blue-600/30 transition-all duration-500 overflow-hidden"
+            >
+              <div className="relative z-10 flex flex-col items-center text-center">
+                <div className="relative w-32 h-32 mb-8 group/img">
+                  <div className="absolute inset-0 bg-blue-600/20 blur-3xl rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
+                  <div className="relative w-full h-full rounded-[2rem] overflow-hidden bg-white/5 border border-white/10 flex items-center justify-center text-blue-500 font-black text-4xl shadow-2xl">
+                    {shift.image ? (
+                      <Image 
+                        src={shift.image} 
+                        alt={shift.name} 
+                        width={128}
+                        height={128}
+                        className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      shift.name.split(' ').pop()?.charAt(0)
+                    )}
+                    
+                    <label className="absolute inset-0 bg-black/60 flex items-center justify-center opacity-0 group-hover/img:opacity-100 transition-all cursor-pointer backdrop-blur-sm">
+                      <Camera className="w-8 h-8 text-white" />
+                      <input 
+                        type="file" 
+                        className="hidden" 
+                        accept="image/*"
+                        onChange={(e) => handleShiftImageUpload(shift.id, e)}
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                <h3 className="text-2xl font-black text-white uppercase tracking-tighter mb-6 group-hover:text-blue-500 transition-colors">
+                  {shift.name}
+                </h3>
+
+                <button 
+                  onClick={() => setSelectedShift(shift)}
+                  className="w-full bg-white/5 hover:bg-blue-600 text-white py-4 rounded-2xl font-black uppercase tracking-widest text-xs transition-all duration-300 border border-white/10 hover:border-blue-500 hover:shadow-lg hover:shadow-blue-600/20 active:scale-95"
+                >
+                  Entrar no Turno
+                </button>
+              </div>
+
+              {/* Decorative background element */}
+              <div className="absolute -right-12 -bottom-12 w-48 h-48 bg-blue-600/5 rounded-full blur-3xl group-hover:bg-blue-600/10 transition-all duration-500"></div>
+            </div>
+          ))}
+        </div>
+      </MainLayout>
+    );
+  }
 
   return (
     <MainLayout>
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
         <div>
-          <h2 className="text-[2.75rem] font-extrabold tracking-tight text-on-surface leading-none mb-2">Gestão de Equipe</h2>
+          <button 
+            onClick={() => setSelectedShift(null)}
+            className="flex items-center gap-2 text-blue-500 font-bold text-xs uppercase tracking-widest mb-4 hover:gap-3 transition-all"
+          >
+            <ChevronLeft className="w-4 h-4" />
+            Voltar para Turnos
+          </button>
+          <h2 className="text-[2.75rem] font-extrabold tracking-tight text-on-surface leading-none mb-2">
+            Gestão de Equipe <span className="text-blue-500 italic">— {selectedShift?.name}</span>
+          </h2>
           <p className="text-on-surface-variant text-sm max-w-2xl font-medium opacity-80">Gerencie as equipes e atribua usuários conforme a organização e setor.</p>
         </div>
         <div className="flex gap-4">
@@ -488,19 +592,32 @@ export default function TeamPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <label className="block text-sm font-semibold text-white/70 mb-2">Turno</label>
+              <select 
+                value={formData.shift}
+                onChange={(e) => setFormData({...formData, shift: e.target.value})}
+                className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-blue-600/40 outline-none appearance-none"
+              >
+                <option value="A" className="bg-[#0f1115]">Turno A</option>
+                <option value="B" className="bg-[#0f1115]">Turno B</option>
+                <option value="C" className="bg-[#0f1115]">Turno C</option>
+                <option value="ADM" className="bg-[#0f1115]">ADM</option>
+              </select>
+            </div>
             <div>
               <label className="block text-sm font-semibold text-white/70 mb-2">Data de Nascimento</label>
               <input 
                 type="date" 
                 value={formData.birthday}
-                onChange={(e) => {
-                  const birthDate = e.target.value;
-                  setFormData({...formData, birthday: birthDate});
-                }}
+                onChange={(e) => setFormData({...formData, birthday: e.target.value})}
                 className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-blue-600/40 outline-none" 
               />
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
               <label className="block text-sm font-semibold text-white/70 mb-2">WhatsApp</label>
               <input 
