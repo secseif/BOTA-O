@@ -18,7 +18,13 @@ import {
   FileText,
   Image as ImageIcon,
   FileSpreadsheet,
-  Loader2
+  Loader2,
+  Calendar,
+  Clock,
+  AlertCircle,
+  User,
+  Paperclip,
+  ChevronDown
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { TeamMember, initialTeam } from '@/lib/data';
