@@ -56,6 +56,32 @@ export default function DashboardPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         {[
+          { label: 'Concluída', value: stats?.counts?.CONCLUIDA || 0, icon: CheckCircle2, color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
+          { label: 'Em Andamento', value: stats?.counts?.EM_ANDAMENTO || 0, icon: TrendingUp, color: 'text-blue-500', bg: 'bg-blue-500/10' },
+          { label: 'Atrasada', value: stats?.counts?.ATRASADA || 0, icon: Calendar, color: 'text-error', bg: 'bg-error/10' },
+          { label: 'Aberta', value: stats?.counts?.ABERTA || 0, icon: LayoutDashboard, color: 'text-orange-500', bg: 'bg-orange-500/10' }
+        ].map((item, i) => (
+          <div key={i} className="bg-[#0f1115] p-6 rounded-3xl border border-white/5 flex items-center gap-6">
+            <div className={cn("w-14 h-14 rounded-2xl flex items-center justify-center", item.bg)}>
+              <item.icon className={cn("w-7 h-7", item.color)} />
+            </div>
+            <div>
+              <p className="text-xs font-bold uppercase tracking-widest text-white/40 mb-1">{item.label}</p>
+              <h3 className="text-3xl font-black text-white">{item.value}</h3>
+              <p className="text-[10px] font-medium text-white/20">Total de Ações</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex items-center gap-3 mb-6">
+        <div className="h-px flex-1 bg-white/5"></div>
+        <span className="text-[10px] font-black uppercase tracking-[0.2em] text-white/20">Ações Concluídas por Período</span>
+        <div className="h-px flex-1 bg-white/5"></div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        {[
           { label: 'Hoje', value: stats?.today || 0, icon: CheckCircle2, color: 'text-blue-500', bg: 'bg-blue-500/10' },
           { label: 'Semana', value: stats?.week || 0, icon: TrendingUp, color: 'text-purple-500', bg: 'bg-purple-500/10' },
           { label: 'Mês', value: stats?.month || 0, icon: Calendar, color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
