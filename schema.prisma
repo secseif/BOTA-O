@@ -1,0 +1,236 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  GERENTE
+  SUPERVISOR
+  COORDENADOR
+  COORDENACAO
+  LIDER
+  ANALISTA
+  DIRETOR
+  OPERADOR_I
+  AUXILIAR_OPERACAO
+}
+
+enum PrioritySLA {
+  URGENTE_24H
+  IMPORTANTE_7D
+  MEDIO_15D
+  VERIFICACAO_MAIOR_15D
+}
+
+enum Status {
+  ABERTA
+  EM_ANDAMENTO
+  CONCLUIDA
+  ATRASADA
+  CANCELADA
+  ADIADA
+  AGUARDANDO_EQUIPE
+  EQUIPE_INSTRUMENTACAO
+  EQUIPE_CALDEIRARIA
+  EQUIPE_MECANICA
+  EQUIPE_ELETRICISTA
+  AGUARDANDO_LIBERACAO
+  AGUARDANDO_OS
+}
+
+enum Frequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+model Organization {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  users       User[]
+  teams       Team[]
+  actionPlans ActionPlan[]
+}
+
+model Team {
+  id             String       @id @default(cuid())
+  name           String
+  setor          String?
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  members        User[]
+  actionPlans    ActionPlan[]
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  firstName     String?
+  lastName      String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  password      String?
+  whatsapp      String?
+  isPhoneVerified Boolean @default(false)
+  telegramChatId String?  @unique
+  role          Role      @default(OPERADOR_I)
+  age           Int?
+  birthDate     DateTime?
+  admissionDate DateTime?
+  setor         String?
+  shift         String?   // Turno A, B, C, ADM
+  teamId        String?
+  team          Team?     @relation(fields: [teamId], references: [id])
+  organizationId String?
+  organization  Organization? @relation(fields: [organizationId], references: [id])
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts      Account[]
+  sessions      Session[]
+  actionPlans   ActionPlan[] @relation("Responsible")
+  ledPlans      ActionPlan[] @relation("Leader")
+  routines      Routine[]
+  achievements  Achievement[]
+}
+
+model Account {
+  id                 String  @id @default(cuid())
+  userId             String
+  type               String
+  provider           String
+  providerAccountId  String
+  refresh_token      String?
+  access_token       String?
+  expires_at         Int?
+  token_type         String?
+  scope              String?
+  id_token           String?
+  session_state      String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model ActionPlan {
+  id          String      @id @default(cuid())
+  what        String
+  why         String
+  where       String
+  when        DateTime
+  how         String
+  category    String?     @default("Geral")
+  prioritySLA PrioritySLA @default(MEDIO_15D)
+  status      Status      @default(ABERTA)
+  
+  whoId       String
+  who         User        @relation("Responsible", fields: [whoId], references: [id])
+  
+  leaderId    String
+  leader      User        @relation("Leader", fields: [leaderId], references: [id])
+  
+  teamId      String?
+  team        Team?       @relation(fields: [teamId], references: [id])
+
+  participants String[]   @default([])
+  attachments  String[]   @default([])
+
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id])
+
+  difficulty  String?   @default("media")
+  priority    String?   @default("media")
+  risk        String?   @default("adequacao")
+
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  completedAt DateTime?
+}
+
+model Routine {
+  id            String      @id @default(cuid())
+  title         String
+  frequency     Frequency   @default(DAILY)
+  responsibleId String
+  responsible   User        @relation(fields: [responsibleId], references: [id])
+  
+  items         ChecklistItem[]
+  
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+}
+
+model ChecklistItem {
+  id          String   @id @default(cuid())
+  routineId   String
+  routine     Routine  @relation(fields: [routineId], references: [id])
+  description String
+  isCompleted Boolean  @default(false)
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model KPI {
+  id        String   @id @default(cuid())
+  name      String
+  value     Float
+  target    Float
+  unit      String
+  date      DateTime @default(now())
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Achievement {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  type      String
+  points    Int
+  date      DateTime @default(now())
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Conversation {
+  id            String   @id @default(cuid())
+  whatsapp      String?  @unique
+  telegramChatId String? @unique
+  state         String   @default("IDLE") // IDLE, OPENING_WHAT, OPENING_WHY, etc.
+  data          Json?    // To store partial 5W1H data
+  lastMessageAt DateTime @default(now())
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
