@@ -49,6 +49,14 @@ enum Frequency {
   MONTHLY
 }
 
+model Shift {
+  id        String   @id @default(cuid())
+  name      String   @unique // Turno A, Turno B, Turno C, ADM
+  image     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 model Organization {
   id          String   @id @default(cuid())
   name        String
@@ -67,6 +75,7 @@ model Team {
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id])
   members        User[]
+  actionPlans    ActionPlan[]
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 }
@@ -155,6 +164,9 @@ model ActionPlan {
   
   leaderId    String
   leader      User        @relation("Leader", fields: [leaderId], references: [id])
+  
+  teamId      String?
+  team        Team?       @relation(fields: [teamId], references: [id])
 
   participants String[]   @default([])
   attachments  String[]   @default([])
