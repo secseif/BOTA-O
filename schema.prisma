@@ -44,9 +44,15 @@ enum Status {
 }
 
 enum Frequency {
+  HOURLY
+  EVERY_2H
+  EVERY_3H
+  EVERY_4H
   DAILY
   WEEKLY
   MONTHLY
+  QUARTERLY
+  YEARLY
 }
 
 model Shift {
@@ -83,6 +89,8 @@ model Team {
 
 model User {
   id            String    @id @default(cuid())
+  badgeNumber   String?   @unique // Número do Crachá
+  isManagement  Boolean   @default(false) // Se faz parte da gestão (Líder, Coordenador, etc)
   name          String?
   firstName     String?
   lastName      String?
