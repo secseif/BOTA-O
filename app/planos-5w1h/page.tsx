@@ -23,6 +23,7 @@ import {
   Clock,
   AlertCircle,
   User,
+  UserCircle,
   Paperclip,
   ChevronDown
 } from 'lucide-react';
@@ -260,7 +261,11 @@ export default function ActionPlansPage() {
                   const isAtrasada = plan.status !== 'CONCLUIDA' && plan.when && new Date(plan.when) < new Date();
                   
                   return (
-                    <tr key={plan.id} className="hover:bg-primary-container/5 transition-colors group">
+                    <tr 
+                      key={plan.id} 
+                      onClick={() => openEditModal(plan)}
+                      className="hover:bg-primary-container/5 transition-colors group cursor-pointer"
+                    >
                       <td className="px-6 py-5">
                         <div className="flex flex-col">
                           <div className="flex items-center gap-3">
@@ -279,9 +284,16 @@ export default function ActionPlansPage() {
                       </td>
                     <td className="px-6 py-5">
                       <div className="flex items-center gap-2">
-                        <div className="relative w-7 h-7 rounded-full bg-surface-container-highest flex items-center justify-center text-[10px] font-bold text-primary overflow-hidden">
+                        <div className="relative w-7 h-7 rounded-full bg-surface-container-highest flex items-center justify-center text-[10px] font-bold text-primary overflow-hidden shrink-0">
                           {plan.who?.image ? (
-                            <Image src={plan.who.image} alt="" fill className="object-cover" referrerPolicy="no-referrer" />
+                            <Image 
+                              src={plan.who.image} 
+                              alt="" 
+                              width={28}
+                              height={28}
+                              className="w-full h-full object-cover" 
+                              referrerPolicy="no-referrer" 
+                            />
                           ) : (
                             plan.who?.name?.charAt(0) || '?'
                           )}
@@ -310,9 +322,12 @@ export default function ActionPlansPage() {
                           {isAtrasada ? "Atrasada" : "No Prazo"}
                         </span>
                       </td>
-                      <td className="px-6 py-5 text-center relative">
+                      <td className="px-6 py-5 text-center relative" onClick={(e) => e.stopPropagation()}>
                         <button 
-                          onClick={() => setStatusMenuOpen(statusMenuOpen === plan.id ? null : plan.id)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setStatusMenuOpen(statusMenuOpen === plan.id ? null : plan.id);
+                          }}
                           className={cn(
                             "inline-flex px-3 py-1 rounded-full text-[11px] font-bold uppercase transition-all hover:scale-105 active:scale-95",
                             STATUS_CONFIG[plan.status]?.color || "bg-surface-container-highest text-primary"
@@ -347,17 +362,13 @@ export default function ActionPlansPage() {
                           </>
                         )}
                       </td>
-                    <td className="px-6 py-5 text-right">
+                    <td className="px-6 py-5 text-right" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center justify-end gap-2">
                         <button 
-                          onClick={() => openEditModal(plan)}
-                          disabled={isPending}
-                          className="text-on-surface-variant hover:text-primary transition-colors p-2 rounded-lg hover:bg-primary/10 disabled:opacity-50"
-                        >
-                          <Edit2 className="w-4 h-4" />
-                        </button>
-                        <button 
-                          onClick={() => handleDeletePlan(plan.id)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeletePlan(plan.id);
+                          }}
                           disabled={isPending}
                           className="text-on-surface-variant hover:text-error transition-colors p-2 rounded-lg hover:bg-error/10 disabled:opacity-50"
                         >
@@ -391,6 +402,19 @@ export default function ActionPlansPage() {
         title={editingPlan ? "Editar Plano 5W1H" : "Novo Plano 5W1H"}
       >
         <div className="space-y-6">
+          {editingPlan && (
+            <div className="p-4 rounded-xl bg-surface-container-highest/50 border border-outline-variant/10 flex flex-col gap-2">
+              <div className="flex items-center gap-2 text-xs text-on-surface-variant">
+                <UserCircle className="w-3.5 h-3.5" />
+                <span>Aberto por: <span className="text-on-surface font-semibold">{(editingPlan as any).leader?.name || 'Sistema'}</span></span>
+              </div>
+              <div className="flex items-center gap-2 text-xs text-on-surface-variant">
+                <Calendar className="w-3.5 h-3.5" />
+                <span>Data de abertura: <span className="text-on-surface font-semibold">{new Date((editingPlan as any).createdAt).toLocaleDateString('pt-BR')} às {new Date((editingPlan as any).createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span></span>
+              </div>
+            </div>
+          )}
+          
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
               <label className="block text-sm font-semibold text-white/70 mb-2">O Que? (What)</label>
