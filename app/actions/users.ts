@@ -4,12 +4,13 @@ import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 
 const RESPONSIBLE_ROLES = [
-  'LÍDER DE PRODUÇÃO DE BIODIESEL',
   'GERENTE',
-  'DIRETOR',
-  'SUPERVISOR DE PRODUÇÃO DE BIODIESEL',
-  'COORDENADOR DE PRODUÇÃO DE BIODIESEL',
-  'ANALISTA DE PRODUÇÃO DE BIODIESEL'
+  'SUPERVISOR',
+  'COORDENADOR',
+  'COORDENACAO',
+  'LIDER',
+  'ANALISTA',
+  'DIRETOR'
 ]
 
 export async function getResponsibles() {
@@ -120,4 +121,14 @@ export async function getAllTeamMembers() {
     console.error('Error fetching team members:', error)
     return []
   }
+}
+
+export async function updateUserImage(imageUrl: string) {
+  const session = await auth()
+  if (!session?.user?.id) throw new Error('Unauthorized')
+
+  return await prisma.user.update({
+    where: { id: session.user.id },
+    data: { image: imageUrl }
+  })
 }

@@ -45,13 +45,14 @@ export async function getTeams() {
 
     if (!currentUser?.organizationId) return []
 
-    return await prisma.user.findMany({
+    return await prisma.team.findMany({
       where: {
         organizationId: currentUser.organizationId,
-        // We actually need a Team model query here, but I'll check if I can use the Team model
-      }
+      },
+      orderBy: { name: 'asc' }
     })
   } catch (error) {
+    console.error('Error fetching teams:', error)
     return []
   }
 }

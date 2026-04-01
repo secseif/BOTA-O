@@ -20,7 +20,7 @@ export async function getDashboardStats() {
       status: 'CONCLUIDA' as const,
     }
 
-    const [today, week, month, year] = await Promise.all([
+    const [today, week, month, year, statusCounts] = await Promise.all([
       prisma.actionPlan.count({
         where: {
           ...baseWhere,
@@ -56,13 +56,60 @@ export async function getDashboardStats() {
             lte: endOfYear(now)
           }
         }
+      }),
+      prisma.actionPlan.groupBy({
+        by: ['status'],
+        where: { organizationId: user?.organizationId },
+        _count: {
+          _all: true
+        }
       })
     ])
 
-    return { today, week, month, year }
+    const counts = {
+      ABERTA: 0,
+      EM_ANDAMENTO: 0,
+      CONCLUIDA: 0,
+      ATRASADA: 0,
+      CANCELADA: 0,
+      ADIADA: 0,
+      AGUARDANDO_EQUIPE: 0,
+      EQUIPE_INSTRUMENTACAO: 0,
+      EQUIPE_CALDEIRARIA: 0,
+      EQUIPE_MECANICA: 0,
+      EQUIPE_ELETRICISTA: 0,
+      AGUARDANDO_LIBERACAO: 0,
+      AGUARDANDO_OS: 0,
+    }
+
+    statusCounts.forEach(s => {
+      if (s.status in counts) {
+        (counts as any)[s.status] = s._count._all || 0
+      }
+    })
+
+    // Also calculate "Atrasada" based on date if status is not CONCLUIDA
+    const overdueCount = await prisma.actionPlan.count({
+      where: {
+        organizationId: user?.organizationId,
+        status: { not: 'CONCLUIDA' },
+        when: { lt: now }
+      }
+    })
+
+    return { 
+      today, 
+      week, 
+      month, 
+      year,
+      counts: {
+        ...counts,
+        ATRASADA: counts.ATRASADA + overdueCount
+      }
+    }
   } catch (error) {
     console.error('Error fetching dashboard stats:', error)
-    return { today: 0, week: 0, month: 0, year: 0 }
+    return { today: 0, week: 0, month: 0, year: 0, counts: {} }
   }
 }
 
