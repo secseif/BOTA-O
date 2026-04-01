@@ -61,10 +61,13 @@ export async function upsertTeamMember(data: any) {
   if (!currentUser?.organizationId) throw new Error('User not associated with an organization')
 
   const { id, ...rest } = data
-  const userData = {
+  const userData: any = {
     ...rest,
     organizationId: currentUser.organizationId,
-    name: `${rest.firstName} ${rest.lastName}`.trim()
+  }
+
+  if (rest.firstName || rest.lastName) {
+    userData.name = `${rest.firstName || ''} ${rest.lastName || ''}`.trim()
   }
 
   if (id) {
