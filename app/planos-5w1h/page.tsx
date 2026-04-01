@@ -279,7 +279,7 @@ export default function ActionPlansPage() {
                       </td>
                     <td className="px-6 py-5">
                       <div className="flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-full bg-surface-container-highest flex items-center justify-center text-[10px] font-bold text-primary overflow-hidden">
+                        <div className="relative w-7 h-7 rounded-full bg-surface-container-highest flex items-center justify-center text-[10px] font-bold text-primary overflow-hidden">
                           {plan.who?.image ? (
                             <Image src={plan.who.image} alt="" fill className="object-cover" referrerPolicy="no-referrer" />
                           ) : (
