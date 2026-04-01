@@ -57,7 +57,7 @@ export async function getTeams() {
   }
 }
 
-export async function createTeam(name: string, setor?: string) {
+export async function createTeam(name: string, shift: string, setor?: string) {
   const session = await auth()
   if (!session?.user) throw new Error('Unauthorized')
 
@@ -71,6 +71,7 @@ export async function createTeam(name: string, setor?: string) {
   const team = await prisma.team.create({
     data: {
       name,
+      shift,
       setor,
       organizationId: currentUser.organizationId
     }
@@ -106,7 +107,14 @@ export async function getTeamsWithMembers() {
   return await prisma.team.findMany({
     where: { organizationId: currentUser.organizationId },
     include: {
-      members: true
+      members: true,
+      actionPlans: {
+        select: {
+          id: true,
+          what: true,
+          status: true
+        }
+      }
     },
     orderBy: { createdAt: 'desc' }
   })
