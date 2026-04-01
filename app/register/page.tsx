@@ -51,7 +51,7 @@ export default function RegisterPage() {
           confirmPassword, 
           whatsapp, 
           organizationCode, 
-          setor 
+          setor
         }),
       })
 
