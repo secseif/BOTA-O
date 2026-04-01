@@ -33,6 +33,7 @@ import { getTeamStats } from '@/app/actions/stats';
 import { getAllTeamMembers, upsertTeamMember, deleteTeamMember } from '@/app/actions/users';
 import { getTeamsWithMembers, createTeam, assignUserToTeam, getOrganizationUsers } from '@/app/actions/teams';
 import { getShifts, updateShiftImage } from '@/app/actions/shifts';
+import { getAvailableActions, assignActionToTeam } from '@/app/actions/plans';
 import Image from 'next/image';
 
 export default function TeamPage() {
@@ -53,6 +54,10 @@ export default function TeamPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [newTeamName, setNewTeamName] = useState('');
   const [newTeamSetor, setNewTeamSetor] = useState('');
+  const [availableActions, setAvailableActions] = useState<any[]>([]);
+  const [isActionModalOpen, setIsActionModalOpen] = useState(false);
+  const [selectedTeamForAction, setSelectedTeamForAction] = useState<any | null>(null);
+  const [isAssigningAction, setIsAssigningAction] = useState(false);
   const [formData, setFormData] = useState<Partial<TeamMember>>({
     firstName: '',
     lastName: '',
@@ -71,24 +76,22 @@ export default function TeamPage() {
   const loadData = async () => {
     setIsLoading(true);
     try {
-      const [members, orgTeams, stats, allShifts] = await Promise.all([
-        getOrganizationUsers(),
-        getTeamsWithMembers(),
-        getTeamStats(),
-        getShifts()
+      // Load essential data first
+      const [members, orgTeams, allShifts] = await Promise.all([
+        getOrganizationUsers().catch(err => { console.error('Users error:', err); return []; }),
+        getTeamsWithMembers().catch(err => { console.error('Teams error:', err); return []; }),
+        getShifts().catch(err => { console.error('Shifts error:', err); return []; })
       ]);
+      
       setTeam(members);
       setTeams(orgTeams);
-      setTeamStats(stats);
       setShifts(allShifts);
-      
-      // Get current user from members list for role check
-      // In a real app, we'd use a useSession hook
-      const session = await fetch('/api/auth/session').then(res => res.json());
-      if (session?.user) {
-        const current = members.find(m => m.id === session.user.id);
-        setCurrentUser(current);
-      }
+
+      // Load non-essential stats separately
+      getTeamStats()
+        .then(stats => setTeamStats(stats))
+        .catch(err => console.warn('Could not load stats:', err));
+
     } catch (error) {
       console.error('Error loading team data:', error);
     } finally {
@@ -163,15 +166,50 @@ export default function TeamPage() {
   };
 
   const handleCreateTeam = async () => {
-    if (!newTeamName) return;
+    if (!newTeamName || !selectedShift) return;
     try {
-      await createTeam(newTeamName, newTeamSetor);
+      await createTeam(newTeamName, selectedShift.name.replace('Turno ', ''), newTeamSetor);
       setNewTeamName('');
       setNewTeamSetor('');
       setIsTeamModalOpen(false);
       loadData();
     } catch (error) {
       console.error('Error creating team:', error);
+    }
+  };
+
+  const handleOpenActionModal = async (team: any) => {
+    setSelectedTeamForAction(team);
+    setIsActionModalOpen(true);
+    setIsAssigningAction(true);
+    try {
+      const actions = await getAvailableActions();
+      setAvailableActions(actions);
+    } catch (error) {
+      console.error('Error loading available actions:', error);
+    } finally {
+      setIsAssigningAction(false);
+    }
+  };
+
+  const handleAssignAction = async (actionId: string) => {
+    if (!selectedTeamForAction) return;
+    try {
+      await assignActionToTeam(actionId, selectedTeamForAction.id);
+      setIsActionModalOpen(false);
+      loadData();
+    } catch (error) {
+      console.error('Error assigning action:', error);
+    }
+  };
+
+  const handleRemoveAction = async (actionId: string) => {
+    if (!confirm('Deseja desvincular esta ação da equipe?')) return;
+    try {
+      await assignActionToTeam(actionId, null);
+      loadData();
+    } catch (error) {
+      console.error('Error removing action:', error);
     }
   };
 
@@ -228,7 +266,11 @@ export default function TeamPage() {
     return matchesSearch && matchesSector && matchesShift;
   });
 
-  const filteredTeams = teams.filter(t => activeSector === 'Todos' || t.setor === activeSector);
+  const filteredTeams = teams.filter(t => {
+    const matchesSector = activeSector === 'Todos' || t.setor === activeSector;
+    const matchesShift = selectedShift && t.shift === selectedShift.name.replace('Turno ', '');
+    return matchesSector && matchesShift;
+  });
 
   if (!selectedShift && !isLoading) {
     return (
@@ -660,43 +702,80 @@ export default function TeamPage() {
                   </div>
 
                   <div className="flex-1 space-y-3 mb-6">
-                    {team.members.length === 0 ? (
-                      <div className="text-center py-6 border-2 border-dashed border-white/5 rounded-2xl opacity-20">
-                        <p className="text-[10px] font-bold uppercase">Sem membros</p>
+                    {/* Assigned Actions Section */}
+                    <div className="mb-4">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-[10px] font-black text-white/20 uppercase tracking-widest">Ações Atribuídas</span>
+                        <button 
+                          onClick={() => handleOpenActionModal(team)}
+                          className="text-[10px] font-black text-blue-500 hover:text-blue-400 uppercase flex items-center gap-1 transition-colors"
+                        >
+                          <Plus className="w-3 h-3" /> Atribuir
+                        </button>
                       </div>
-                    ) : (
-                      team.members.map((member: any) => (
-                        <div key={member.id} className="flex items-center justify-between bg-white/5 p-2 rounded-xl border border-white/5">
-                          <div className="flex items-center gap-2">
-                            <div className="relative w-8 h-8 rounded-lg overflow-hidden bg-white/5 flex items-center justify-center text-blue-500 font-bold text-xs border border-white/10 shrink-0">
-                              {member.image ? (
-                                <Image 
-                                  src={member.image} 
-                                  alt={member.name || ''} 
-                                  width={32}
-                                  height={32}
-                                  className="w-full h-full object-cover" 
-                                  referrerPolicy="no-referrer" 
-                                />
-                              ) : (
-                                (member.name || 'U').charAt(0)
-                              )}
+                      <div className="space-y-2">
+                        {team.actionPlans && team.actionPlans.length > 0 ? (
+                          team.actionPlans.map((action: any) => (
+                            <div key={action.id} className="flex items-center justify-between bg-blue-600/5 p-2 rounded-xl border border-blue-600/10 group/action">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <div className="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0" />
+                                <p className="text-[10px] font-bold text-blue-200 truncate">{action.what}</p>
+                              </div>
+                              <button 
+                                onClick={() => handleRemoveAction(action.id)}
+                                className="p-1 hover:bg-blue-600/20 rounded-lg text-blue-500/40 hover:text-error transition-all opacity-0 group-hover/action:opacity-100"
+                                title="Remover Ação"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
                             </div>
-                            <div className="min-w-0">
-                              <p className="text-xs font-bold text-white truncate">{member.name}</p>
-                              <p className="text-[8px] text-white/40 font-bold uppercase tracking-tighter">{member.role}</p>
-                            </div>
-                          </div>
-                          <button 
-                            onClick={() => handleAssignToTeam(member.id, null)}
-                            className="p-1.5 hover:bg-white/10 rounded-lg text-white/20 hover:text-blue-500 transition-all"
-                            title="Remover da Equipe"
-                          >
-                            <UserMinus className="w-3.5 h-3.5" />
-                          </button>
+                          ))
+                        ) : (
+                          <p className="text-[9px] text-white/10 font-bold uppercase italic text-center py-2 border border-dashed border-white/5 rounded-xl">Nenhuma ação vinculada</p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <span className="text-[10px] font-black text-white/20 uppercase tracking-widest">Membros</span>
+                      {team.members.length === 0 ? (
+                        <div className="text-center py-6 border-2 border-dashed border-white/5 rounded-2xl opacity-20">
+                          <p className="text-[10px] font-bold uppercase">Sem membros</p>
                         </div>
-                      ))
-                    )}
+                      ) : (
+                        team.members.map((member: any) => (
+                          <div key={member.id} className="flex items-center justify-between bg-white/5 p-2 rounded-xl border border-white/5">
+                            <div className="flex items-center gap-2">
+                              <div className="relative w-8 h-8 rounded-lg overflow-hidden bg-white/5 flex items-center justify-center text-blue-500 font-bold text-xs border border-white/10 shrink-0">
+                                {member.image ? (
+                                  <Image 
+                                    src={member.image} 
+                                    alt={member.name || ''} 
+                                    width={32}
+                                    height={32}
+                                    className="w-full h-full object-cover" 
+                                    referrerPolicy="no-referrer" 
+                                  />
+                                ) : (
+                                  (member.name || 'U').charAt(0)
+                                )}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-xs font-bold text-white truncate">{member.name}</p>
+                                <p className="text-[8px] text-white/40 font-bold uppercase tracking-tighter">{member.role}</p>
+                              </div>
+                            </div>
+                            <button 
+                              onClick={() => handleAssignToTeam(member.id, null)}
+                              className="p-1.5 hover:bg-white/10 rounded-lg text-white/20 hover:text-blue-500 transition-all"
+                              title="Remover da Equipe"
+                            >
+                              <UserMinus className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))
+                      )}
+                    </div>
                   </div>
 
                   <div className="pt-4 border-t border-white/5 flex items-center justify-between">
@@ -896,6 +975,65 @@ export default function TeamPage() {
         </div>
       </Modal>
 
+      {/* Action Selection Modal */}
+      <Modal 
+        isOpen={isActionModalOpen} 
+        onClose={() => setIsActionModalOpen(false)} 
+        title={`Atribuir Ação — ${selectedTeamForAction?.name}`}
+      >
+        <div className="space-y-6">
+          <p className="text-xs font-bold text-white/40 uppercase tracking-widest">Selecione uma ação disponível para esta equipe</p>
+          
+          <div className="space-y-3 max-h-[400px] overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-white/10">
+            {isAssigningAction ? (
+              <div className="flex flex-col items-center justify-center py-12 opacity-30">
+                <Loader2 className="w-8 h-8 animate-spin mb-2" />
+                <p className="text-[10px] font-black uppercase">Carregando ações...</p>
+              </div>
+            ) : availableActions.length === 0 ? (
+              <div className="text-center py-12 border-2 border-dashed border-white/5 rounded-3xl opacity-20">
+                <Briefcase className="w-10 h-10 mx-auto mb-2" />
+                <p className="text-[10px] font-black uppercase">Nenhuma ação disponível</p>
+                <p className="text-[8px] mt-1">Crie novas ações no Plano 5W1H primeiro.</p>
+              </div>
+            ) : (
+              availableActions.map((action) => (
+                <button
+                  key={action.id}
+                  onClick={() => handleAssignAction(action.id)}
+                  className="w-full text-left bg-white/5 p-4 rounded-2xl border border-white/5 hover:border-blue-600/30 hover:bg-blue-600/5 transition-all group"
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <h4 className="text-sm font-bold text-white group-hover:text-blue-500 transition-colors truncate">{action.what}</h4>
+                      <div className="flex items-center gap-3 mt-2">
+                        <span className="text-[9px] font-black text-white/20 uppercase tracking-widest bg-white/5 px-2 py-0.5 rounded-md">{action.category}</span>
+                        <span className={cn(
+                          "text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md",
+                          action.prioritySLA === 'URGENTE_24H' ? "bg-error/10 text-error" : "bg-blue-500/10 text-blue-500"
+                        )}>
+                          {action.prioritySLA.replace('_', ' ')}
+                        </span>
+                      </div>
+                    </div>
+                    <ArrowRight className="w-4 h-4 text-white/10 group-hover:text-blue-500 group-hover:translate-x-1 transition-all shrink-0 mt-1" />
+                  </div>
+                </button>
+              ))
+            )}
+          </div>
+
+          <div className="pt-4 flex justify-end">
+            <button 
+              onClick={() => setIsActionModalOpen(false)}
+              className="px-8 py-3 text-sm font-bold text-white/60 hover:text-white bg-white/5 rounded-xl transition-all"
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>
+      </Modal>
+
     </MainLayout>
   );
 }
@@ -912,14 +1050,14 @@ function MemberCard({ member, openEditModal, handleDeleteMember }: {
           {member.image ? (
             <Image 
               src={member.image} 
-              alt={member.name} 
+              alt={member.name || 'Membro'} 
               width={64}
               height={64}
               className="w-full h-full object-cover"
               referrerPolicy="no-referrer"
             />
           ) : (
-            member.name.charAt(0)
+            (member.name || 'U').charAt(0)
           )}
         </div>
         <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
