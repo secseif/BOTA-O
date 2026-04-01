@@ -47,6 +47,9 @@ export default function TeamPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [activeShift, setActiveShift] = useState<string>('A');
   const [activeSector, setActiveSector] = useState<string>('Todos');
+  const [view, setView] = useState<'shifts' | 'directory'>('shifts');
+  const [selectedUser, setSelectedUser] = useState<any | null>(null);
+  const [currentUser, setCurrentUser] = useState<any | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [newTeamName, setNewTeamName] = useState('');
   const [newTeamSetor, setNewTeamSetor] = useState('');
@@ -78,6 +81,14 @@ export default function TeamPage() {
       setTeams(orgTeams);
       setTeamStats(stats);
       setShifts(allShifts);
+      
+      // Get current user from members list for role check
+      // In a real app, we'd use a useSession hook
+      const session = await fetch('/api/auth/session').then(res => res.json());
+      if (session?.user) {
+        const current = members.find(m => m.id === session.user.id);
+        setCurrentUser(current);
+      }
     } catch (error) {
       console.error('Error loading team data:', error);
     } finally {
@@ -173,6 +184,18 @@ export default function TeamPage() {
     }
   };
 
+  const handleAssignShift = async (userId: string, shiftName: string | null) => {
+    try {
+      await upsertTeamMember({ id: userId, shift: shiftName });
+      loadData();
+      if (selectedUser?.id === userId) {
+        setSelectedUser(prev => prev ? { ...prev, shift: shiftName } : null);
+      }
+    } catch (error) {
+      console.error('Error assigning shift:', error);
+    }
+  };
+
   const handleShiftImageUpload = async (shiftId: string, e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -200,7 +223,7 @@ export default function TeamPage() {
     const matchesSector = activeSector === 'Todos' || m.setor === activeSector;
     
     // Filter by shift if selected
-    const matchesShift = !selectedShift || m.shift === selectedShift.name.replace('Turno ', '');
+    const matchesShift = selectedShift && m.shift === selectedShift.name.replace('Turno ', '');
     
     return matchesSearch && matchesSector && matchesShift;
   });
@@ -210,63 +233,266 @@ export default function TeamPage() {
   if (!selectedShift && !isLoading) {
     return (
       <MainLayout>
-        <div className="mb-12">
-          <h2 className="text-[3.5rem] font-black tracking-tighter text-on-surface leading-none mb-4 uppercase italic">Turnos</h2>
-          <p className="text-on-surface-variant text-lg max-w-2xl font-medium opacity-80">Selecione o turno para gerenciar a equipe correspondente.</p>
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
+          <div>
+            <h2 className="text-[3.5rem] font-black tracking-tighter text-on-surface leading-none mb-4 uppercase italic">Gestão de Equipes</h2>
+            <div className="flex gap-4">
+              <button 
+                onClick={() => setView('shifts')}
+                className={cn(
+                  "px-6 py-2 rounded-xl font-bold text-sm transition-all uppercase tracking-widest",
+                  view === 'shifts' ? "bg-blue-600 text-white shadow-lg shadow-blue-600/20" : "bg-white/5 text-white/40 hover:text-white border border-white/10"
+                )}
+              >
+                Turnos
+              </button>
+              <button 
+                onClick={() => setView('directory')}
+                className={cn(
+                  "px-6 py-2 rounded-xl font-bold text-sm transition-all uppercase tracking-widest",
+                  view === 'directory' ? "bg-blue-600 text-white shadow-lg shadow-blue-600/20" : "bg-white/5 text-white/40 hover:text-white border border-white/10"
+                )}
+              >
+                Diretório de Usuários
+              </button>
+            </div>
+          </div>
+          {view === 'directory' && (
+            <div className="relative w-full md:w-72">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/20" />
+              <input 
+                type="text" 
+                placeholder="Pesquisar usuários..." 
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full bg-black/40 border border-white/5 rounded-xl py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-white/20 focus:ring-1 focus:ring-blue-600/30 outline-none"
+              />
+            </div>
+          )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-          {shifts.map((shift) => (
-            <div 
-              key={shift.id}
-              className="group relative bg-[#0f1115] rounded-[2.5rem] border border-white/5 p-8 hover:border-blue-600/30 transition-all duration-500 overflow-hidden"
-            >
-              <div className="relative z-10 flex flex-col items-center text-center">
-                <div className="relative w-32 h-32 mb-8 group/img">
-                  <div className="absolute inset-0 bg-blue-600/20 blur-3xl rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
-                  <div className="relative w-full h-full rounded-[2rem] overflow-hidden bg-white/5 border border-white/10 flex items-center justify-center text-blue-500 font-black text-4xl shadow-2xl">
-                    {shift.image ? (
+        {view === 'shifts' ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+            {shifts.map((shift) => (
+              <div 
+                key={shift.id}
+                className="group relative bg-[#0f1115] rounded-[2.5rem] border border-white/5 p-8 hover:border-blue-600/30 transition-all duration-500 overflow-hidden"
+              >
+                <div className="relative z-10 flex flex-col items-center text-center">
+                  <div className="relative w-32 h-32 mb-8 group/img">
+                    <div className="absolute inset-0 bg-blue-600/20 blur-3xl rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
+                    <div className="relative w-full h-full rounded-[2rem] overflow-hidden bg-white/5 border border-white/10 flex items-center justify-center text-blue-500 font-black text-4xl shadow-2xl">
+                      {shift.image ? (
+                        <Image 
+                          src={shift.image} 
+                          alt={shift.name} 
+                          width={128}
+                          height={128}
+                          className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : (
+                        shift.name.split(' ').pop()?.charAt(0)
+                      )}
+                      
+                      <label className="absolute inset-0 bg-black/60 flex items-center justify-center opacity-0 group-hover/img:opacity-100 transition-all cursor-pointer backdrop-blur-sm">
+                        <Camera className="w-8 h-8 text-white" />
+                        <input 
+                          type="file" 
+                          className="hidden" 
+                          accept="image/*"
+                          onChange={(e) => handleShiftImageUpload(shift.id, e)}
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  <h3 className="text-2xl font-black text-white uppercase tracking-tighter mb-6 group-hover:text-blue-500 transition-colors">
+                    {shift.name}
+                  </h3>
+
+                  <button 
+                    onClick={() => setSelectedShift(shift)}
+                    className="w-full bg-white/5 hover:bg-blue-600 text-white py-4 rounded-2xl font-black uppercase tracking-widest text-xs transition-all duration-300 border border-white/10 hover:border-blue-500 hover:shadow-lg hover:shadow-blue-600/20 active:scale-95"
+                  >
+                    Entrar no Turno
+                  </button>
+                </div>
+
+                {/* Decorative background element */}
+                <div className="absolute -right-12 -bottom-12 w-48 h-48 bg-blue-600/5 rounded-full blur-3xl group-hover:bg-blue-600/10 transition-all duration-500"></div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="space-y-8">
+            <div className="flex gap-2 overflow-x-auto pb-4 no-scrollbar">
+              {['Todos', 'Operação', 'Laboratório', 'Carregamento', 'Manutenção', 'Engenharia', 'Gestão'].map((sector) => (
+                <button
+                  key={sector}
+                  onClick={() => setActiveSector(sector)}
+                  className={cn(
+                    "px-6 py-2.5 rounded-xl font-bold text-xs transition-all whitespace-nowrap uppercase tracking-widest border",
+                    activeSector === sector 
+                      ? "bg-blue-600 border-blue-500 text-white shadow-lg shadow-blue-600/20" 
+                      : "bg-white/5 border-white/10 text-white/40 hover:text-white hover:border-white/20"
+                  )}
+                >
+                  {sector}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+              {team.filter(u => {
+                const matchesSearch = (u.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+                  (u.email || '').toLowerCase().includes(searchTerm.toLowerCase());
+                const matchesSector = activeSector === 'Todos' || u.setor === activeSector;
+                return matchesSearch && matchesSector;
+              }).map((user) => (
+              <div 
+                key={user.id}
+                onClick={() => setSelectedUser(user)}
+                className="bg-[#0f1115] rounded-3xl border border-white/5 p-6 hover:border-blue-600/30 transition-all cursor-pointer group"
+              >
+                <div className="flex items-center gap-4 mb-4">
+                  <div className="relative w-14 h-14 rounded-2xl overflow-hidden bg-white/5 border border-white/10 flex items-center justify-center text-blue-500 font-bold text-xl">
+                    {user.image ? (
                       <Image 
-                        src={shift.image} 
-                        alt={shift.name} 
-                        width={128}
-                        height={128}
-                        className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+                        src={user.image} 
+                        alt={user.name || ''} 
+                        width={56}
+                        height={56}
+                        className="w-full h-full object-cover"
                         referrerPolicy="no-referrer"
                       />
                     ) : (
-                      shift.name.split(' ').pop()?.charAt(0)
+                      (user.name || 'U').charAt(0)
                     )}
-                    
-                    <label className="absolute inset-0 bg-black/60 flex items-center justify-center opacity-0 group-hover/img:opacity-100 transition-all cursor-pointer backdrop-blur-sm">
-                      <Camera className="w-8 h-8 text-white" />
-                      <input 
-                        type="file" 
-                        className="hidden" 
-                        accept="image/*"
-                        onChange={(e) => handleShiftImageUpload(shift.id, e)}
-                      />
-                    </label>
+                    <div className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-green-500 border-2 border-[#0f1115] rounded-full shadow-lg"></div>
+                  </div>
+                  <div className="min-w-0">
+                    <h4 className="text-white font-black uppercase tracking-tighter truncate">{user.name}</h4>
+                    <p className="text-white/40 text-[10px] font-bold uppercase tracking-widest truncate">{user.role}</p>
                   </div>
                 </div>
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2 text-[10px] text-white/30 font-bold uppercase">
+                    <LayoutGrid className="w-3 h-3" />
+                    Turno: <span className={cn(user.shift ? "text-blue-500" : "text-error")}>
+                      {user.shift ? `Turno ${user.shift}` : 'Não Atribuído'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 text-[10px] text-white/30 font-bold uppercase">
+                    <Briefcase className="w-3 h-3" />
+                    Setor: <span className="text-white/60">{user.setor || 'Não Definido'}</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
-                <h3 className="text-2xl font-black text-white uppercase tracking-tighter mb-6 group-hover:text-blue-500 transition-colors">
-                  {shift.name}
-                </h3>
-
-                <button 
-                  onClick={() => setSelectedShift(shift)}
-                  className="w-full bg-white/5 hover:bg-blue-600 text-white py-4 rounded-2xl font-black uppercase tracking-widest text-xs transition-all duration-300 border border-white/10 hover:border-blue-500 hover:shadow-lg hover:shadow-blue-600/20 active:scale-95"
-                >
-                  Entrar no Turno
-                </button>
+        {/* User Details Modal */}
+        <Modal 
+          isOpen={!!selectedUser} 
+          onClose={() => setSelectedUser(null)} 
+          title="Detalhes do Colaborador"
+        >
+          {selectedUser && (
+            <div className="space-y-8">
+              <div className="flex items-center gap-6">
+                <div className="relative w-24 h-24 rounded-3xl overflow-hidden bg-white/5 border border-white/10 flex items-center justify-center text-blue-500 font-black text-3xl">
+                  {selectedUser.image ? (
+                    <Image 
+                      src={selectedUser.image} 
+                      alt={selectedUser.name || ''} 
+                      width={96}
+                      height={96}
+                      className="w-full h-full object-cover"
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : (
+                    (selectedUser.name || 'U').charAt(0)
+                  )}
+                  <div className="absolute bottom-1 right-1 w-5 h-5 bg-green-500 border-4 border-[#1a1c20] rounded-full"></div>
+                </div>
+                <div>
+                  <h3 className="text-2xl font-black text-white uppercase tracking-tighter leading-none mb-2">{selectedUser.name}</h3>
+                  <p className="text-blue-500 font-bold uppercase tracking-widest text-xs">{selectedUser.role}</p>
+                  <div className="flex items-center gap-2 mt-2 text-green-500 text-[10px] font-black uppercase">
+                    <div className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></div>
+                    Online Agora
+                  </div>
+                </div>
               </div>
 
-              {/* Decorative background element */}
-              <div className="absolute -right-12 -bottom-12 w-48 h-48 bg-blue-600/5 rounded-full blur-3xl group-hover:bg-blue-600/10 transition-all duration-500"></div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="bg-white/5 p-4 rounded-2xl border border-white/5">
+                  <p className="text-[10px] font-black text-white/20 uppercase tracking-widest mb-1">E-mail</p>
+                  <p className="text-sm font-bold text-white truncate">{selectedUser.email}</p>
+                </div>
+                <div className="bg-white/5 p-4 rounded-2xl border border-white/5">
+                  <p className="text-[10px] font-black text-white/20 uppercase tracking-widest mb-1">WhatsApp</p>
+                  <p className="text-sm font-bold text-white">{selectedUser.whatsapp || 'Não informado'}</p>
+                </div>
+                <div className="bg-white/5 p-4 rounded-2xl border border-white/5">
+                  <p className="text-[10px] font-black text-white/20 uppercase tracking-widest mb-1">Setor</p>
+                  <p className="text-sm font-bold text-white">{selectedUser.setor || 'Não definido'}</p>
+                </div>
+                <div className="bg-white/5 p-4 rounded-2xl border border-white/5">
+                  <p className="text-[10px] font-black text-white/20 uppercase tracking-widest mb-1">Status do Turno</p>
+                  <p className={cn("text-sm font-bold", selectedUser.shift ? "text-blue-500" : "text-error")}>
+                    {selectedUser.shift ? `Turno ${selectedUser.shift}` : 'Turno Não Atribuído'}
+                  </p>
+                </div>
+              </div>
+
+              {currentUser && ['LIDER', 'SUPERVISOR', 'ANALISTA', 'COORDENADOR', 'GERENTE', 'DIRETOR'].includes(currentUser.role) && (
+                <div className="pt-6 border-t border-white/5">
+                  <h4 className="text-xs font-black text-white/40 uppercase tracking-widest mb-4">Atribuir / Mudar Turno</h4>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    {['A', 'B', 'C', 'ADM'].map((s) => (
+                      <button
+                        key={s}
+                        onClick={() => handleAssignShift(selectedUser.id, s)}
+                        className={cn(
+                          "py-3 rounded-xl font-black text-xs transition-all border",
+                          selectedUser.shift === s 
+                            ? "bg-blue-600 border-blue-500 text-white shadow-lg shadow-blue-600/20" 
+                            : "bg-white/5 border-white/10 text-white/40 hover:text-white hover:border-white/20"
+                        )}
+                      >
+                        Turno {s}
+                      </button>
+                    ))}
+                    <button
+                      onClick={() => handleAssignShift(selectedUser.id, null)}
+                      className={cn(
+                        "py-3 rounded-xl font-black text-xs transition-all border col-span-full",
+                        !selectedUser.shift 
+                          ? "bg-error/20 border-error/30 text-error shadow-lg shadow-error/10" 
+                          : "bg-white/5 border-white/10 text-white/40 hover:text-error hover:border-error/20"
+                      )}
+                    >
+                      Remover Turno
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="pt-4 flex justify-end">
+                <button 
+                  onClick={() => setSelectedUser(null)}
+                  className="px-8 py-3 text-sm font-bold text-white/60 hover:text-white bg-white/5 rounded-xl transition-all"
+                >
+                  Fechar
+                </button>
+              </div>
             </div>
-          ))}
-        </div>
+          )}
+        </Modal>
       </MainLayout>
     );
   }
