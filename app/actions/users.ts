@@ -39,7 +39,9 @@ export async function getResponsibles() {
         role: true,
         setor: true,
         shift: true,
-        team: true
+        team: true,
+        badgeNumber: true,
+        isManagement: true
       },
       orderBy: { name: 'asc' }
     })
@@ -61,24 +63,121 @@ export async function upsertTeamMember(data: any) {
   if (!currentUser?.organizationId) throw new Error('User not associated with an organization')
 
   const { id, ...rest } = data
+  
+  // Map frontend roles to Prisma Enum values
+  const roleMapping: Record<string, any> = {
+    'Gerente': 'GERENTE',
+    'Supervisor': 'SUPERVISOR',
+    'Coordenador': 'COORDENADOR',
+    'Coordenação': 'COORDENACAO',
+    'Líder': 'LIDER',
+    'Analista': 'ANALISTA',
+    'Diretor': 'DIRETOR',
+    'Operador I': 'OPERADOR_I',
+    'Auxiliar de Operação': 'AUXILIAR_OPERACAO',
+    'Auxiliar Operação': 'AUXILIAR_OPERACAO'
+  }
+
+  // Robust mapping: check if the string contains keywords
+  let mappedRole = 'OPERADOR_I'
+  const roleUpper = rest.role?.toUpperCase() || ''
+
+  if (roleMapping[rest.role]) {
+    mappedRole = roleMapping[rest.role]
+  } else if (roleUpper.includes('GERENTE')) {
+    mappedRole = 'GERENTE'
+  } else if (roleUpper.includes('SUPERVISOR')) {
+    mappedRole = 'SUPERVISOR'
+  } else if (roleUpper.includes('COORDENADOR') || roleUpper.includes('COORDENACAO')) {
+    mappedRole = 'COORDENADOR'
+  } else if (roleUpper.includes('LIDER') || roleUpper.includes('LÍDER')) {
+    mappedRole = 'LIDER'
+  } else if (roleUpper.includes('ANALISTA')) {
+    mappedRole = 'ANALISTA'
+  } else if (roleUpper.includes('DIRETOR')) {
+    mappedRole = 'DIRETOR'
+  } else if (roleUpper.includes('AUXILIAR')) {
+    mappedRole = 'AUXILIAR_OPERACAO'
+  } else if (roleUpper.includes('OPERADOR')) {
+    mappedRole = 'OPERADOR_I'
+  }
+
+  // Map frontend fields to Prisma model fields
   const userData: any = {
-    ...rest,
-    organizationId: currentUser.organizationId,
+    name: (rest.name || `${rest.firstName || ''} ${rest.lastName || ''}`).trim(),
+    firstName: rest.firstName || null,
+    lastName: rest.lastName || null,
+    email: rest.email || null,
+    image: rest.image || null,
+    role: mappedRole,
+    setor: rest.setor || 'Operação',
+    shift: rest.shift || 'A',
+    whatsapp: rest.whatsapp || null,
+    badgeNumber: rest.badgeNumber || null,
+    isManagement: rest.isManagement === true || rest.isManagement === 'true',
   }
 
-  if (rest.firstName || rest.lastName) {
-    userData.name = `${rest.firstName || ''} ${rest.lastName || ''}`.trim()
+  // Use relation connectors for organization
+  if (currentUser.organizationId) {
+    userData.organization = {
+      connect: { id: currentUser.organizationId }
+    }
   }
 
-  if (id) {
-    return await prisma.user.update({
-      where: { id },
-      data: userData
-    })
-  } else {
-    return await prisma.user.create({
-      data: userData
-    })
+  // Use relation connectors for team (only if teamId is a valid string)
+  if (rest.teamId && typeof rest.teamId === 'string' && rest.teamId.length > 5) {
+    userData.team = {
+      connect: { id: rest.teamId }
+    }
+  }
+
+  // Handle age (must be Int or null)
+  if (rest.age !== undefined && rest.age !== null && rest.age !== '') {
+    const parsedAge = parseInt(rest.age.toString())
+    if (!isNaN(parsedAge)) {
+      userData.age = parsedAge
+    }
+  }
+
+  // Handle dates with better year detection
+  const parseDate = (dateStr: any) => {
+    if (!dateStr) return null
+    const date = new Date(dateStr)
+    if (isNaN(date.getTime())) return null
+    
+    // Fix 2-digit years or very low years (e.g., 86 -> 1986)
+    let year = date.getFullYear()
+    if (year < 1000) {
+      const currentYear = new Date().getFullYear()
+      const shortYear = year % 100
+      year = shortYear + (shortYear > (currentYear % 100) + 10 ? 1900 : 2000)
+      date.setFullYear(year)
+    }
+    return date
+  }
+
+  const bDate = parseDate(rest.birthday || rest.birthDate)
+  if (bDate) userData.birthDate = bDate
+
+  const aDate = parseDate(rest.admissionDate)
+  if (aDate) userData.admissionDate = aDate
+
+  try {
+    if (id) {
+      return await prisma.user.update({
+        where: { id },
+        data: userData
+      })
+    } else {
+      return await prisma.user.create({
+        data: userData
+      })
+    }
+  } catch (error: any) {
+    console.error('CRITICAL ERROR saving member:', error)
+    // Log the data that caused the error (safely)
+    console.log('Attempted data:', JSON.stringify({ ...userData, organization: 'HIDDEN', team: userData.team ? 'PRESENT' : 'ABSENT' }))
+    throw error
   }
 }
 
@@ -116,7 +215,9 @@ export async function getAllTeamMembers() {
         role: true,
         setor: true,
         shift: true,
-        team: true
+        team: true,
+        badgeNumber: true,
+        isManagement: true
       },
       orderBy: { name: 'asc' }
     })
