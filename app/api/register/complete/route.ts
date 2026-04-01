@@ -14,7 +14,7 @@ export async function POST(req: Request) {
 
     // Verify organization key
     const organization = await prisma.organization.findUnique({
-      where: { key: orgKey }
+      where: { slug: orgKey }
     })
 
     if (!organization) {
