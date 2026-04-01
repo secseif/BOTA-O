@@ -12,6 +12,7 @@ enum Role {
   GERENTE
   SUPERVISOR
   COORDENADOR
+  COORDENACAO
   LIDER
   ANALISTA
   DIRETOR
@@ -82,7 +83,7 @@ model User {
   whatsapp      String?
   isPhoneVerified Boolean @default(false)
   telegramChatId String?  @unique
-  role          String    @default("OPERADOR_I")
+  role          Role      @default(OPERADOR_I)
   age           Int?
   birthDate     DateTime?
   admissionDate DateTime?
