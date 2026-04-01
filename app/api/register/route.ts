@@ -1,63 +1,130 @@
-import { NextResponse } from 'next/server'
+'use server'
+
 import { prisma } from '@/lib/prisma'
+import { auth } from '@/lib/auth'
+import { revalidatePath } from 'next/cache'
 
-export async function POST(req: Request) {
+export async function getActionPlans() {
+  const session = await auth()
+  if (!session?.user) return []
+
   try {
-    const { userId, firstName, lastName, birthday, whatsapp, position, setor, shift, admissionDate, age, image, orgKey } = await req.json()
-
-    if (!userId || !firstName || !lastName || !birthday || !whatsapp || !position || !admissionDate || !orgKey) {
-      return NextResponse.json(
-        { message: 'Todos os campos são obrigatórios' },
-        { status: 400 }
-      )
-    }
-
-    // Verify organization key
-    const organization = await prisma.organization.findUnique({
-      where: { slug: orgKey }
+    const user = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { organizationId: true }
     })
 
-    if (!organization) {
-      return NextResponse.json(
-        { message: 'Chave da organização inválida' },
-        { status: 400 }
-      )
-    }
-
-    const user = await prisma.user.update({
-      where: { id: userId },
-      data: {
-        firstName,
-        lastName,
-        name: `${firstName} ${lastName}`,
-        birthDate: new Date(birthday),
-        whatsapp,
-        isPhoneVerified: true,
-        role: position,
-        setor,
-        shift,
-        image,
-        organizationId: organization.id,
-        admissionDate: new Date(admissionDate),
-        age: age,
+    return await prisma.actionPlan.findMany({
+      where: {
+        organizationId: user?.organizationId
       },
+      orderBy: { createdAt: 'desc' },
+      include: {
+        who: {
+          select: { name: true, image: true }
+        }
+      }
+    })
+  } catch (error) {
+    console.error('Error fetching plans:', error)
+    return []
+  }
+}
+
+export async function createActionPlan(data: any) {
+  const session = await auth()
+  if (!session?.user) throw new Error('Não autorizado')
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { organizationId: true }
     })
 
-    return NextResponse.json({ success: true }, { status: 200 })
-  } catch (error: any) {
-    console.error('Complete profile error:', error)
-    
-    // Check if it's a database connection error
-    if (error.message?.includes('PrismaClientInitializationError') || error.message?.includes('Authentication failed')) {
-      return NextResponse.json(
-        { message: 'Erro de conexão com o banco de dados. Verifique suas credenciais no menu Settings.' },
-        { status: 500 }
-      )
+    const plan = await prisma.actionPlan.create({
+      data: {
+        what: data.what,
+        why: data.why,
+        where: data.where,
+        when: new Date(data.when),
+        how: data.how,
+        category: data.category || 'Geral',
+        status: data.status || 'ABERTA',
+        prioritySLA: data.prioritySLA || 'MEDIO_15D',
+        difficulty: data.difficulty || 'media',
+        priority: data.priority || 'media',
+        risk: data.risk || 'adequacao',
+        whoId: data.whoId || session.user.id!,
+        leaderId: session.user.id!,
+        participants: data.participants || [],
+        attachments: data.attachments || [],
+        organizationId: user?.organizationId,
+        completedAt: data.status === 'CONCLUIDA' ? new Date() : null
+      }
+    })
+    revalidatePath('/planos-5w1h')
+    return { success: true, plan }
+  } catch (error) {
+    console.error('Error creating plan:', error)
+    return { error: 'Falha ao criar plano' }
+  }
+}
+
+export async function updateActionPlan(id: string, data: any) {
+  const session = await auth()
+  if (!session?.user) throw new Error('Não autorizado')
+
+  try {
+    const oldPlan = await prisma.actionPlan.findUnique({ where: { id } })
+    if (!oldPlan) throw new Error('Plano não encontrado')
+
+    const updateData: any = {}
+    if (data.what !== undefined) updateData.what = data.what
+    if (data.why !== undefined) updateData.why = data.why
+    if (data.where !== undefined) updateData.where = data.where
+    if (data.when !== undefined) updateData.when = new Date(data.when)
+    if (data.how !== undefined) updateData.how = data.how
+    if (data.category !== undefined) updateData.category = data.category
+    if (data.status !== undefined) updateData.status = data.status
+    if (data.prioritySLA !== undefined) updateData.prioritySLA = data.prioritySLA
+    if (data.difficulty !== undefined) updateData.difficulty = data.difficulty
+    if (data.priority !== undefined) updateData.priority = data.priority
+    if (data.risk !== undefined) updateData.risk = data.risk
+    if (data.whoId !== undefined) updateData.whoId = data.whoId
+    if (data.participants !== undefined) updateData.participants = data.participants
+    if (data.attachments !== undefined) updateData.attachments = data.attachments
+
+    // Lógica de completedAt
+    if (data.status !== undefined) {
+      if (data.status === 'CONCLUIDA' && oldPlan.status !== 'CONCLUIDA') {
+        updateData.completedAt = new Date()
+      } else if (data.status !== 'CONCLUIDA') {
+        updateData.completedAt = null
+      }
     }
 
-    return NextResponse.json(
-      { message: 'Erro interno do servidor' },
-      { status: 500 }
-    )
+    const plan = await prisma.actionPlan.update({
+      where: { id },
+      data: updateData
+    })
+    revalidatePath('/planos-5w1h')
+    return { success: true, plan }
+  } catch (error) {
+    console.error('Error updating plan:', error)
+    return { error: 'Falha ao atualizar plano' }
+  }
+}
+
+export async function deleteActionPlan(id: string) {
+  const session = await auth()
+  if (!session?.user) throw new Error('Não autorizado')
+
+  try {
+    await prisma.actionPlan.delete({ where: { id } })
+    revalidatePath('/planos-5w1h')
+    return { success: true }
+  } catch (error) {
+    console.error('Error deleting plan:', error)
+    return { error: 'Falha ao excluir plano' }
   }
 }
