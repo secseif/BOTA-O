@@ -1,130 +1,93 @@
-'use server'
-
+import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import bcrypt from 'bcryptjs'
 import { auth } from '@/lib/auth'
-import { revalidatePath } from 'next/cache'
 
-export async function getActionPlans() {
-  const session = await auth()
-  if (!session?.user) return []
+const ADMIN_ROLES = ['LIDER', 'SUPERVISOR', 'ANALISTA', 'COORDENADOR', 'GERENTE', 'DIRETOR']
 
+export async function POST(req: Request) {
   try {
-    const user = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { organizationId: true }
-    })
+    const { email, confirmEmail, password, confirmPassword, whatsapp, organizationCode, setor } = await req.json()
 
-    return await prisma.actionPlan.findMany({
-      where: {
-        organizationId: user?.organizationId
-      },
-      orderBy: { createdAt: 'desc' },
-      include: {
-        who: {
-          select: { name: true, image: true }
-        }
-      }
-    })
-  } catch (error) {
-    console.error('Error fetching plans:', error)
-    return []
-  }
-}
-
-export async function createActionPlan(data: any) {
-  const session = await auth()
-  if (!session?.user) throw new Error('Não autorizado')
-
-  try {
-    const user = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { organizationId: true }
-    })
-
-    const plan = await prisma.actionPlan.create({
-      data: {
-        what: data.what,
-        why: data.why,
-        where: data.where,
-        when: new Date(data.when),
-        how: data.how,
-        category: data.category || 'Geral',
-        status: data.status || 'ABERTA',
-        prioritySLA: data.prioritySLA || 'MEDIO_15D',
-        difficulty: data.difficulty || 'media',
-        priority: data.priority || 'media',
-        risk: data.risk || 'adequacao',
-        whoId: data.whoId || session.user.id!,
-        leaderId: session.user.id!,
-        participants: data.participants || [],
-        attachments: data.attachments || [],
-        organizationId: user?.organizationId,
-        completedAt: data.status === 'CONCLUIDA' ? new Date() : null
-      }
-    })
-    revalidatePath('/planos-5w1h')
-    return { success: true, plan }
-  } catch (error) {
-    console.error('Error creating plan:', error)
-    return { error: 'Falha ao criar plano' }
-  }
-}
-
-export async function updateActionPlan(id: string, data: any) {
-  const session = await auth()
-  if (!session?.user) throw new Error('Não autorizado')
-
-  try {
-    const oldPlan = await prisma.actionPlan.findUnique({ where: { id } })
-    if (!oldPlan) throw new Error('Plano não encontrado')
-
-    const updateData: any = {}
-    if (data.what !== undefined) updateData.what = data.what
-    if (data.why !== undefined) updateData.why = data.why
-    if (data.where !== undefined) updateData.where = data.where
-    if (data.when !== undefined) updateData.when = new Date(data.when)
-    if (data.how !== undefined) updateData.how = data.how
-    if (data.category !== undefined) updateData.category = data.category
-    if (data.status !== undefined) updateData.status = data.status
-    if (data.prioritySLA !== undefined) updateData.prioritySLA = data.prioritySLA
-    if (data.difficulty !== undefined) updateData.difficulty = data.difficulty
-    if (data.priority !== undefined) updateData.priority = data.priority
-    if (data.risk !== undefined) updateData.risk = data.risk
-    if (data.whoId !== undefined) updateData.whoId = data.whoId
-    if (data.participants !== undefined) updateData.participants = data.participants
-    if (data.attachments !== undefined) updateData.attachments = data.attachments
-
-    // Lógica de completedAt
-    if (data.status !== undefined) {
-      if (data.status === 'CONCLUIDA' && oldPlan.status !== 'CONCLUIDA') {
-        updateData.completedAt = new Date()
-      } else if (data.status !== 'CONCLUIDA') {
-        updateData.completedAt = null
-      }
+    if (!email || !confirmEmail || !password || !confirmPassword || !whatsapp || !organizationCode || !setor) {
+      return NextResponse.json(
+        { message: 'Todos os campos são obrigatórios' },
+        { status: 400 }
+      )
     }
 
-    const plan = await prisma.actionPlan.update({
-      where: { id },
-      data: updateData
+    if (email !== confirmEmail) {
+      return NextResponse.json(
+        { message: 'Os emails não coincidem' },
+        { status: 400 }
+      )
+    }
+
+    if (password !== confirmPassword) {
+      return NextResponse.json(
+        { message: 'As senhas não coincidem' },
+        { status: 400 }
+      )
+    }
+
+    // Validate organization code
+    const organization = await prisma.organization.findUnique({
+      where: { slug: organizationCode.toUpperCase() }
     })
-    revalidatePath('/planos-5w1h')
-    return { success: true, plan }
-  } catch (error) {
-    console.error('Error updating plan:', error)
-    return { error: 'Falha ao atualizar plano' }
-  }
-}
 
-export async function deleteActionPlan(id: string) {
-  const session = await auth()
-  if (!session?.user) throw new Error('Não autorizado')
+    if (!organization) {
+      return NextResponse.json(
+        { message: 'Código de organização inválido ou não cadastrado' },
+        { status: 400 }
+      )
+    }
 
-  try {
-    await prisma.actionPlan.delete({ where: { id } })
-    revalidatePath('/planos-5w1h')
-    return { success: true }
-  } catch (error) {
-    console.error('Error deleting plan:', error)
-    return { error: 'Falha ao excluir plano' }
+    const existingUser = await prisma.user.findUnique({
+      where: { email },
+    })
+
+    if (existingUser) {
+      return NextResponse.json(
+        { message: 'Este email já está cadastrado' },
+        { status: 400 }
+      )
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10)
+
+    const user = await prisma.user.create({
+      data: {
+        email,
+        password: hashedPassword,
+        whatsapp,
+        setor,
+        role: 'OPERADOR_I', // Default role for new collaborators
+        organizationId: organization.id,
+        isPhoneVerified: false // Will be verified via OTP in frontend
+      },
+    })
+
+    return NextResponse.json({ userId: user.id }, { status: 201 })
+  } catch (error: any) {
+    console.error('Registration error:', error)
+    
+    if (error.message?.includes('PrismaClientInitializationError') || error.message?.includes('Authentication failed')) {
+      return NextResponse.json(
+        { message: 'Erro de conexão com o banco de dados.' },
+        { status: 500 }
+      )
+    }
+
+    if (error.code === 'P2002') {
+      return NextResponse.json(
+        { message: 'Este email já está em uso.' },
+        { status: 400 }
+      )
+    }
+
+    return NextResponse.json(
+      { message: `Erro no banco de dados: ${error.code || 'Desconhecido'}` },
+      { status: 500 }
+    )
   }
 }
