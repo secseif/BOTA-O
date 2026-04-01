@@ -136,3 +136,54 @@ export async function deleteActionPlan(id: string) {
     return { error: 'Falha ao excluir plano' }
   }
 }
+
+export async function getAvailableActions() {
+  const session = await auth()
+  if (!session?.user) return []
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { organizationId: true }
+    })
+
+    return await prisma.actionPlan.findMany({
+      where: {
+        organizationId: user?.organizationId,
+        OR: [
+          { teamId: null },
+          { teamId: "" }
+        ],
+        status: { not: 'CONCLUIDA' }
+      },
+      select: {
+        id: true,
+        what: true,
+        category: true,
+        prioritySLA: true
+      },
+      orderBy: { createdAt: 'desc' }
+    })
+  } catch (error) {
+    console.error('Error fetching available actions:', error)
+    return []
+  }
+}
+
+export async function assignActionToTeam(actionId: string, teamId: string | null) {
+  const session = await auth()
+  if (!session?.user) throw new Error('Não autorizado')
+
+  try {
+    await prisma.actionPlan.update({
+      where: { id: actionId },
+      data: { teamId }
+    })
+    revalidatePath('/equipe')
+    revalidatePath('/planos-5w1h')
+    return { success: true }
+  } catch (error) {
+    console.error('Error assigning action to team:', error)
+    return { error: 'Falha ao vincular ação' }
+  }
+}
