@@ -200,7 +200,7 @@ export function TopBar({ onMenuClick }: TopBarProps) {
               <button 
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isUploading}
-                className="relative w-10 h-10 rounded-full overflow-hidden border-2 border-primary/20 hover:border-primary transition-all group/avatar"
+                className="relative w-10 h-10 rounded-full overflow-hidden border-2 border-primary/20 hover:border-primary transition-all group/avatar flex items-center justify-center"
               >
                 {isUploading ? (
                   <div className="absolute inset-0 bg-black/40 flex items-center justify-center z-10">
@@ -216,8 +216,9 @@ export function TopBar({ onMenuClick }: TopBarProps) {
                   <Image 
                     src={session.user.image} 
                     alt="Profile" 
-                    fill 
-                    className="object-cover"
+                    width={40}
+                    height={40}
+                    className="w-full h-full object-cover"
                     referrerPolicy="no-referrer"
                   />
                 ) : (
