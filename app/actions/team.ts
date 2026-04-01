@@ -4,118 +4,79 @@ import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import { revalidatePath } from 'next/cache'
 
-export async function getOrganizationUsers() {
+export async function getTeamMembers() {
   const session = await auth()
   if (!session?.user) return []
 
   try {
-    const currentUser = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { organizationId: true, setor: true }
-    })
-
-    if (!currentUser?.organizationId) return []
-
-    return await prisma.user.findMany({
-      where: {
-        organizationId: currentUser.organizationId,
-        // Optional: filter by sector if requested, but usually managers see the whole org or their sector
-        // setor: currentUser.setor 
-      },
-      include: {
-        team: true
-      },
-      orderBy: { name: 'asc' }
-    })
-  } catch (error) {
-    console.error('Error fetching organization users:', error)
-    return []
-  }
-}
-
-export async function getTeams() {
-  const session = await auth()
-  if (!session?.user) return []
-
-  try {
-    const currentUser = await prisma.user.findUnique({
+    const user = await prisma.user.findUnique({
       where: { id: session.user.id },
       select: { organizationId: true }
     })
 
-    if (!currentUser?.organizationId) return []
-
-    return await prisma.team.findMany({
-      where: {
-        organizationId: currentUser.organizationId,
-      },
+    return await prisma.user.findMany({
+      where: { organizationId: user?.organizationId },
       orderBy: { name: 'asc' }
     })
   } catch (error) {
-    console.error('Error fetching teams:', error)
+    console.error('Error fetching team:', error)
     return []
   }
 }
 
-export async function createTeam(name: string, shift: string, setor?: string) {
+export async function upsertTeamMember(data: any) {
   const session = await auth()
-  if (!session?.user) throw new Error('Unauthorized')
+  if (!session?.user) throw new Error('Não autorizado')
 
-  const currentUser = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { organizationId: true }
-  })
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { organizationId: true }
+    })
 
-  if (!currentUser?.organizationId) throw new Error('User not associated with an organization')
-
-  const team = await prisma.team.create({
-    data: {
-      name,
-      shift,
-      setor,
-      organizationId: currentUser.organizationId
+    const memberData = {
+      firstName: data.firstName,
+      lastName: data.lastName,
+      name: `${data.firstName} ${data.lastName}`,
+      email: data.email || null,
+      whatsapp: data.whatsapp || null,
+      role: data.role || 'OPERADOR_I',
+      position: data.position,
+      age: data.age ? parseInt(data.age) : null,
+      birthDate: data.birthday ? new Date(data.birthday) : null,
+      admissionDate: data.admissionDate ? new Date(data.admissionDate) : null,
+      organizationId: user?.organizationId
     }
-  })
 
-  revalidatePath('/equipe')
-  return team
+    if (data.id && !data.id.includes('.')) { // Simple check for cuid vs random string
+      await prisma.user.update({
+        where: { id: data.id },
+        data: memberData
+      })
+    } else {
+      await prisma.user.create({
+        data: memberData
+      })
+    }
+
+    revalidatePath('/equipe')
+    return { success: true }
+  } catch (error) {
+    console.error('Error saving team member:', error)
+    return { error: 'Falha ao salvar membro' }
+  }
 }
 
-export async function assignUserToTeam(userId: string, teamId: string | null) {
+export async function deleteTeamMember(id: string) {
   const session = await auth()
-  if (!session?.user) throw new Error('Unauthorized')
+  if (!session?.user) throw new Error('Não autorizado')
 
-  await prisma.user.update({
-    where: { id: userId },
-    data: { teamId }
-  })
-
-  revalidatePath('/equipe')
-}
-
-export async function getTeamsWithMembers() {
-  const session = await auth()
-  if (!session?.user) return []
-
-  const currentUser = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { organizationId: true }
-  })
-
-  if (!currentUser?.organizationId) return []
-
-  return await prisma.team.findMany({
-    where: { organizationId: currentUser.organizationId },
-    include: {
-      members: true,
-      actionPlans: {
-        select: {
-          id: true,
-          what: true,
-          status: true
-        }
-      }
-    },
-    orderBy: { createdAt: 'desc' }
-  })
+  try {
+    await prisma.user.delete({ where: { id } })
+    revalidatePath('/equipe')
+    return { success: true }
+  } catch (error) {
+    console.error('Error deleting team member:', error)
+    return { error: 'Falha ao excluir membro' }
+  }
 }
