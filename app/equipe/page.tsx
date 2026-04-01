@@ -254,9 +254,16 @@ export default function TeamPage() {
                 filteredUnassigned.map((member) => (
                   <div key={member.id} className="bg-white/5 p-3 rounded-2xl border border-white/5 hover:border-blue-600/20 transition-all group">
                     <div className="flex items-center gap-3">
-                      <div className="relative w-10 h-10 rounded-xl overflow-hidden bg-white/5 flex items-center justify-center text-blue-500 font-bold border border-white/10">
+                      <div className="relative w-10 h-10 rounded-xl overflow-hidden bg-white/5 flex items-center justify-center text-blue-500 font-bold border border-white/10 shrink-0">
                         {member.image ? (
-                          <Image src={member.image} alt={member.name || ''} fill className="object-cover" referrerPolicy="no-referrer" />
+                          <Image 
+                            src={member.image} 
+                            alt={member.name || ''} 
+                            width={40}
+                            height={40}
+                            className="w-full h-full object-cover" 
+                            referrerPolicy="no-referrer" 
+                          />
                         ) : (
                           (member.name || 'U').charAt(0)
                         )}
@@ -331,9 +338,16 @@ export default function TeamPage() {
                       team.members.map((member: any) => (
                         <div key={member.id} className="flex items-center justify-between bg-white/5 p-2 rounded-xl border border-white/5">
                           <div className="flex items-center gap-2">
-                            <div className="relative w-8 h-8 rounded-lg overflow-hidden bg-white/5 flex items-center justify-center text-blue-500 font-bold text-xs border border-white/10">
+                            <div className="relative w-8 h-8 rounded-lg overflow-hidden bg-white/5 flex items-center justify-center text-blue-500 font-bold text-xs border border-white/10 shrink-0">
                               {member.image ? (
-                                <Image src={member.image} alt={member.name || ''} fill className="object-cover" referrerPolicy="no-referrer" />
+                                <Image 
+                                  src={member.image} 
+                                  alt={member.name || ''} 
+                                  width={32}
+                                  height={32}
+                                  className="w-full h-full object-cover" 
+                                  referrerPolicy="no-referrer" 
+                                />
                               ) : (
                                 (member.name || 'U').charAt(0)
                               )}
@@ -551,13 +565,14 @@ function MemberCard({ member, openEditModal, handleDeleteMember }: {
   return (
     <div className="bg-[#0f1115] p-5 rounded-2xl border border-white/5 hover:border-blue-600/30 transition-all group relative">
       <div className="flex items-start justify-between mb-4">
-        <div className="relative w-16 h-16 rounded-2xl overflow-hidden bg-white/5 flex items-center justify-center text-blue-500 font-bold text-2xl border border-white/10">
+        <div className="relative w-16 h-16 rounded-2xl overflow-hidden bg-white/5 flex items-center justify-center text-blue-500 font-bold text-2xl border border-white/10 shrink-0">
           {member.image ? (
             <Image 
               src={member.image} 
               alt={member.name} 
-              fill 
-              className="object-cover"
+              width={64}
+              height={64}
+              className="w-full h-full object-cover"
               referrerPolicy="no-referrer"
             />
           ) : (
