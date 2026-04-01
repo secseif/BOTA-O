@@ -24,7 +24,8 @@ import {
   Loader2,
   Camera,
   Upload,
-  ChevronLeft
+  ChevronLeft,
+  Lock
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { TeamMember, Role, TEAM_POSITIONS } from '@/lib/data';
@@ -34,9 +35,12 @@ import { getAllTeamMembers, upsertTeamMember, deleteTeamMember } from '@/app/act
 import { getTeamsWithMembers, createTeam, assignUserToTeam, getOrganizationUsers } from '@/app/actions/teams';
 import { getShifts, updateShiftImage } from '@/app/actions/shifts';
 import { getAvailableActions, assignActionToTeam } from '@/app/actions/plans';
+import { getLoggedBadgeUser, logoutBadge } from '@/app/actions/auth';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 
 export default function TeamPage() {
+  const router = useRouter();
   const [team, setTeam] = useState<any[]>([]);
   const [teams, setTeams] = useState<any[]>([]);
   const [teamStats, setTeamStats] = useState<any[]>([]);
@@ -51,6 +55,7 @@ export default function TeamPage() {
   const [view, setView] = useState<'shifts' | 'directory'>('shifts');
   const [selectedUser, setSelectedUser] = useState<any | null>(null);
   const [currentUser, setCurrentUser] = useState<any | null>(null);
+  const [badgeUser, setBadgeUser] = useState<any | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [newTeamName, setNewTeamName] = useState('');
   const [newTeamSetor, setNewTeamSetor] = useState('');
@@ -62,6 +67,8 @@ export default function TeamPage() {
     firstName: '',
     lastName: '',
     name: '',
+    badgeNumber: '',
+    isManagement: false,
     role: 'Operador I',
     setor: 'Operação',
     age: undefined,
@@ -73,10 +80,22 @@ export default function TeamPage() {
     shift: ''
   });
 
+  const isGlobalManagement = (user: any) => {
+    if (!user) return false;
+    const globalRoles = ['GERENTE', 'DIRETOR', 'COORDENADOR', 'COORDENACAO', 'SUPERVISOR', 'ANALISTA'];
+    const role = (user.role || '').toUpperCase();
+    return globalRoles.includes(role);
+  };
+
   const loadData = async () => {
     setIsLoading(true);
     try {
-      // Load essential data first
+      // 1. Try to get badge user
+      const loggedBadgeUser = await getLoggedBadgeUser();
+      console.log('Logged Badge User:', loggedBadgeUser);
+      setBadgeUser(loggedBadgeUser);
+
+      // 2. Load essential data
       const [members, orgTeams, allShifts] = await Promise.all([
         getOrganizationUsers().catch(err => { console.error('Users error:', err); return []; }),
         getTeamsWithMembers().catch(err => { console.error('Teams error:', err); return []; }),
@@ -86,6 +105,34 @@ export default function TeamPage() {
       setTeam(members);
       setTeams(orgTeams);
       setShifts(allShifts);
+
+      // 3. Identify current user (either from badge or traditional session)
+      // If we don't have a badge user, we try to find the traditional user in the members list
+      if (!loggedBadgeUser) {
+        try {
+          const res = await fetch('/api/auth/session');
+          if (res.ok) {
+            const session = await res.json();
+            if (session?.user) {
+              const current = members.find(m => m.id === session.user.id);
+              setCurrentUser(current);
+            }
+          }
+        } catch (sErr) {
+          console.warn('Session check failed');
+        }
+      } else {
+        setCurrentUser(loggedBadgeUser);
+        setBadgeUser(loggedBadgeUser); // Ensure it's set here too
+        
+        // 4. Auto-select shift for restricted users (like LIDER)
+        if (!isGlobalManagement(loggedBadgeUser) && loggedBadgeUser.shift) {
+          const userShift = allShifts.find(s => s.name.replace('Turno ', '').trim().toUpperCase() === loggedBadgeUser.shift.trim().toUpperCase());
+          if (userShift) {
+            setSelectedShift(userShift);
+          }
+        }
+      }
 
       // Load non-essential stats separately
       getTeamStats()
@@ -109,6 +156,8 @@ export default function TeamPage() {
       firstName: '',
       lastName: '',
       name: '',
+      badgeNumber: '',
+      isManagement: false,
       role: 'Operador I',
       setor: 'Operação',
       age: undefined,
@@ -128,6 +177,8 @@ export default function TeamPage() {
       firstName: member.firstName || '',
       lastName: member.lastName || '',
       name: member.name || '',
+      badgeNumber: member.badgeNumber || '',
+      isManagement: member.isManagement || false,
       role: member.role || 'Operador I',
       setor: member.setor || 'Operação',
       age: member.age,
@@ -272,12 +323,73 @@ export default function TeamPage() {
     return matchesSector && matchesShift;
   });
 
+
+
+  const canAccessShift = (shiftName: string) => {
+    // 1. Se não houver usuário de crachá, permitimos (acesso via sessão tradicional/admin)
+    if (!badgeUser) return true;
+    
+    // 2. Cargos de Gestão Global têm acesso total
+    const globalRoles = ['GERENTE', 'DIRETOR', 'COORDENADOR', 'COORDENACAO', 'SUPERVISOR', 'ANALISTA'];
+    const userRole = badgeUser.role?.toUpperCase();
+    
+    console.log(`Checking access for ${badgeUser.name} (${userRole}) to ${shiftName}. User shift: ${badgeUser.shift}`);
+
+    if (globalRoles.includes(userRole)) return true;
+    
+    // 3. Para os demais (como LIDER), restringimos ao turno
+    const userShift = badgeUser.shift;
+    
+    // Normalização para comparação (remove "Turno " e espaços, coloca em caixa alta)
+    // Se o nome for "Turno A", vira "A". Se for "ADM", continua "ADM".
+    const targetShift = (shiftName || '').toString().toUpperCase().replace(/TURNO/g, '').replace(/\s+/g, '').trim();
+    const currentUserShift = (userShift || '').toString().toUpperCase().replace(/TURNO/g, '').replace(/\s+/g, '').trim();
+    
+    if (!currentUserShift) return false; // Segurança: sem turno, sem acesso
+    
+    const hasAccess = currentUserShift === targetShift;
+    console.log(`Access result: ${hasAccess} (User: "${currentUserShift}" vs Target: "${targetShift}")`);
+    
+    return hasAccess;
+  };
+
+  const handleLogout = async () => {
+    try {
+      await logoutBadge();
+      // Force a full page reload to clear all states and caches
+      window.location.href = '/login-cracha';
+    } catch (error) {
+      console.error('Logout error:', error);
+      // Fallback in case of error
+      window.location.href = '/login-cracha';
+    }
+  };
+
   if (!selectedShift && !isLoading) {
     return (
       <MainLayout>
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
           <div>
-            <h2 className="text-[3.5rem] font-black tracking-tighter text-on-surface leading-none mb-4 uppercase italic">Gestão de Equipes</h2>
+            <div className="flex items-center gap-4 mb-4">
+              <h2 className="text-[3.5rem] font-black tracking-tighter text-on-surface leading-none uppercase italic">Gestão de Equipes</h2>
+              {badgeUser && (
+                <div className="flex items-center gap-3 bg-blue-600/10 border border-blue-600/20 px-4 py-2 rounded-2xl">
+                  <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse" />
+                  <div className="flex flex-col">
+                    <span className="text-[10px] font-black text-blue-500 uppercase tracking-widest leading-none mb-1">{badgeUser.name}</span>
+                    <span className="text-[8px] font-bold text-white/40 uppercase tracking-tighter">
+                      {badgeUser.role} {badgeUser.role === 'LIDER' ? `— TURNO ${badgeUser.shift}` : '— ACESSO GLOBAL'}
+                    </span>
+                  </div>
+                  <button 
+                    onClick={handleLogout}
+                    className="ml-4 px-3 py-1 bg-error/10 hover:bg-error/20 text-error text-[9px] font-black uppercase rounded-lg transition-all border border-error/20"
+                  >
+                    Sair
+                  </button>
+                </div>
+              )}
+            </div>
             <div className="flex gap-4">
               <button 
                 onClick={() => setView('shifts')}
@@ -353,12 +465,20 @@ export default function TeamPage() {
                     {shift.name}
                   </h3>
 
-                  <button 
-                    onClick={() => setSelectedShift(shift)}
-                    className="w-full bg-white/5 hover:bg-blue-600 text-white py-4 rounded-2xl font-black uppercase tracking-widest text-xs transition-all duration-300 border border-white/10 hover:border-blue-500 hover:shadow-lg hover:shadow-blue-600/20 active:scale-95"
-                  >
-                    Entrar no Turno
-                  </button>
+                  {canAccessShift(shift.name) ? (
+                    <button 
+                      onClick={() => setSelectedShift(shift)}
+                      className="w-full bg-blue-600/10 hover:bg-blue-600 text-blue-500 hover:text-white py-4 rounded-2xl font-black uppercase tracking-widest text-xs transition-all duration-300 border border-blue-600/20 hover:border-blue-500 hover:shadow-lg hover:shadow-blue-600/20 active:scale-95"
+                    >
+                      Acessar Turno
+                    </button>
+                  ) : (
+                    <div className="w-full bg-black/40 text-white/10 py-4 rounded-2xl font-black uppercase tracking-widest text-[9px] border border-white/5 flex flex-col items-center justify-center gap-1 cursor-not-allowed group-hover:border-error/20 transition-all">
+                      <Lock className="w-3 h-3 mb-1" />
+                      <span>Acesso Restrito</span>
+                      <span className="text-[7px] opacity-50">Líder do Turno {badgeUser?.shift}</span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Decorative background element */}
@@ -390,7 +510,12 @@ export default function TeamPage() {
                 const matchesSearch = (u.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
                   (u.email || '').toLowerCase().includes(searchTerm.toLowerCase());
                 const matchesSector = activeSector === 'Todos' || u.setor === activeSector;
-                return matchesSearch && matchesSector;
+                
+                // Restriction: If user is not global management, they only see their own shift
+                const isGlobal = isGlobalManagement(badgeUser);
+                const matchesShift = isGlobal || !badgeUser?.shift || u.shift === badgeUser.shift;
+                
+                return matchesSearch && matchesSector && matchesShift;
               }).map((user) => (
               <div 
                 key={user.id}
@@ -413,9 +538,29 @@ export default function TeamPage() {
                     )}
                     <div className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-green-500 border-2 border-[#0f1115] rounded-full shadow-lg"></div>
                   </div>
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <h4 className="text-white font-black uppercase tracking-tighter truncate">{user.name}</h4>
                     <p className="text-white/40 text-[10px] font-bold uppercase tracking-widest truncate">{user.role}</p>
+                  </div>
+                  <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <button 
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openEditModal(user);
+                      }}
+                      className="p-2 hover:bg-blue-600/20 rounded-lg text-blue-500 transition-colors"
+                    >
+                      <Edit2 className="w-4 h-4" />
+                    </button>
+                    <button 
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDeleteMember(user.id);
+                      }}
+                      className="p-2 hover:bg-error/20 rounded-lg text-error transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
                 <div className="space-y-2">
@@ -843,6 +988,40 @@ export default function TeamPage() {
         title={editingMember ? "Editar Membro" : "Cadastrar Novo Membro"}
       >
         <div className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <label className="block text-sm font-semibold text-white/70 mb-2">Número do Crachá</label>
+              <input 
+                type="text" 
+                value={formData.badgeNumber}
+                onChange={(e) => setFormData({...formData, badgeNumber: e.target.value})}
+                className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-blue-600/40 outline-none" 
+                placeholder="Ex: 12345" 
+              />
+            </div>
+            <div className="flex items-center gap-4 pt-8">
+              <label className="flex items-center gap-3 cursor-pointer group">
+                <div className="relative">
+                  <input 
+                    type="checkbox" 
+                    className="sr-only"
+                    checked={formData.isManagement}
+                    onChange={(e) => setFormData({...formData, isManagement: e.target.checked})}
+                  />
+                  <div className={cn(
+                    "w-12 h-6 rounded-full transition-all duration-300 border border-white/10",
+                    formData.isManagement ? "bg-blue-600" : "bg-white/5"
+                  )}></div>
+                  <div className={cn(
+                    "absolute top-1 left-1 w-4 h-4 bg-white rounded-full transition-all duration-300 shadow-lg",
+                    formData.isManagement ? "translate-x-6" : "translate-x-0"
+                  )}></div>
+                </div>
+                <span className="text-sm font-bold text-white/70 group-hover:text-white transition-colors uppercase tracking-widest">Faz parte da Gestão?</span>
+              </label>
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
               <label className="block text-sm font-semibold text-white/70 mb-2">Nome</label>
