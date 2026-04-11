@@ -18,33 +18,33 @@ interface RoutineCardProps {
 
 export function RoutineCard({ title, responsible, frequency, icon: Icon, badgeColor }: RoutineCardProps) {
   return (
-    <div className="bg-[#0f1115] border border-white/5 rounded-[2rem] overflow-hidden group hover:translate-y-[-4px] transition-all duration-300 shadow-2xl hover:border-blue-600/20">
-      <div className="p-8">
-        <div className="flex justify-between items-start mb-6">
-          <div className="p-4 rounded-2xl bg-blue-600/10 text-blue-500 group-hover:scale-110 transition-transform">
+    <div className="bg-surface-container-low rounded-xl overflow-hidden group hover:translate-y-[-4px] transition-all duration-300">
+      <div className="p-6">
+        <div className="flex justify-between items-start mb-4">
+          <div className="p-3 rounded-lg bg-surface-container-highest text-primary">
             <Icon className="w-8 h-8" />
           </div>
           <span className={cn(
-            "px-4 py-1.5 text-[10px] font-black uppercase tracking-[0.2em] rounded-full shadow-lg",
+            "px-3 py-1 text-[10px] font-bold uppercase tracking-wider rounded-full",
             badgeColor
           )}>
             {frequency}
           </span>
         </div>
-        <h3 className="text-xl font-black text-white mb-3 leading-tight uppercase italic tracking-tighter">{title}</h3>
-        <div className="flex items-center gap-3 text-white/40 text-xs font-bold uppercase tracking-widest mb-6">
-          <User className="w-4 h-4 text-blue-500" />
+        <h3 className="text-lg font-bold text-on-surface mb-2 leading-snug">{title}</h3>
+        <div className="flex items-center gap-2 text-on-surface-variant text-sm mb-6">
+          <User className="w-4 h-4" />
           <span>{responsible}</span>
         </div>
       </div>
-      <div className="grid grid-cols-3 border-t border-white/5 bg-black/20">
-        <button className="py-5 px-1 text-[9px] font-black text-white/20 hover:text-white hover:bg-white/5 transition-all flex flex-col items-center gap-2 uppercase tracking-widest">
+      <div className="grid grid-cols-3 border-t border-outline-variant/15">
+        <button className="py-3 px-1 text-[10px] font-bold text-on-surface-variant hover:bg-surface-container-highest transition-colors flex flex-col items-center gap-1">
           <Eye className="w-4 h-4" /> PONTOS
         </button>
-        <button className="py-5 px-1 text-[9px] font-black text-blue-500 hover:bg-blue-600/10 transition-all border-x border-white/5 flex flex-col items-center gap-2 uppercase tracking-widest">
+        <button className="py-3 px-1 text-[10px] font-bold text-primary hover:bg-surface-container-highest transition-colors border-x border-outline-variant/15 flex flex-col items-center gap-1">
           <ClipboardCheck className="w-4 h-4" /> CHECKLIST
         </button>
-        <button className="py-5 px-1 text-[9px] font-black text-white/20 hover:text-white hover:bg-white/5 transition-all flex flex-col items-center gap-2 uppercase tracking-widest">
+        <button className="py-3 px-1 text-[10px] font-bold text-on-surface-variant hover:bg-surface-container-highest transition-colors flex flex-col items-center gap-1">
           <RotateCcw className="w-4 h-4" /> HISTÓRICO
         </button>
       </div>
