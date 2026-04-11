@@ -3,58 +3,132 @@
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import { revalidatePath } from 'next/cache'
+import { Frequency } from '@prisma/client'
 
 export async function getRoutines() {
   const session = await auth()
   if (!session?.user) return []
+
   try {
     const user = await prisma.user.findUnique({
       where: { id: session.user.id },
       select: { organizationId: true }
     })
-    return await prisma.routine.findMany({
-      where: { responsible: { organizationId: user?.organizationId } },
-      include: { responsible: true, items: true },
-      orderBy: { createdAt: 'desc' }
+
+    const routines = await prisma.routine.findMany({
+      where: {
+        responsible: {
+          organizationId: user?.organizationId
+        }
+      },
+      include: {
+        responsible: true,
+        items: true
+      },
+      orderBy: {
+        createdAt: 'desc'
+      }
     })
+
+    return routines
   } catch (error) {
+    console.error('Error fetching routines:', error)
     return []
   }
 }
 
 export async function upsertRoutine(data: any) {
-  const session = await auth()
-  if (!session?.user) throw new Error('Não autorizado')
+  console.log('--- INÍCIO UPSERT ROUTINE ---')
+  console.log('Data recebida:', JSON.stringify(data))
+  
+  let session;
+  try {
+    session = await auth()
+    console.log('Sessão recuperada:', session ? 'SIM' : 'NÃO')
+  } catch (authError) {
+    console.error('Erro ao recuperar sessão:', authError)
+    throw new Error('Erro de autenticação. Tente fazer login novamente.')
+  }
+  
+  if (!session?.user) {
+    console.error('Erro: Usuário não autenticado na sessão')
+    throw new Error('Você precisa estar logado para criar rotinas.')
+  }
 
   try {
-    const itemsData = data.items.map((i: any) => ({
-      description: i.description
-    }))
+    const itemsData = data.items
+      ? data.items
+          .filter((i: any) => i.description && i.description.trim() !== '')
+          .map((i: any) => ({
+            description: i.description
+          }))
+      : []
 
-    const routineData = {
-      title: data.title,
-      frequency: data.frequency,
-      interval: data.frequency === 'HOURLY' ? data.interval : null,
-      responsibleId: data.responsibleId,
-      items: {
-        deleteMany: data.id ? {} : undefined,
-        create: itemsData
-      }
-    }
+    console.log('Itens processados:', itemsData.length)
 
     if (data.id) {
-      await prisma.routine.update({ where: { id: data.id }, data: routineData })
+      console.log('Atualizando rotina:', data.id)
+      const result = await prisma.routine.update({
+        where: { id: data.id },
+        data: {
+          title: data.title,
+          frequency: data.frequency,
+          interval: data.frequency === 'HOURLY' ? Number(data.interval || 1) : null,
+          responsibleId: data.responsibleId,
+          items: {
+            deleteMany: {},
+            create: itemsData
+          }
+        }
+      })
+      console.log('Rotina atualizada com sucesso')
+      revalidatePath('/rotinas')
+      return result
     } else {
-      await prisma.routine.create({ data: routineData })
+      console.log('Criando nova rotina...')
+      const result = await prisma.routine.create({
+        data: {
+          title: data.title,
+          frequency: data.frequency,
+          interval: data.frequency === 'HOURLY' ? Number(data.interval || 1) : null,
+          responsibleId: data.responsibleId,
+          items: {
+            create: itemsData
+          }
+        }
+      })
+      console.log('Rotina criada com sucesso:', result.id)
+      revalidatePath('/rotinas')
+      return result
     }
-    revalidatePath('/rotinas')
   } catch (error: any) {
-    console.error('Erro:', error)
-    throw new Error(error.message || 'Erro ao salvar rotina')
+    console.error('ERRO CRÍTICO NO BANCO:', error)
+    
+    if (error.code === 'P2003') {
+      throw new Error('O responsável selecionado não foi encontrado no sistema.')
+    }
+    
+    if (error.code === 'P2002') {
+      throw new Error('Já existe uma rotina com este título.')
+    }
+    
+    throw new Error(`Erro no Banco: ${error.message || 'Erro desconhecido'}`)
+  } finally {
+    console.log('--- FIM UPSERT ROUTINE ---')
   }
 }
 
 export async function deleteRoutine(id: string) {
-  await prisma.routine.delete({ where: { id } })
-  revalidatePath('/rotinas')
+  const session = await auth()
+  if (!session?.user) throw new Error('Unauthorized')
+
+  try {
+    await prisma.routine.delete({
+      where: { id }
+    })
+    revalidatePath('/rotinas')
+  } catch (error) {
+    console.error('Error deleting routine:', error)
+    throw error
+  }
 }
