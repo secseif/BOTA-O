@@ -15,8 +15,12 @@ export async function getDashboardStats() {
       select: { organizationId: true }
     })
 
+    const orgFilter = user?.organizationId 
+      ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
+      : {};
+
     const baseWhere = {
-      organizationId: user?.organizationId || null,
+      ...orgFilter,
       status: 'CONCLUIDA' as const,
     }
 
@@ -68,7 +72,7 @@ export async function getDashboardStats() {
       }),
       prisma.actionPlan.groupBy({
         by: ['status'],
-        where: { organizationId: user?.organizationId || null },
+        where: orgFilter,
         _count: {
           _all: true
         }
@@ -91,7 +95,7 @@ export async function getDashboardStats() {
     // Also calculate "Atrasada" based on date if status is not CONCLUIDA
     const overdueCount = await prisma.actionPlan.count({
       where: {
-        organizationId: user?.organizationId || null,
+        ...orgFilter,
         status: { not: 'CONCLUIDA' },
         when: { lt: now }
       }
@@ -125,15 +129,23 @@ export async function getDashboardActions() {
       select: { organizationId: true }
     })
 
+    const orgFilter = user?.organizationId 
+      ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
+      : {};
+
     const actions = await prisma.actionPlan.findMany({
       where: {
-        organizationId: user?.organizationId || null,
+        ...orgFilter,
         status: { not: 'CONCLUIDA' },
-        OR: [
-          { when: { lte: endOfDay(now) } }, // Vencidas ou para hoje
-          { createdAt: { gte: startOfDay(now), lte: endOfDay(now) } }, // Criadas hoje
-          { prioritySLA: 'URGENTE_24H' },
-          { priority: { equals: 'URGENTE', mode: 'insensitive' } }
+        AND: [
+          {
+            OR: [
+              { when: { lte: endOfDay(now) } }, // Vencidas ou para hoje
+              { createdAt: { gte: startOfDay(now), lte: endOfDay(now) } }, // Criadas hoje
+              { prioritySLA: 'URGENTE_24H' },
+              { priority: { equals: 'URGENTE', mode: 'insensitive' } }
+            ]
+          }
         ]
       },
       include: {
@@ -163,8 +175,12 @@ export async function getTeamStats() {
       select: { organizationId: true }
     })
 
+    const orgFilter = user?.organizationId 
+      ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
+      : {};
+
     const baseWhere = {
-      organizationId: user?.organizationId || null,
+      ...orgFilter,
       status: 'CONCLUIDA' as const,
     }
 
