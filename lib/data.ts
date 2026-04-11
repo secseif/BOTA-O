@@ -133,7 +133,7 @@ export interface ActionPlan {
   participants: string[];
   how: string;
   priority: 'BAIXO' | 'MÉDIO' | 'URGENTE';
-  status: 'ABERTA' | 'EM_ANDAMENTO' | 'CONCLUIDA' | 'ATRASADA' | 'CANCELADA' | 'ADIADA' | 'AGUARDANDO_EQUIPE' | 'EQUIPE_INSTRUMENTACAO' | 'EQUIPE_CALDEIRARIA' | 'EQUIPE_MECANICA' | 'EQUIPE_ELETRICISTA' | 'AGUARDANDO_LIBERACAO' | 'AGUARDANDO_OS';
+  status: 'ABERTA' | 'EM_ANDAMENTO' | 'CONCLUIDA' | 'ATRASADA' | 'CANCELADA' | 'ADIADA' | 'AGUARDANDO_LIBERACAO' | 'AGUARDANDO_OS';
   attachments?: string[];
   organizationId?: string;
   createdAt?: Date;
