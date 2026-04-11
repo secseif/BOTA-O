@@ -93,10 +93,10 @@ function OrganogramNode({ member, onRemove, isCompact, elevationIndex = 0 }: Org
         "flex-shrink-0 rounded-xl overflow-hidden bg-zinc-900 border border-white/5",
         isCompact ? "w-10 h-10" : "w-16 h-16"
       )}>
-        {member.image ? (
+        {member.image && member.image.length > 0 ? (
           <Image 
             src={member.image} 
-            alt={member.name} 
+            alt={member.name || ''} 
             width={64} 
             height={64} 
             className="object-cover w-full h-full"
@@ -104,7 +104,7 @@ function OrganogramNode({ member, onRemove, isCompact, elevationIndex = 0 }: Org
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center bg-blue-600/20 text-blue-500 font-black text-lg">
-            {member.name.charAt(0)}
+            {member.name?.charAt(0) || '?'}
           </div>
         )}
       </div>
@@ -114,18 +114,21 @@ function OrganogramNode({ member, onRemove, isCompact, elevationIndex = 0 }: Org
           "font-bold text-white truncate",
           isCompact ? "text-[11px]" : "text-sm"
         )}>
-          {member.name}
+          {member.name || 'Sem Nome'}
         </div>
         {!isCompact && (
           <>
             <div className="text-[10px] text-white/40 font-bold uppercase tracking-tight truncate mt-0.5">
-              {member.role}
+              {member.role || 'Sem Cargo'}
             </div>
             {member.admissionDate && (
               <div className="flex items-center gap-1.5 mt-2">
                 <ShieldCheck className="w-3 h-3 text-blue-500" />
                 <span className="text-[9px] text-blue-500/80 font-black uppercase tracking-tighter">
-                  Admissão: {new Date(parseAdmissionDate(member.admissionDate)).toLocaleDateString('pt-BR')}
+                  Admissão: {(() => {
+                    const time = parseAdmissionDate(member.admissionDate);
+                    return time === Infinity ? 'N/D' : new Date(time).toLocaleDateString('pt-BR');
+                  })()}
                 </span>
               </div>
             )}
@@ -192,27 +195,33 @@ export default function TurnosPage() {
     const rankGroups: Record<number, TeamMember[]> = {};
     members.forEach(m => {
       const rankKey = getRankKey(m.role);
-      const rank = ROLE_RANK[rankKey];
+      const rank = ROLE_RANK[rankKey] || 99;
       if (!rankGroups[rank]) rankGroups[rank] = [];
       rankGroups[rank].push(m);
     });
 
-    // Ordenar por senioridade (mais antigo primeiro) usando o parser robusto
-    Object.keys(rankGroups).forEach(rank => {
-      rankGroups[Number(rank)].sort((a, b) => {
-        const timeA = parseAdmissionDate(a.admissionDate);
-        const timeB = parseAdmissionDate(b.admissionDate);
-        if (timeA !== timeB) return timeA - timeB;
-        return a.name.localeCompare(b.name);
-      });
+    // Ordenar cada nível por senioridade (mais antigo primeiro)
+    Object.keys(rankGroups).forEach(rankStr => {
+      const r = Number(rankStr);
+      if (!isNaN(r)) {
+        rankGroups[r].sort((a, b) => {
+          const timeA = parseAdmissionDate(a.admissionDate);
+          const timeB = parseAdmissionDate(b.admissionDate);
+          if (timeA !== timeB) return timeA - timeB;
+          return a.name.localeCompare(b.name);
+        });
+      }
     });
 
-    const sortedRanks = Object.keys(rankGroups).map(Number).sort((a, b) => a - b);
+    const sortedRanks = Object.keys(rankGroups)
+      .map(Number)
+      .filter(n => !isNaN(n))
+      .sort((a, b) => a - b);
     
     return { 
       levels: sortedRanks.map(rank => ({
         rank,
-        members: rankGroups[rank]
+        members: rankGroups[rank] || []
       })),
       count: members.length 
     };
