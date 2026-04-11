@@ -130,6 +130,7 @@ export async function getDashboardActions() {
         organizationId: user?.organizationId,
         OR: [
           { when: { gte: startOfDay(now), lte: endOfDay(now) } },
+          { createdAt: { gte: startOfDay(now), lte: endOfDay(now) } },
           { prioritySLA: 'URGENTE_24H' }
         ],
         status: { not: 'CONCLUIDA' }
