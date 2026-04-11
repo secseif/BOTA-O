@@ -30,7 +30,7 @@ export async function POST(req: Request) {
         how: body.how,
         whoId: body.whoId,
         leaderId: body.leaderId || body.whoId,
-        status: body.status || 'ABERTA',
+        status: body.status || 'EM_ANDAMENTO',
         prioritySLA: body.prioritySLA || 'MEDIO_15D',
       },
     });
