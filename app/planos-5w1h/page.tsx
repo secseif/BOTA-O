@@ -47,14 +47,10 @@ export default function ActionPlansPage() {
   const [searchTerm, setSearchTerm] = useState('');
 
   const STATUS_CONFIG: Record<string, { label: string, color: string }> = {
-    ABERTA: { label: 'Aberta', color: 'bg-surface-container-highest text-primary' },
     EM_ANDAMENTO: { label: 'Em Andamento', color: 'bg-blue-500/20 text-blue-400' },
     CONCLUIDA: { label: 'Concluída', color: 'bg-tertiary-container/20 text-tertiary' },
     ATRASADA: { label: 'Atrasada', color: 'bg-error-container/20 text-error' },
     CANCELADA: { label: 'Cancelada', color: 'bg-error-container/20 text-error opacity-50' },
-    ADIADA: { label: 'Adiada', color: 'bg-yellow-500/20 text-yellow-400' },
-    AGUARDANDO_LIBERACAO: { label: 'Aguardando Liberação', color: 'bg-orange-500/20 text-orange-400' },
-    AGUARDANDO_OS: { label: 'Aguardando OS', color: 'bg-orange-500/20 text-orange-400' },
   };
 
   const handleStatusUpdate = (planId: string, newStatus: string) => {
@@ -140,7 +136,7 @@ export default function ActionPlansPage() {
     setEditingPlan(null);
     setFormData({
       what: '', why: '', where: '', when: '', who: '', how: '',
-      category: 'Geral', priority: 'media', status: 'ABERTA', participants: [],
+      category: 'Geral', priority: 'media', status: 'EM_ANDAMENTO', participants: [],
       difficulty: 'media', risk: 'adequacao'
     });
     setSelectedParticipants([]);
@@ -438,12 +434,8 @@ export default function ActionPlansPage() {
                 value={formData.status}
                 onChange={(e) => setFormData({...formData, status: e.target.value})}
               >
-                <option value="ABERTA" className="bg-[#0f1115]">ABERTA</option>
                 <option value="EM_ANDAMENTO" className="bg-[#0f1115]">EM ANDAMENTO</option>
                 <option value="CONCLUIDA" className="bg-[#0f1115]">CONCLUÍDA</option>
-                <option value="ADIADA" className="bg-[#0f1115]">ADIADA</option>
-                <option value="AGUARDANDO_LIBERACAO" className="bg-[#0f1115]">AGUARDANDO LIBERAÇÃO</option>
-                <option value="AGUARDANDO_OS" className="bg-[#0f1115]">AGUARDANDO OS</option>
                 <option value="ATRASADA" className="bg-[#0f1115]">ATRASADA</option>
                 <option value="CANCELADA" className="bg-[#0f1115]">CANCELADA</option>
               </select>
