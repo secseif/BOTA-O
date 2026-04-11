@@ -8,6 +8,7 @@ import {
   RotateCcw, 
   Trophy, 
   Users,
+  Clock,
   X
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -16,6 +17,7 @@ const menuItems = [
   { name: 'Dashboard', icon: LayoutDashboard, href: '/dashboard' },
   { name: 'Planos 5W1H', icon: ClipboardList, href: '/planos-5w1h' },
   { name: 'Gestão de Rotinas', icon: RotateCcw, href: '/rotinas' },
+  { name: 'Turnos', icon: Clock, href: '/turnos' },
   { name: 'Equipe', icon: Users, href: '/equipe' },
   { name: 'Gamificação', icon: Trophy, href: '/gamificacao' },
 ];
