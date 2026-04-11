@@ -34,7 +34,7 @@ export async function upsertRoutine(data: any) {
       responsibleId: data.responsibleId,
       items: {
         deleteMany: data.id ? {} : undefined,
-        create: data.items
+        create: data.items.map((i: any) => ({ description: i.description }))
       }
     }
 
