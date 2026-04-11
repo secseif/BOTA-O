@@ -67,7 +67,7 @@ export default function ActionPlansPage() {
 
   const [formData, setFormData] = useState<any>({
     what: '', why: '', where: '', when: '', who: '', how: '',
-    category: 'Geral', priority: 'media', status: 'ABERTA', participants: [],
+    category: 'Geral', priority: 'media', prioritySLA: 'MEDIO_15D', status: 'EM_ANDAMENTO', participants: [],
     difficulty: 'media', risk: 'adequacao'
   });
 
@@ -526,16 +526,24 @@ export default function ActionPlansPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-              <label className="block text-sm font-semibold text-white/70 mb-2">Prioridade</label>
+              <label className="block text-sm font-semibold text-white/70 mb-2">Prioridade (SLA)</label>
               <select 
                 className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none appearance-none cursor-pointer"
-                value={formData.priority}
-                onChange={(e) => setFormData({...formData, priority: e.target.value})}
+                value={formData.prioritySLA}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  let p = 'media';
+                  if (val === 'URGENTE_24H') p = 'URGENTE';
+                  else if (val === 'IMPORTANTE_7D') p = 'alta';
+                  else if (val === 'MEDIO_15D') p = 'media';
+                  else p = 'baixa';
+                  setFormData({...formData, prioritySLA: val, priority: p});
+                }}
               >
-                <option value="baixa" className="bg-[#0f1115]">Baixa</option>
-                <option value="media" className="bg-[#0f1115]">Média</option>
-                <option value="alta" className="bg-[#0f1115]">Alta</option>
-                <option value="URGENTE" className="bg-[#0f1115]">URGENTE</option>
+                <option value="URGENTE_24H" className="bg-[#0f1115]">URGENTE (24H)</option>
+                <option value="IMPORTANTE_7D" className="bg-[#0f1115]">IMPORTANTE (7 DIAS)</option>
+                <option value="MEDIO_15D" className="bg-[#0f1115]">MÉDIO (15 DIAS)</option>
+                <option value="VERIFICACAO_MAIOR_15D" className="bg-[#0f1115]">VERIFICAÇÃO (&gt;15 DIAS)</option>
               </select>
             </div>
             <div>
