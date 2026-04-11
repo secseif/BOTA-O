@@ -47,6 +47,8 @@ interface OrganogramNodeProps {
 }
 
 function OrganogramNode({ member, onRemove, isCompact, elevationIndex = 0 }: OrganogramNodeProps) {
+  if (!member) return null;
+  
   const rankKey = getRankKey(member.role);
   const isSenior = elevationIndex === 0;
   
@@ -187,12 +189,15 @@ export default function TurnosPage() {
     return () => { mounted = false; };
   }, []);
 
-  const getShiftHierarchy = (shift: string) => {
-    const members = team.filter(m => m.shift === shift);
+  const getShiftHierarchy = (shift: string | null) => {
+    if (!shift) return { levels: [], count: 0 };
+    
+    const members = team.filter(m => m && m.shift === shift);
     if (members.length === 0) return { levels: [], count: 0 };
 
     const rankGroups: Record<number, TeamMember[]> = {};
     members.forEach(m => {
+      if (!m) return;
       const rankKey = getRankKey(m.role);
       const rank = ROLE_RANK[rankKey] || 99;
       if (!rankGroups[rank]) rankGroups[rank] = [];
@@ -246,8 +251,8 @@ export default function TurnosPage() {
   const availableMembers = useMemo(() => {
     return team.filter(m => 
       m.shift !== expandedShift && 
-      (m.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-       m.role.toLowerCase().includes(searchQuery.toLowerCase()))
+      ((m.name || '').toLowerCase().includes(searchQuery.toLowerCase()) || 
+       (m.role || '').toLowerCase().includes(searchQuery.toLowerCase()))
     );
   }, [team, searchQuery, expandedShift]);
 
