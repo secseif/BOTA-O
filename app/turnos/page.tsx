@@ -175,8 +175,17 @@ export default function TurnosPage() {
   }, []);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    let mounted = true;
+    const init = async () => {
+      const members = await getAllTeamMembers();
+      if (mounted) {
+        setTeam(members as any);
+        setLoading(false);
+      }
+    };
+    init();
+    return () => { mounted = false; };
+  }, []);
 
   const getShiftHierarchy = (shift: string) => {
     const members = team.filter(m => m.shift === shift);
