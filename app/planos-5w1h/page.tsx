@@ -53,11 +53,6 @@ export default function ActionPlansPage() {
     ATRASADA: { label: 'Atrasada', color: 'bg-error-container/20 text-error' },
     CANCELADA: { label: 'Cancelada', color: 'bg-error-container/20 text-error opacity-50' },
     ADIADA: { label: 'Adiada', color: 'bg-yellow-500/20 text-yellow-400' },
-    AGUARDANDO_EQUIPE: { label: 'Aguardando Equipe', color: 'bg-purple-500/20 text-purple-400' },
-    EQUIPE_INSTRUMENTACAO: { label: 'Equipe Instrumentação', color: 'bg-purple-500/20 text-purple-400' },
-    EQUIPE_CALDEIRARIA: { label: 'Equipe Caldeiraria', color: 'bg-purple-500/20 text-purple-400' },
-    EQUIPE_MECANICA: { label: 'Equipe Mecânica', color: 'bg-purple-500/20 text-purple-400' },
-    EQUIPE_ELETRICISTA: { label: 'Equipe Eletricista', color: 'bg-purple-500/20 text-purple-400' },
     AGUARDANDO_LIBERACAO: { label: 'Aguardando Liberação', color: 'bg-orange-500/20 text-orange-400' },
     AGUARDANDO_OS: { label: 'Aguardando OS', color: 'bg-orange-500/20 text-orange-400' },
   };
@@ -447,11 +442,6 @@ export default function ActionPlansPage() {
                 <option value="EM_ANDAMENTO" className="bg-[#0f1115]">EM ANDAMENTO</option>
                 <option value="CONCLUIDA" className="bg-[#0f1115]">CONCLUÍDA</option>
                 <option value="ADIADA" className="bg-[#0f1115]">ADIADA</option>
-                <option value="AGUARDANDO_EQUIPE" className="bg-[#0f1115]">AGUARDANDO EQUIPE</option>
-                <option value="EQUIPE_INSTRUMENTACAO" className="bg-[#0f1115]">EQUIPE INSTRUMENTAÇÃO</option>
-                <option value="EQUIPE_CALDEIRARIA" className="bg-[#0f1115]">EQUIPE CALDEIRARIA</option>
-                <option value="EQUIPE_MECANICA" className="bg-[#0f1115]">EQUIPE MECÂNICA</option>
-                <option value="EQUIPE_ELETRICISTA" className="bg-[#0f1115]">EQUIPE ELETRICISTA</option>
                 <option value="AGUARDANDO_LIBERACAO" className="bg-[#0f1115]">AGUARDANDO LIBERAÇÃO</option>
                 <option value="AGUARDANDO_OS" className="bg-[#0f1115]">AGUARDANDO OS</option>
                 <option value="ATRASADA" className="bg-[#0f1115]">ATRASADA</option>
