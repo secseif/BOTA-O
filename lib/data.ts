@@ -25,6 +25,7 @@ export interface TeamMember {
   birthday?: string;
   admissionDate?: string;
   shift?: string;
+  position?: string;
   teamId?: string | null;
   image?: string | null;
 }
@@ -70,7 +71,7 @@ export interface ActionPlan {
   participants: string[];
   how: string;
   priority: 'BAIXO' | 'MÉDIO' | 'URGENTE';
-  status: 'ABERTA' | 'EM_ANDAMENTO' | 'CONCLUIDA' | 'ATRASADA' | 'CANCELADA' | 'ADIADA' | 'AGUARDANDO_LIBERACAO' | 'AGUARDANDO_OS';
+  status: 'EM_ANDAMENTO' | 'CONCLUIDA' | 'ATRASADA' | 'CANCELADA';
   attachments?: string[];
   organizationId?: string;
   createdAt?: Date;
@@ -89,7 +90,7 @@ export const initialPlans: ActionPlan[] = [
     participants: ['op1', 'op2', 'op3'], 
     how: 'Reunião informal pós-expediente', 
     priority: 'URGENTE', 
-    status: 'ABERTA' 
+    status: 'EM_ANDAMENTO' 
   },
   { 
     id: '2', 
