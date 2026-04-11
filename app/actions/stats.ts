@@ -16,7 +16,7 @@ export async function getDashboardStats() {
     })
 
     const baseWhere = {
-      organizationId: user?.organizationId,
+      organizationId: user?.organizationId || null,
       status: 'CONCLUIDA' as const,
     }
 
@@ -68,7 +68,7 @@ export async function getDashboardStats() {
       }),
       prisma.actionPlan.groupBy({
         by: ['status'],
-        where: { organizationId: user?.organizationId },
+        where: { organizationId: user?.organizationId || null },
         _count: {
           _all: true
         }
@@ -91,7 +91,7 @@ export async function getDashboardStats() {
     // Also calculate "Atrasada" based on date if status is not CONCLUIDA
     const overdueCount = await prisma.actionPlan.count({
       where: {
-        organizationId: user?.organizationId,
+        organizationId: user?.organizationId || null,
         status: { not: 'CONCLUIDA' },
         when: { lt: now }
       }
@@ -127,13 +127,14 @@ export async function getDashboardActions() {
 
     const actions = await prisma.actionPlan.findMany({
       where: {
-        organizationId: user?.organizationId,
+        organizationId: user?.organizationId || null,
+        status: { not: 'CONCLUIDA' },
         OR: [
-          { when: { gte: startOfDay(now), lte: endOfDay(now) } },
-          { createdAt: { gte: startOfDay(now), lte: endOfDay(now) } },
-          { prioritySLA: 'URGENTE_24H' }
-        ],
-        status: { not: 'CONCLUIDA' }
+          { when: { lte: endOfDay(now) } }, // Vencidas ou para hoje
+          { createdAt: { gte: startOfDay(now), lte: endOfDay(now) } }, // Criadas hoje
+          { prioritySLA: 'URGENTE_24H' },
+          { priority: { equals: 'URGENTE', mode: 'insensitive' } }
+        ]
       },
       include: {
         who: true
@@ -163,7 +164,7 @@ export async function getTeamStats() {
     })
 
     const baseWhere = {
-      organizationId: user?.organizationId,
+      organizationId: user?.organizationId || null,
       status: 'CONCLUIDA' as const,
     }
 
