@@ -56,7 +56,7 @@ export async function upsertRoutine(data: {
         data: {
           title: data.title,
           frequency: data.frequency,
-          interval: data.interval,
+          interval: data.frequency === 'HOURLY' ? data.interval : null,
           responsibleId: data.responsibleId,
           items: {
             deleteMany: {},
@@ -72,7 +72,7 @@ export async function upsertRoutine(data: {
         data: {
           title: data.title,
           frequency: data.frequency,
-          interval: data.interval,
+          interval: data.frequency === 'HOURLY' ? data.interval : null,
           responsibleId: data.responsibleId,
           items: {
             create: data.items
@@ -82,9 +82,9 @@ export async function upsertRoutine(data: {
       revalidatePath('/rotinas')
       return routine
     }
-  } catch (error) {
-    console.error('Error upserting routine:', error)
-    throw error
+  } catch (error: any) {
+    console.error('Detailed error in upsertRoutine:', error)
+    throw new Error(error.message || 'Erro ao salvar rotina no banco de dados')
   }
 }
 
