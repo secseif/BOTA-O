@@ -50,13 +50,12 @@ function OrganogramNode({ member, onRemove, isCompact, elevationIndex = 0 }: Org
   const rankKey = getRankKey(member.role);
   const isSenior = elevationIndex === 0;
   
-  // Elevação visual extrema: o mais antigo (index 0) SOBE 60px (y negativo)
-  const elevationOffset = isSenior ? (isCompact ? -15 : -60) : 0;
+  // Elevação visual: o mais antigo (index 0) sobe um pouco
+  const elevationOffset = isSenior ? (isCompact ? -10 : -30) : 0;
 
   return (
     <motion.div
-      layout
-      initial={{ opacity: 0, scale: 0.9 }}
+      initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1, y: elevationOffset }}
       className={cn(
         "relative flex border rounded-2xl transition-all duration-300 group shadow-2xl",
@@ -285,7 +284,6 @@ export default function TurnosPage() {
             return (
               <motion.div
                 key={shift.id}
-                layoutId={`shift-${shift.id}`}
                 onClick={() => setExpandedShift(shift.id)}
                 className="bg-[#0f1115] border border-white/5 rounded-[2.5rem] p-8 h-[420px] flex flex-col cursor-pointer group hover:border-blue-600/40 transition-all relative shadow-2xl"
               >
@@ -328,13 +326,13 @@ export default function TurnosPage() {
       </div>
 
       {/* Fullscreen Modal - Dark Theme */}
-      <AnimatePresence mode="wait">
+      <AnimatePresence>
         {expandedShift && (
           <motion.div
             key={`modal-${expandedShift}`}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 20 }}
             className="fixed inset-0 z-[100] bg-[#0f1115] flex flex-col p-8 overflow-hidden"
           >
             <div className="flex items-center justify-between mb-12 bg-[#1a1c20] p-8 rounded-[2.5rem] border border-white/5 shadow-2xl">
