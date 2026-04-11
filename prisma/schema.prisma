@@ -39,9 +39,11 @@ enum Status {
 }
 
 enum Frequency {
+  HOURLY
   DAILY
   WEEKLY
   MONTHLY
+  YEARLY
 }
 
 model Shift {
@@ -182,6 +184,7 @@ model Routine {
   id            String      @id @default(cuid())
   title         String
   frequency     Frequency   @default(DAILY)
+  interval      Int?        // For HOURLY, it could be every 2 hours, 4 hours, etc.
   responsibleId String
   responsible   User        @relation(fields: [responsibleId], references: [id])
   
