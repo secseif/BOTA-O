@@ -78,8 +78,8 @@ export default function DashboardPage() {
           { label: 'Total Aberta', value: (stats?.counts?.EM_ANDAMENTO || 0) + (stats?.counts?.ATRASADA || 0), icon: LayoutDashboard, color: 'text-orange-500', bg: 'bg-orange-500/10' }
         ].map((item, i) => (
           <div key={i} className="bg-[#0f1115] p-8 rounded-[2.5rem] border border-white/5 flex flex-col gap-6 hover:border-blue-500/30 transition-all group shadow-2xl">
-            <div className={cn("w-6 h-6 rounded-lg flex items-center justify-center transition-transform group-hover:scale-110", item.bg)}>
-              <item.icon className={cn("w-3 h-3", item.color)} />
+            <div className={cn("w-5 h-5 rounded-md flex items-center justify-center transition-transform group-hover:scale-110", item.bg)}>
+              <item.icon className={cn("w-2.5 h-2.5", item.color)} />
             </div>
             <div>
               <p className="text-[10px] font-black uppercase tracking-[0.2em] text-white/40 mb-2">{item.label}</p>
@@ -156,16 +156,37 @@ export default function DashboardPage() {
                       <td className="px-8 py-6 text-center">
                         <span className={cn(
                           "px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-tighter",
-                          action.prioritySLA === 'URGENTE_24H' ? "bg-error/20 text-error" : "bg-blue-500/20 text-blue-500"
+                          action.prioritySLA === 'URGENTE_24H' ? "bg-error/20 text-error" : 
+                          action.prioritySLA === 'IMPORTANTE_7D' ? "bg-orange-500/20 text-orange-500" :
+                          "bg-blue-500/20 text-blue-500"
                         )}>
-                          {action.prioritySLA === 'URGENTE_24H' ? 'URGENTE' : 'NORMAL'}
+                          {action.prioritySLA === 'URGENTE_24H' ? 'URGENTE' : 
+                           action.prioritySLA === 'IMPORTANTE_7D' ? 'MÉDIO' : 'NORMAL'}
                         </span>
                       </td>
                       <td className="px-8 py-6 text-right">
-                        <span className="inline-flex items-center gap-2 text-[10px] font-black uppercase text-white/40">
-                          <Clock className="w-3 h-3" />
-                          {action.status.replace('_', ' ')}
-                        </span>
+                        <div className="flex items-center justify-end gap-4">
+                          <span className="inline-flex items-center gap-2 text-[10px] font-black uppercase text-white/40">
+                            <Clock className="w-3 h-3" />
+                            {action.status.replace('_', ' ')}
+                          </span>
+                          <button 
+                            onClick={async (e) => {
+                              e.preventDefault();
+                              const { updateActionPlan } = await import('@/app/actions/plans');
+                              await updateActionPlan(action.id, { status: 'CONCLUIDA' });
+                              // Refresh data
+                              const actions = await getDashboardActions();
+                              setDashboardActions(actions);
+                              const dashboardStats = await getDashboardStats();
+                              setStats(dashboardStats);
+                            }}
+                            className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center hover:bg-emerald-500 hover:text-white transition-all group/btn"
+                            title="Concluir Ação"
+                          >
+                            <CheckCircle2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))
