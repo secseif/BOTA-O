@@ -12,7 +12,7 @@ interface ActionPlan {
   category: string;
   who: string;
   priority: 'URGENTE' | 'MÉDIO' | 'BAIXO';
-  status: 'INICIAR' | 'EM ANDAMENTO' | 'CONCLUÍDA';
+  status: 'EM_ANDAMENTO' | 'CONCLUÍDA' | 'ATRASADA' | 'CANCELADA';
   why?: string;
   where?: string;
   when?: string;
@@ -49,7 +49,7 @@ export function ActionPlanTable() {
           how: p.how,
           category: 'Geral', // Default
           priority: p.prioritySLA === 'URGENTE_24H' ? 'URGENTE' : p.prioritySLA === 'IMPORTANTE_7D' ? 'MÉDIO' : 'BAIXO',
-          status: p.status === 'ABERTA' ? 'INICIAR' : p.status === 'EM_ANDAMENTO' ? 'EM ANDAMENTO' : 'CONCLUÍDA',
+          status: p.status === 'CONCLUIDA' ? 'CONCLUÍDA' : p.status === 'EM_ANDAMENTO' ? 'EM_ANDAMENTO' : 'ATRASADA',
           participants: []
         }));
         setPlans(mappedPlans);
@@ -87,7 +87,7 @@ export function ActionPlanTable() {
     setPlans(updatedPlans);
 
     try {
-      const dbStatus = newStatus === 'INICIAR' ? 'ABERTA' : newStatus === 'EM ANDAMENTO' ? 'EM_ANDAMENTO' : 'FECHADA';
+      const dbStatus = newStatus === 'EM_ANDAMENTO' ? 'EM_ANDAMENTO' : 'CONCLUIDA';
       const res = await fetch('/api/plans', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -104,7 +104,7 @@ export function ActionPlanTable() {
     if (!editingPlan) return;
     
     try {
-      const dbStatus = editingPlan.status === 'INICIAR' ? 'ABERTA' : editingPlan.status === 'EM ANDAMENTO' ? 'EM_ANDAMENTO' : 'FECHADA';
+      const dbStatus = editingPlan.status === 'EM_ANDAMENTO' ? 'EM_ANDAMENTO' : 'CONCLUIDA';
       const res = await fetch('/api/plans', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -208,21 +208,13 @@ export function ActionPlanTable() {
                         <CheckCircle2 className="w-4 h-4" />
                         Concluída
                       </span>
-                    ) : plan.status === 'EM ANDAMENTO' ? (
+                    ) : (
                       <button 
                         onClick={() => handleStatusChange(plan.id, 'CONCLUÍDA')}
                         className="flex items-center gap-1 text-xs font-bold text-tertiary hover:underline"
                       >
                         <Check className="w-4 h-4" />
                         Concluir
-                      </button>
-                    ) : (
-                      <button 
-                        onClick={() => handleStatusChange(plan.id, 'EM ANDAMENTO')}
-                        className="flex items-center gap-1 text-xs font-bold text-primary hover:underline"
-                      >
-                        <Play className="w-4 h-4" />
-                        Iniciar
                       </button>
                     )}
                     <button 
