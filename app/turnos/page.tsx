@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { MainLayout } from '@/components/MainLayout';
 import { TeamMember } from '@/lib/data';
 import { getAllTeamMembers, upsertTeamMember } from '@/app/actions/users';
@@ -18,7 +18,8 @@ const ROLE_RANK: Record<string, number> = {
   'OPERADOR III': 6,
   'OPERADOR II': 7,
   'OPERADOR I': 8,
-  'AUXILIAR': 9
+  'OPERADOR': 9,
+  'AUXILIAR': 10
 };
 
 // Detecção precisa de cargo para evitar conflitos (ex: Auxiliar de Operação)
@@ -33,6 +34,7 @@ const getRankKey = (role: string = '') => {
   if (r.includes('OPERADOR III')) return 'OPERADOR III';
   if (r.includes('OPERADOR II')) return 'OPERADOR II';
   if (r.includes('OPERADOR I')) return 'OPERADOR I';
+  if (r.includes('OPERADOR')) return 'OPERADOR';
   if (r.includes('AUXILIAR')) return 'AUXILIAR';
   return 'AUXILIAR';
 };
@@ -166,16 +168,15 @@ export default function TurnosPage() {
   const [isAddingMember, setIsAddingMember] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
-  const loadData = async () => {
-    setLoading(true);
+  const loadData = useCallback(async () => {
     const members = await getAllTeamMembers();
     setTeam(members as any);
     setLoading(false);
-  };
+  }, []);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
 
   const getShiftHierarchy = (shift: string) => {
     const members = team.filter(m => m.shift === shift);
@@ -213,12 +214,14 @@ export default function TurnosPage() {
   const handleRemoveMember = async (id: string) => {
     const member = team.find(m => m.id === id);
     if (!member) return;
+    setLoading(true);
     await upsertTeamMember({ ...member, shift: null });
     loadData();
   };
 
   const handleAddMember = async (member: TeamMember) => {
     if (!expandedShift) return;
+    setLoading(true);
     await upsertTeamMember({ ...member, shift: expandedShift });
     setIsAddingMember(false);
     setSearchQuery('');
