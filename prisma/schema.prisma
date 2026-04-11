@@ -17,8 +17,6 @@ enum Role {
   ANALISTA
   DIRETOR
   OPERADOR_I
-  OPERADOR_II
-  OPERADOR_III
   AUXILIAR_OPERACAO
 }
 
@@ -30,17 +28,25 @@ enum PrioritySLA {
 }
 
 enum Status {
+  ABERTA
   EM_ANDAMENTO
   CONCLUIDA
   ATRASADA
   CANCELADA
+  ADIADA
+  AGUARDANDO_LIBERACAO
+  AGUARDANDO_OS
 }
 
 enum Frequency {
   HOURLY
+  EVERY_2H
+  EVERY_3H
+  EVERY_4H
   DAILY
   WEEKLY
   MONTHLY
+  QUARTERLY
   YEARLY
 }
 
@@ -67,6 +73,7 @@ model Team {
   id             String       @id @default(cuid())
   name           String
   setor          String?
+  shift          String?      // Turno A, B, C, ADM
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id])
   members        User[]
@@ -77,6 +84,8 @@ model Team {
 
 model User {
   id            String    @id @default(cuid())
+  badgeNumber   String?   @unique // Número do Crachá
+  isManagement  Boolean   @default(false) // Se faz parte da gestão (Líder, Coordenador, etc)
   name          String?
   firstName     String?
   lastName      String?
@@ -152,7 +161,7 @@ model ActionPlan {
   how         String
   category    String?     @default("Geral")
   prioritySLA PrioritySLA @default(MEDIO_15D)
-  status      Status      @default(EM_ANDAMENTO)
+  status      Status      @default(ABERTA)
   
   whoId       String
   who         User        @relation("Responsible", fields: [whoId], references: [id])
@@ -182,7 +191,6 @@ model Routine {
   id            String      @id @default(cuid())
   title         String
   frequency     Frequency   @default(DAILY)
-  interval      Int?        // For HOURLY, it could be every 2 hours, 4 hours, etc.
   responsibleId String
   responsible   User        @relation(fields: [responsibleId], references: [id])
   
