@@ -55,7 +55,7 @@ export async function createActionPlan(data: any) {
         when: new Date(data.when),
         how: data.how,
         category: data.category || 'Geral',
-        status: data.status || 'ABERTA',
+        status: data.status || 'EM_ANDAMENTO',
         prioritySLA: data.prioritySLA || 'MEDIO_15D',
         difficulty: data.difficulty || 'media',
         priority: data.priority || 'media',
