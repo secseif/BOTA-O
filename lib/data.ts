@@ -30,96 +30,33 @@ export interface TeamMember {
 }
 
 export const initialTeam: TeamMember[] = [
-  // Operação
-  { 
-    id: 'op1', 
-    name: 'Operador 1', 
-    firstName: 'Operador',
-    lastName: '1',
-    role: 'Operação', 
-    position: 'Operador I',
-    age: 28,
-    whatsapp: '11999999999',
-    email: 'op1@botacao.com',
-    birthday: '1995-05-15',
-    admissionDate: '2022-01-10',
-    shift: 'A',
-    setor: 'Produção'
-  },
-  { 
-    id: 'op2', 
-    name: 'Operador 2', 
-    firstName: 'Operador',
-    lastName: '2',
-    role: 'Operação', 
-    position: 'Operador II',
-    age: 32,
-    whatsapp: '11988888888',
-    email: 'op2@botacao.com',
-    birthday: '1991-08-20',
-    admissionDate: '2021-03-15',
-    shift: 'B',
-    setor: 'Produção'
-  },
-  { 
-    id: 'op3', 
-    name: 'Operador 3', 
-    firstName: 'Operador',
-    lastName: '3',
-    role: 'Operação', 
-    position: 'Operador III',
-    age: 35,
-    whatsapp: '11977777777',
-    email: 'op3@botacao.com',
-    birthday: '1988-12-10',
-    admissionDate: '2020-06-01'
-  },
-  { 
-    id: 'op-aux', 
-    name: 'Auxiliar de Operações', 
-    firstName: 'Auxiliar',
-    lastName: 'de Operações',
-    role: 'Operação', 
-    position: 'Aux. de Operação',
-    age: 24,
-    whatsapp: '11966666666',
-    email: 'opaux@botacao.com',
-    birthday: '1999-02-28',
-    admissionDate: '2023-05-20'
-  },
+  // ADM
+  { id: 'adm1', name: 'Carlos Alberto', role: 'Diretoria', position: 'DIRETOR', shift: 'ADM' },
+  { id: 'adm2', name: 'Ana Paula', role: 'Gerência', position: 'GERENTE', shift: 'ADM' },
+  { id: 'adm3', name: 'Roberto Silva', role: 'Supervisão', position: 'SUPERVISOR', shift: 'ADM' },
   
-  // Laboratório
-  { 
-    id: 'lab1', 
-    name: 'Técnico de Laboratório 1', 
-    firstName: 'Técnico',
-    lastName: 'de Laboratório 1',
-    role: 'Laboratório', 
-    position: 'Laboratorista I',
-    age: 30,
-    whatsapp: '11955555555',
-    email: 'lab1@botacao.com',
-    birthday: '1993-07-12',
-    admissionDate: '2021-11-05'
-  },
-  
-  // Engenharia / Gestão
-  { 
-    id: 'eng1', 
-    name: 'Eng. Marcos', 
-    firstName: 'Marcos',
-    lastName: 'Engenheiro',
-    role: 'Engenharia', 
-    position: 'Gerente',
-    age: 45,
-    whatsapp: '11944444444',
-    email: 'marcos@botacao.com',
-    birthday: '1978-03-24',
-    admissionDate: '2015-01-01',
-    shift: 'ADM',
-    team: 'Engenharia',
-    setor: 'Industrial'
-  },
+  // Turno A
+  { id: 'a1', name: 'Ricardo Souza', role: 'Coordenação', position: 'COORDENADOR', shift: 'A' },
+  { id: 'a2', name: 'Marcos Oliveira', role: 'Liderança', position: 'LIDER', shift: 'A' },
+  { id: 'a3', name: 'João Santos', role: 'Operação', position: 'OPERADOR III', shift: 'A' },
+  { id: 'a4', name: 'Pedro Lima', role: 'Operação', position: 'OPERADOR II', shift: 'A' },
+  { id: 'a5', name: 'Lucas Ferreira', role: 'Operação', position: 'OPERADOR I', shift: 'A' },
+  { id: 'a6', name: 'Gabriel Costa', role: 'Operação', position: 'AUXILIAR', shift: 'A' },
+
+  // Turno B
+  { id: 'b1', name: 'Fernando Dias', role: 'Supervisão', position: 'SUPERVISOR', shift: 'B' },
+  { id: 'b2', name: 'André Rocha', role: 'Liderança', position: 'LIDER', shift: 'B' },
+  { id: 'b3', name: 'Bruno Alves', role: 'Operação', position: 'OPERADOR III', shift: 'B' },
+  { id: 'b4', name: 'Tiago Mendes', role: 'Operação', position: 'OPERADOR II', shift: 'B' },
+  { id: 'b5', name: 'Hugo Silva', role: 'Operação', position: 'OPERADOR I', shift: 'B' },
+  { id: 'b6', name: 'Igor Pereira', role: 'Operação', position: 'AUXILIAR', shift: 'B' },
+
+  // Turno C
+  { id: 'c1', name: 'Sérgio Ramos', role: 'Liderança', position: 'LIDER', shift: 'C' },
+  { id: 'c2', name: 'Daniel Gomes', role: 'Operação', position: 'OPERADOR III', shift: 'C' },
+  { id: 'c3', name: 'Rafael Viana', role: 'Operação', position: 'OPERADOR II', shift: 'C' },
+  { id: 'c4', name: 'Vitor Hugo', role: 'Operação', position: 'OPERADOR I', shift: 'C' },
+  { id: 'c5', name: 'Samuel Lima', role: 'Operação', position: 'AUXILIAR', shift: 'C' },
 ];
 
 export interface ActionPlan {
