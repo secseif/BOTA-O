@@ -75,6 +75,8 @@ export async function upsertTeamMember(data: any) {
     'Analista': 'ANALISTA',
     'Diretor': 'DIRETOR',
     'Operador I': 'OPERADOR_I',
+    'Operador II': 'OPERADOR_II',
+    'Operador III': 'OPERADOR_III',
     'Auxiliar de Operação': 'AUXILIAR_OPERACAO',
     'Auxiliar Operação': 'AUXILIAR_OPERACAO'
   }
@@ -97,6 +99,12 @@ export async function upsertTeamMember(data: any) {
     mappedRole = 'ANALISTA'
   } else if (roleUpper.includes('DIRETOR')) {
     mappedRole = 'DIRETOR'
+  } else if (roleUpper.includes('OPERADOR III')) {
+    mappedRole = 'OPERADOR_III'
+  } else if (roleUpper.includes('OPERADOR II')) {
+    mappedRole = 'OPERADOR_II'
+  } else if (roleUpper.includes('OPERADOR I')) {
+    mappedRole = 'OPERADOR_I'
   } else if (roleUpper.includes('AUXILIAR')) {
     mappedRole = 'AUXILIAR_OPERACAO'
   } else if (roleUpper.includes('OPERADOR')) {
