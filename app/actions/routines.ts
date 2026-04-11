@@ -8,24 +8,46 @@ import { Frequency } from '@prisma/client'
 export async function getRoutines() {
   const session = await auth()
   if (!session?.user) return []
+
   try {
     const user = await prisma.user.findUnique({
       where: { id: session.user.id },
       select: { organizationId: true }
     })
-    return await prisma.routine.findMany({
-      where: { responsible: { organizationId: user?.organizationId } },
-      include: { responsible: true, items: true },
-      orderBy: { createdAt: 'desc' }
+
+    const routines = await prisma.routine.findMany({
+      where: {
+        responsible: {
+          organizationId: user?.organizationId
+        }
+      },
+      include: {
+        responsible: true,
+        items: true
+      },
+      orderBy: {
+        createdAt: 'desc'
+      }
     })
+
+    return routines
   } catch (error) {
+    console.error('Error fetching routines:', error)
     return []
   }
 }
 
-export async function upsertRoutine(data: any) {
+export async function upsertRoutine(data: {
+  id?: string
+  title: string
+  frequency: Frequency
+  interval?: number
+  responsibleId: string
+  items: { description: string }[]
+}) {
   const session = await auth()
   if (!session?.user) throw new Error('Não autorizado')
+
   try {
     const routineData = {
       title: data.title,
@@ -34,22 +56,41 @@ export async function upsertRoutine(data: any) {
       responsibleId: data.responsibleId,
       items: {
         deleteMany: data.id ? {} : undefined,
-        create: data.items.map((i: any) => ({ description: i.description }))
+        create: data.items.map(i => ({ description: i.description }))
       }
     }
 
     if (data.id) {
-      await prisma.routine.update({ where: { id: data.id }, data: routineData })
+      const routine = await prisma.routine.update({
+        where: { id: data.id },
+        data: routineData
+      })
+      revalidatePath('/rotinas')
+      return routine
     } else {
-      await prisma.routine.create({ data: routineData })
+      const routine = await prisma.routine.create({
+        data: routineData
+      })
+      revalidatePath('/rotinas')
+      return routine
     }
-    revalidatePath('/rotinas')
   } catch (error: any) {
-    throw new Error(error.message || 'Erro ao salvar no banco')
+    console.error('Detailed error in upsertRoutine:', error)
+    throw new Error(error.message || 'Erro ao salvar rotina no banco de dados')
   }
 }
 
 export async function deleteRoutine(id: string) {
-  await prisma.routine.delete({ where: { id } })
-  revalidatePath('/rotinas')
+  const session = await auth()
+  if (!session?.user) throw new Error('Unauthorized')
+
+  try {
+    await prisma.routine.delete({
+      where: { id }
+    })
+    revalidatePath('/rotinas')
+  } catch (error) {
+    console.error('Error deleting routine:', error)
+    throw error
+  }
 }
