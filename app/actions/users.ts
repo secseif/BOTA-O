@@ -41,7 +41,8 @@ export async function getResponsibles() {
         shift: true,
         team: true,
         badgeNumber: true,
-        isManagement: true
+        isManagement: true,
+        admissionDate: true
       },
       orderBy: { name: 'asc' }
     })
@@ -217,7 +218,8 @@ export async function getAllTeamMembers() {
         shift: true,
         team: true,
         badgeNumber: true,
-        isManagement: true
+        isManagement: true,
+        admissionDate: true
       },
       orderBy: { name: 'asc' }
     })
