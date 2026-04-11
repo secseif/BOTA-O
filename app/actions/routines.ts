@@ -50,7 +50,6 @@ export async function upsertRoutine(data: {
 
   try {
     if (data.id) {
-      // Update
       const routine = await prisma.routine.update({
         where: { id: data.id },
         data: {
@@ -67,7 +66,6 @@ export async function upsertRoutine(data: {
       revalidatePath('/rotinas')
       return routine
     } else {
-      // Create
       const routine = await prisma.routine.create({
         data: {
           title: data.title,
