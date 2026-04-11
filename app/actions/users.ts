@@ -23,11 +23,13 @@ export async function getResponsibles() {
       select: { organizationId: true }
     })
 
-    if (!user?.organizationId) return []
+    const orgFilter = user?.organizationId 
+      ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
+      : {};
 
     return await prisma.user.findMany({
       where: {
-        organizationId: user.organizationId,
+        ...orgFilter,
         role: { in: RESPONSIBLE_ROLES }
       },
       select: {
@@ -209,11 +211,13 @@ export async function getAllTeamMembers() {
       select: { organizationId: true }
     })
 
-    if (!user?.organizationId) return []
+    const orgFilter = user?.organizationId 
+      ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
+      : {};
 
     return await prisma.user.findMany({
       where: {
-        organizationId: user.organizationId
+        ...orgFilter
       },
       select: {
         id: true,
