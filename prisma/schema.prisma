@@ -46,16 +46,12 @@ enum Frequency {
   YEARLY
 }
 
-model Routine {
-  id            String      @id @default(cuid())
-  title         String
-  frequency     Frequency   @default(DAILY)
-  interval      Int?        
-  responsibleId String
-  responsible   User        @relation(fields: [responsibleId], references: [id])
-  items         ChecklistItem[]
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
+model Shift {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  image     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model Organization {
@@ -98,7 +94,7 @@ model User {
   birthDate     DateTime?
   admissionDate DateTime?
   setor         String?
-  shift         String?   // Turno A, B, C, ADM
+  shift         String?
   teamId        String?
   team          Team?     @relation(fields: [teamId], references: [id])
   organizationId String?
@@ -127,9 +123,7 @@ model Account {
   scope              String?
   id_token           String?
   session_state      String?
-
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
   @@unique([provider, providerAccountId])
 }
 
@@ -145,7 +139,6 @@ model VerificationToken {
   identifier String
   token      String   @unique
   expires    DateTime
-
   @@unique([identifier, token])
 }
 
@@ -159,26 +152,19 @@ model ActionPlan {
   category    String?     @default("Geral")
   prioritySLA PrioritySLA @default(MEDIO_15D)
   status      Status      @default(ABERTA)
-  
   whoId       String
   who         User        @relation("Responsible", fields: [whoId], references: [id])
-  
   leaderId    String
   leader      User        @relation("Leader", fields: [leaderId], references: [id])
-  
   teamId      String?
   team        Team?       @relation(fields: [teamId], references: [id])
-
   participants String[]   @default([])
   attachments  String[]   @default([])
-
   organizationId String?
   organization   Organization? @relation(fields: [organizationId], references: [id])
-
   difficulty  String?   @default("media")
   priority    String?   @default("media")
   risk        String?   @default("adequacao")
-
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
   completedAt DateTime?
@@ -188,12 +174,10 @@ model Routine {
   id            String      @id @default(cuid())
   title         String
   frequency     Frequency   @default(DAILY)
-  interval      Int?        // For HOURLY, it could be every 2 hours, 4 hours, etc.
+  interval      Int?        
   responsibleId String
   responsible   User        @relation(fields: [responsibleId], references: [id])
-  
   items         ChecklistItem[]
-  
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
 }
@@ -204,7 +188,6 @@ model ChecklistItem {
   routine     Routine  @relation(fields: [routineId], references: [id])
   description String
   isCompleted Boolean  @default(false)
-  
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
@@ -216,7 +199,6 @@ model KPI {
   target    Float
   unit      String
   date      DateTime @default(now())
-  
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -228,7 +210,6 @@ model Achievement {
   type      String
   points    Int
   date      DateTime @default(now())
-  
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -237,10 +218,9 @@ model Conversation {
   id            String   @id @default(cuid())
   whatsapp      String?  @unique
   telegramChatId String? @unique
-  state         String   @default("IDLE") // IDLE, OPENING_WHAT, OPENING_WHY, etc.
-  data          Json?    // To store partial 5W1H data
+  state         String   @default("IDLE")
+  data          Json?
   lastMessageAt DateTime @default(now())
-  
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 }
