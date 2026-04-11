@@ -60,18 +60,16 @@ function OrganogramNode({ member, onRemove, isCompact, elevationIndex = 0 }: Org
       animate={{ opacity: 1, scale: 1, y: elevationOffset }}
       className={cn(
         "relative flex border rounded-2xl transition-all duration-300 group shadow-2xl",
-        isSenior 
-          ? "bg-blue-600/10 border-blue-500/60 shadow-blue-500/20 z-30" 
-          : "bg-[#1a1c20] border-white/5 z-10",
+        "bg-[#1a1c20] border-white/5 z-10",
         isCompact ? "p-1.5 min-w-[130px]" : "p-4 min-w-[260px]"
       )}
     >
       {/* Badge de Cargo */}
       <div className={cn(
         "absolute -top-2.5 left-4 px-3 py-1 rounded-full text-[8px] font-black text-white uppercase tracking-widest shadow-lg border border-white/10 flex items-center gap-2",
-        isSenior ? "bg-blue-600" : "bg-zinc-800"
+        "bg-zinc-800"
       )}>
-        {isSenior && <span className="text-[7px] bg-white/20 px-1.5 rounded-sm">SÊNIOR</span>}
+        {isSenior && <span className="text-[7px] bg-blue-600 px-1.5 rounded-sm">SÊNIOR</span>}
         {rankKey}
       </div>
 
@@ -238,8 +236,12 @@ export default function TurnosPage() {
   };
 
   const availableMembers = useMemo(() => {
-    return team.filter(m => !m.shift && m.name.toLowerCase().includes(searchQuery.toLowerCase()));
-  }, [team, searchQuery]);
+    return team.filter(m => 
+      m.shift !== expandedShift && 
+      (m.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+       m.role.toLowerCase().includes(searchQuery.toLowerCase()))
+    );
+  }, [team, searchQuery, expandedShift]);
 
   const shifts = [
     { id: 'ADM', title: 'Administrativo' },
@@ -276,7 +278,7 @@ export default function TurnosPage() {
                 key={shift.id}
                 layoutId={`shift-${shift.id}`}
                 onClick={() => setExpandedShift(shift.id)}
-                className="bg-[#0f1115] border border-white/5 rounded-[2.5rem] p-8 h-[420px] flex flex-col cursor-pointer group hover:border-blue-600/40 transition-all overflow-hidden relative shadow-2xl"
+                className="bg-[#0f1115] border border-white/5 rounded-[2.5rem] p-8 h-[420px] flex flex-col cursor-pointer group hover:border-blue-600/40 transition-all relative shadow-2xl"
               >
                 <div className="flex items-center justify-between mb-8">
                   <div className="flex items-center gap-4">
@@ -293,7 +295,7 @@ export default function TurnosPage() {
                   </div>
                 </div>
 
-                <div className="flex-1 flex flex-col items-center justify-start gap-8 scale-[0.6] origin-top overflow-hidden pointer-events-none">
+                <div className="flex-1 flex flex-col items-center justify-start gap-8 scale-[0.6] origin-top pt-16 pointer-events-none">
                   {levels.map((level, idx) => (
                     <div key={level.rank} className="flex flex-col items-center w-full">
                       {idx > 0 && <div className="w-px h-8 bg-white/10 mb-2" />}
@@ -429,16 +431,31 @@ export default function TurnosPage() {
                       className="flex items-center justify-between p-5 bg-white/5 hover:bg-blue-600/10 border border-white/5 hover:border-blue-600/30 rounded-2xl cursor-pointer transition-all group"
                     >
                       <div className="flex items-center gap-5">
-                        <div className="w-12 h-12 rounded-xl bg-blue-600/20 flex items-center justify-center text-blue-500 font-black text-xl">
-                          {member.name.charAt(0)}
+                        <div className="w-12 h-12 rounded-xl bg-blue-600/20 flex items-center justify-center text-blue-500 font-black text-xl overflow-hidden">
+                          {member.image ? (
+                            <Image src={member.image} alt="" width={48} height={48} className="object-cover w-full h-full" referrerPolicy="no-referrer" />
+                          ) : (
+                            member.name.charAt(0)
+                          )}
                         </div>
                         <div>
                           <div className="font-bold text-white text-base">{member.name}</div>
                           <div className="text-[10px] text-white/40 uppercase font-black tracking-widest mt-0.5">{member.role}</div>
+                          {member.shift ? (
+                            <div className="flex items-center gap-2 text-[9px] font-black text-orange-500 bg-orange-500/10 px-2 py-0.5 rounded mt-1 uppercase w-fit">
+                              <Clock className="w-2.5 h-2.5" />
+                              Turno {member.shift} - Trocar?
+                            </div>
+                          ) : (
+                            <div className="text-[9px] text-green-500 font-black uppercase tracking-widest mt-1">Disponível</div>
+                          )}
                         </div>
                       </div>
-                      <div className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center group-hover:bg-blue-600 transition-all">
-                        <UserPlus className="w-5 h-5 text-white/20 group-hover:text-white" />
+                      <div className={cn(
+                        "w-10 h-10 rounded-full flex items-center justify-center transition-all",
+                        member.shift ? "bg-orange-500/20 group-hover:bg-orange-500" : "bg-white/5 group-hover:bg-blue-600"
+                      )}>
+                        {member.shift ? <Clock className="w-5 h-5 text-orange-500 group-hover:text-white" /> : <UserPlus className="w-5 h-5 text-white/20 group-hover:text-white" />}
                       </div>
                     </div>
                   ))
