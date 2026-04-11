@@ -20,7 +20,7 @@ export async function getDashboardStats() {
       status: 'CONCLUIDA' as const,
     }
 
-    const [today, week, month, year, statusCounts] = await Promise.all([
+    const [today, week, month, lastMonth, year, statusCounts] = await Promise.all([
       prisma.actionPlan.count({
         where: {
           ...baseWhere,
@@ -45,6 +45,15 @@ export async function getDashboardStats() {
           completedAt: {
             gte: startOfMonth(now),
             lte: endOfMonth(now)
+          }
+        }
+      }),
+      prisma.actionPlan.count({
+        where: {
+          ...baseWhere,
+          completedAt: {
+            gte: startOfMonth(subMonths(now, 1)),
+            lte: endOfMonth(subMonths(now, 1))
           }
         }
       }),
@@ -96,6 +105,7 @@ export async function getDashboardStats() {
       today, 
       week, 
       month, 
+      lastMonth,
       year,
       counts: {
         ...counts,
