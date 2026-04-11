@@ -56,7 +56,7 @@ export async function createActionPlan(data: any) {
         how: data.how,
         category: data.category || 'Geral',
         status: data.status || 'EM_ANDAMENTO',
-        prioritySLA: data.prioritySLA || 'MEDIO_15D',
+        prioritySLA: data.prioritySLA || (data.priority === 'URGENTE' ? 'URGENTE_24H' : 'MEDIO_15D'),
         difficulty: data.difficulty || 'media',
         priority: data.priority || 'media',
         risk: data.risk || 'adequacao',
@@ -70,6 +70,7 @@ export async function createActionPlan(data: any) {
       }
     })
     revalidatePath('/planos-5w1h')
+    revalidatePath('/dashboard')
     return { success: true, plan }
   } catch (error) {
     console.error('Error creating plan:', error)
@@ -116,6 +117,7 @@ export async function updateActionPlan(id: string, data: any) {
       data: updateData
     })
     revalidatePath('/planos-5w1h')
+    revalidatePath('/dashboard')
     return { success: true, plan }
   } catch (error) {
     console.error('Error updating plan:', error)
@@ -130,6 +132,7 @@ export async function deleteActionPlan(id: string) {
   try {
     await prisma.actionPlan.delete({ where: { id } })
     revalidatePath('/planos-5w1h')
+    revalidatePath('/dashboard')
     return { success: true }
   } catch (error) {
     console.error('Error deleting plan:', error)
