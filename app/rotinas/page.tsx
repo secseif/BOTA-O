@@ -11,409 +11,106 @@ import {
   Search,
   Camera,
   Check,
-  X,
-  Clock,
-  Calendar,
-  User as UserIcon,
-  ListTodo
+  X
 } from 'lucide-react';
-import { useState, useEffect, useMemo } from 'react';
+import { useState } from 'react';
 import { Modal } from '@/components/Modal';
-import { getRoutines, upsertRoutine, deleteRoutine } from '@/app/actions/routines';
-import { getAllTeamMembers } from '@/app/actions/users';
-import { Frequency } from '@prisma/client';
-import { cn } from '@/lib/utils';
-import { toast } from 'sonner';
-import { motion } from 'motion/react';
+
+const routines = [
+  { id: '1', title: 'Rota de Limpeza e Organização 5S - Reatores', responsible: 'Eng. Marcos', frequency: 'Diária', icon: Brush, badgeColor: 'bg-tertiary/10 text-tertiary' },
+  { id: '2', title: 'Inspeção Técnica de Bombas Centrífugas - Área A', responsible: 'Téc. Roberto Silva', frequency: 'Semanal', icon: Eye, badgeColor: 'bg-secondary-container text-on-secondary-container' },
+  { id: '3', title: 'Auditoria 5S Permanente - Almoxarifado Central', responsible: 'Eng. Amanda', frequency: 'Diária', icon: Trash2, badgeColor: 'bg-tertiary/10 text-tertiary' },
+  { id: '4', title: 'Ronda de Painéis Elétricos - Subestação Norte', responsible: 'Elet. Carlos', frequency: 'Mensal', icon: Zap, badgeColor: 'bg-secondary-container text-on-secondary-container' },
+];
 
 export default function RoutinesPage() {
-  const [routines, setRoutines] = useState<any[]>([]);
-  const [teamMembers, setTeamMembers] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [isModalOpen, setIsModalOpen] = useState(false);
   const [isChecklistOpen, setIsChecklistOpen] = useState(false);
-  const [selectedRoutine, setSelectedRoutine] = useState<any>(null);
-  const [searchQuery, setSearchQuery] = useState('');
-
-  // Form state
-  const [formData, setFormData] = useState({
-    id: '',
-    title: '',
-    frequency: 'DAILY' as Frequency,
-    interval: 1,
-    responsibleId: '',
-    items: [{ description: '' }]
-  });
-
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  const loadData = async () => {
-    setLoading(true);
-    try {
-      const [routinesData, membersData] = await Promise.all([
-        getRoutines(),
-        getAllTeamMembers()
-      ]);
-      setRoutines(routinesData);
-      setTeamMembers(membersData);
-    } catch (error) {
-      console.error('Error loading data:', error);
-      toast.error('Erro ao carregar dados');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleOpenModal = (routine?: any) => {
-    if (routine) {
-      setFormData({
-        id: routine.id,
-        title: routine.title,
-        frequency: routine.frequency,
-        interval: routine.interval || 1,
-        responsibleId: routine.responsibleId,
-        items: routine.items.length > 0 ? routine.items.map((i: any) => ({ description: i.description })) : [{ description: '' }]
-      });
-    } else {
-      setFormData({
-        id: '',
-        title: '',
-        frequency: 'DAILY',
-        interval: 1,
-        responsibleId: '',
-        items: [{ description: '' }]
-      });
-    }
-    setIsModalOpen(true);
-  };
-
-  const handleAddItem = () => {
-    setFormData({ ...formData, items: [...formData.items, { description: '' }] });
-  };
-
-  const handleRemoveItem = (index: number) => {
-    const newItems = formData.items.filter((_, i) => i !== index);
-    setFormData({ ...formData, items: newItems.length > 0 ? newItems : [{ description: '' }] });
-  };
-
-  const handleItemChange = (index: number, value: string) => {
-    const newItems = [...formData.items];
-    newItems[index].description = value;
-    setFormData({ ...formData, items: newItems });
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formData.title || !formData.responsibleId) {
-      toast.error('Preencha os campos obrigatórios');
-      return;
-    }
-
-    try {
-      await upsertRoutine(formData);
-      toast.success(formData.id ? 'Rotina atualizada' : 'Rotina criada');
-      setIsModalOpen(false);
-      loadData();
-    } catch (error) {
-      console.error('Error saving routine:', error);
-      toast.error('Erro ao salvar rotina');
-    }
-  };
-
-  const handleDelete = async (id: string) => {
-    if (!confirm('Tem certeza que deseja excluir esta rotina?')) return;
-    try {
-      await deleteRoutine(id);
-      toast.success('Rotina excluída');
-      loadData();
-    } catch (error) {
-      console.error('Error deleting routine:', error);
-      toast.error('Erro ao excluir rotina');
-    }
-  };
-
-  const filteredRoutines = useMemo(() => {
-    return routines.filter(r => 
-      r.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      r.responsible.name.toLowerCase().includes(searchQuery.toLowerCase())
-    );
-  }, [routines, searchQuery]);
-
-  const getFrequencyLabel = (freq: string, interval?: number) => {
-    switch (freq) {
-      case 'HOURLY': return `A cada ${interval}h`;
-      case 'DAILY': return 'Diária';
-      case 'WEEKLY': return 'Semanal';
-      case 'MONTHLY': return 'Mensal';
-      case 'YEARLY': return 'Anual';
-      default: return freq;
-    }
-  };
-
-  const getFrequencyBadgeColor = (freq: string) => {
-    switch (freq) {
-      case 'HOURLY': return 'bg-blue-500/10 text-blue-500';
-      case 'DAILY': return 'bg-emerald-500/10 text-emerald-500';
-      case 'WEEKLY': return 'bg-purple-500/10 text-purple-500';
-      case 'MONTHLY': return 'bg-orange-500/10 text-orange-500';
-      case 'YEARLY': return 'bg-pink-500/10 text-pink-500';
-      default: return 'bg-zinc-500/10 text-zinc-500';
-    }
-  };
-
-  if (loading && routines.length === 0) {
-    return (
-      <MainLayout>
-        <div className="flex items-center justify-center h-[60vh]">
-          <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
-        </div>
-      </MainLayout>
-    );
-  }
 
   return (
     <MainLayout>
-      <div className="mb-10 flex flex-col md:flex-row md:items-end justify-between gap-6">
-        <div>
-          <h1 className="text-[2.75rem] font-black tracking-tight text-white leading-tight mb-2 uppercase italic">
-            Gestão de <span className="text-blue-500">Rotinas</span>
-          </h1>
-          <p className="text-white/40 max-w-2xl leading-relaxed font-bold uppercase text-xs tracking-widest">Painel operacional para controle de inspeções técnicas e auditorias industriais.</p>
-        </div>
-        
-        <div className="relative w-full md:w-80">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-white/20 w-5 h-5" />
-          <input 
-            type="text" 
-            placeholder="Buscar rotinas..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-[#0f1115] border border-white/5 rounded-2xl py-4 pl-12 pr-4 text-white outline-none focus:border-blue-500 transition-all font-medium"
-          />
-        </div>
+      <div className="mb-10">
+        <h1 className="text-[2.75rem] font-bold tracking-tight text-on-surface leading-tight mb-2">Gestão de Rotinas Industriais</h1>
+        <p className="text-on-surface-variant max-w-2xl leading-relaxed">Painel operacional para controle de inspeções técnicas, limpezas programadas e auditorias de 5S em tempo real.</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-        {filteredRoutines.map((routine) => (
-          <div key={routine.id} className="relative group">
-            <div onClick={() => { setSelectedRoutine(routine); setIsChecklistOpen(true); }} className="cursor-pointer">
-              <RoutineCard 
-                title={routine.title}
-                responsible={routine.responsible.name}
-                frequency={getFrequencyLabel(routine.frequency, routine.interval)}
-                icon={routine.frequency === 'HOURLY' ? Clock : (routine.frequency === 'DAILY' ? Brush : Calendar)}
-                badgeColor={getFrequencyBadgeColor(routine.frequency)}
-              />
-            </div>
-            <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-              <button 
-                onClick={(e) => { e.stopPropagation(); handleOpenModal(routine); }}
-                className="p-2 bg-white/5 hover:bg-white/10 rounded-lg text-white/40 hover:text-white transition-all border border-white/5"
-              >
-                <Plus className="w-4 h-4 rotate-45" />
-              </button>
-              <button 
-                onClick={(e) => { e.stopPropagation(); handleDelete(routine.id); }}
-                className="p-2 bg-red-500/10 hover:bg-red-500 rounded-lg text-red-500 hover:text-white transition-all border border-red-500/20"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            </div>
+        {routines.map((routine) => (
+          <div key={routine.id} onClick={() => setIsChecklistOpen(true)} className="cursor-pointer">
+            <RoutineCard {...routine} />
           </div>
         ))}
         
-        <div 
-          onClick={() => handleOpenModal()}
-          className="bg-[#0f1115] border-2 border-dashed border-white/5 rounded-[2rem] flex flex-col items-center justify-center p-12 group hover:border-blue-600/40 cursor-pointer transition-all h-full min-h-[280px] shadow-2xl"
-        >
-          <div className="w-16 h-16 rounded-[1.5rem] bg-blue-600/10 flex items-center justify-center text-blue-500 group-hover:scale-110 transition-transform mb-4 shadow-xl shadow-blue-600/5">
-            <Plus className="w-8 h-8" />
+        <div className="border-2 border-dashed border-outline-variant/30 rounded-xl flex flex-col items-center justify-center p-8 group hover:border-primary/50 cursor-pointer transition-colors">
+          <div className="w-12 h-12 rounded-full bg-surface-container-low flex items-center justify-center text-on-surface-variant group-hover:text-primary transition-colors mb-3">
+            <Plus className="w-6 h-6" />
           </div>
-          <span className="font-black text-white/40 group-hover:text-white transition-colors uppercase tracking-widest text-xs">Nova Rota de Rotina</span>
+          <span className="font-bold text-on-surface-variant group-hover:text-on-surface transition-colors">Nova Rota de Rotina</span>
         </div>
       </div>
 
-      {/* Modal de Criação/Edição */}
-      <Modal 
-        isOpen={isModalOpen} 
-        onClose={() => setIsModalOpen(false)} 
-        title={formData.id ? "Editar Rotina" : "Nova Rotina Industrial"}
-      >
-        <form onSubmit={handleSubmit} className="space-y-8 p-2">
-          <div className="space-y-6">
-            <div>
-              <label className="block text-[10px] font-black text-white/40 uppercase tracking-widest mb-2 ml-1">Título da Rotina</label>
-              <input 
-                type="text" 
-                value={formData.title}
-                onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                placeholder="Ex: Inspeção de Reatores - Área Norte"
-                className="w-full bg-black/40 border border-white/5 rounded-2xl py-4 px-6 text-white outline-none focus:border-blue-600 transition-all font-medium"
-                required
-              />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div>
-                <label className="block text-[10px] font-black text-white/40 uppercase tracking-widest mb-2 ml-1">Responsável</label>
-                <select 
-                  value={formData.responsibleId}
-                  onChange={(e) => setFormData({ ...formData, responsibleId: e.target.value })}
-                  className="w-full bg-black/40 border border-white/5 rounded-2xl py-4 px-6 text-white outline-none focus:border-blue-600 transition-all font-medium appearance-none"
-                  required
-                >
-                  <option value="">Selecionar Responsável</option>
-                  {teamMembers.map(m => (
-                    <option key={m.id} value={m.id}>{m.name} ({m.role})</option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-black text-white/40 uppercase tracking-widest mb-2 ml-1">Frequência</label>
-                <select 
-                  value={formData.frequency}
-                  onChange={(e) => setFormData({ ...formData, frequency: e.target.value as Frequency })}
-                  className="w-full bg-black/40 border border-white/5 rounded-2xl py-4 px-6 text-white outline-none focus:border-blue-600 transition-all font-medium appearance-none"
-                >
-                  <option value="HOURLY">A cada X horas</option>
-                  <option value="DAILY">Diária</option>
-                  <option value="WEEKLY">Semanal</option>
-                  <option value="MONTHLY">Mensal</option>
-                  <option value="YEARLY">Anual</option>
-                </select>
-              </div>
-            </div>
-
-            {formData.frequency === 'HOURLY' && (
-              <motion.div 
-                initial={{ opacity: 0, y: -10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="p-6 bg-blue-600/5 rounded-3xl border border-blue-500/10"
-              >
-                <label className="block text-[10px] font-black text-blue-500 uppercase tracking-widest mb-3">Intervalo de Horas</label>
-                <div className="flex items-center gap-4">
-                  <input 
-                    type="number" 
-                    min="1"
-                    max="24"
-                    value={formData.interval}
-                    onChange={(e) => setFormData({ ...formData, interval: parseInt(e.target.value) })}
-                    className="w-24 bg-black/40 border border-white/5 rounded-xl py-3 px-4 text-white outline-none focus:border-blue-600 transition-all font-bold text-center"
-                  />
-                  <span className="text-sm font-bold text-white/60">A cada {formData.interval} hora(s)</span>
-                </div>
-              </motion.div>
-            )}
-
-            <div>
-              <div className="flex items-center justify-between mb-4 ml-1">
-                <label className="text-[10px] font-black text-white/40 uppercase tracking-widest">Itens do Checklist</label>
-                <button 
-                  type="button"
-                  onClick={handleAddItem}
-                  className="text-[10px] font-black text-blue-500 uppercase tracking-widest flex items-center gap-2 hover:text-blue-400 transition-colors"
-                >
-                  <Plus className="w-3 h-3" /> Adicionar Item
-                </button>
-              </div>
-              <div className="space-y-3">
-                {formData.items.map((item, index) => (
-                  <div key={index} className="flex gap-3">
-                    <input 
-                      type="text" 
-                      value={item.description}
-                      onChange={(e) => handleItemChange(index, e.target.value)}
-                      placeholder={`Item ${index + 1}`}
-                      className="flex-1 bg-black/40 border border-white/5 rounded-xl py-3 px-5 text-white outline-none focus:border-blue-600 transition-all text-sm font-medium"
-                      required
-                    />
-                    <button 
-                      type="button"
-                      onClick={() => handleRemoveItem(index)}
-                      className="p-3 bg-white/5 hover:bg-red-500/10 text-white/20 hover:text-red-500 rounded-xl transition-all border border-white/5"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex justify-end gap-4 pt-4">
-            <button 
-              type="button"
-              onClick={() => setIsModalOpen(false)}
-              className="px-8 py-4 rounded-2xl font-black text-xs text-white/40 uppercase tracking-widest hover:bg-white/5 transition-all"
-            >
-              Cancelar
-            </button>
-            <button 
-              type="submit"
-              className="px-10 py-4 rounded-2xl font-black text-xs bg-blue-600 text-white shadow-xl shadow-blue-600/20 hover:bg-blue-500 hover:scale-[1.02] active:scale-[0.98] transition-all uppercase tracking-widest"
-            >
-              {formData.id ? 'Salvar Alterações' : 'Criar Rotina'}
-            </button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Modal de Execução (Checklist) */}
       <Modal 
         isOpen={isChecklistOpen} 
         onClose={() => setIsChecklistOpen(false)} 
-        title={`Executar: ${selectedRoutine?.title || 'Rotina'}`}
+        title="Checklist da Rota: 5S Reatores"
       >
-        <div className="space-y-8 p-2">
-          <div className="flex items-center gap-6 p-6 bg-white/5 rounded-[2rem] border border-white/5 mb-8">
-            <div className="w-14 h-14 rounded-2xl bg-blue-600/10 flex items-center justify-center text-blue-500">
-              <UserIcon className="w-7 h-7" />
+        <div className="space-y-8">
+          <section>
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-8 h-8 rounded-lg bg-primary-container flex items-center justify-center text-[10px] font-bold text-on-primary-container">1</div>
+              <h4 className="font-bold text-on-surface uppercase tracking-wider text-sm">Seiri (Utilização / Senso de Descarte)</h4>
             </div>
-            <div>
-              <p className="text-[10px] font-black text-white/20 uppercase tracking-widest mb-1">Responsável Designado</p>
-              <p className="text-lg font-black text-white">{selectedRoutine?.responsible.name}</p>
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            {selectedRoutine?.items.map((item: any, idx: number) => (
-              <div key={item.id} className="bg-white/5 p-6 rounded-[2rem] border border-white/5 flex items-center justify-between gap-6 group hover:border-blue-600/20 transition-all">
-                <div className="flex items-center gap-6">
-                  <div className="w-10 h-10 rounded-xl bg-black/40 flex items-center justify-center text-[10px] font-black text-blue-500 border border-white/5">
-                    {idx + 1}
+            <div className="space-y-4">
+              <div className="bg-surface-container-high p-4 rounded-lg flex items-center justify-between gap-6">
+                <span className="text-sm text-on-surface leading-tight">Existem itens desnecessários ou obsoletos na área do reator?</span>
+                <div className="flex items-center gap-2">
+                  <div className="flex rounded-md overflow-hidden border border-outline-variant/30">
+                    <button className="px-3 py-1.5 text-xs font-bold bg-surface-container-highest text-on-surface-variant hover:bg-tertiary/20">SIM</button>
+                    <button className="px-3 py-1.5 text-xs font-bold bg-tertiary-container text-on-tertiary-container">NÃO</button>
+                    <button className="px-3 py-1.5 text-xs font-bold bg-surface-container-highest text-on-surface-variant hover:bg-primary/20">N/A</button>
                   </div>
-                  <span className="text-sm font-bold text-white leading-tight">{item.description}</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <button className="w-12 h-12 rounded-xl bg-black/40 border border-white/5 flex items-center justify-center text-white/20 hover:text-emerald-500 hover:bg-emerald-500/10 transition-all">
-                    <Check className="w-5 h-5" />
-                  </button>
-                  <button className="w-12 h-12 rounded-xl bg-black/40 border border-white/5 flex items-center justify-center text-white/20 hover:text-blue-500 hover:bg-blue-600/10 transition-all">
-                    <Camera className="w-5 h-5" />
+                  <button className="p-2 rounded-md bg-surface-container-highest text-on-surface-variant hover:text-primary transition-colors">
+                    <Camera className="w-4 h-4" />
                   </button>
                 </div>
               </div>
-            ))}
-          </div>
+            </div>
+          </section>
 
-          <div className="mt-12 flex justify-end gap-4">
-            <button 
-              onClick={() => setIsChecklistOpen(false)}
-              className="px-8 py-4 rounded-2xl font-black text-xs text-white/40 uppercase tracking-widest hover:bg-white/5 transition-all"
-            >
-              Fechar
-            </button>
-            <button className="px-10 py-4 rounded-2xl font-black text-xs bg-emerald-600 text-white shadow-xl shadow-emerald-600/20 hover:bg-emerald-500 hover:scale-[1.02] active:scale-[0.98] transition-all uppercase tracking-widest flex items-center gap-3">
-              <ListTodo className="w-4 h-4" />
-              Finalizar Rota
-            </button>
-          </div>
+          <section>
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-8 h-8 rounded-lg bg-primary-container flex items-center justify-center text-[10px] font-bold text-on-primary-container">2</div>
+              <h4 className="font-bold text-on-surface uppercase tracking-wider text-sm">Seiton (Arrumação / Senso de Ordenação)</h4>
+            </div>
+            <div className="space-y-4">
+              <div className="bg-surface-container-high p-4 rounded-lg flex items-center justify-between gap-6">
+                <span className="text-sm text-on-surface leading-tight">Ferramentas de manutenção estão identificadas e em seus devidos suportes?</span>
+                <div className="flex items-center gap-2">
+                  <div className="flex rounded-md overflow-hidden border border-outline-variant/30">
+                    <button className="px-3 py-1.5 text-xs font-bold bg-tertiary-container text-on-tertiary-container">SIM</button>
+                    <button className="px-3 py-1.5 text-xs font-bold bg-surface-container-highest text-on-surface-variant">NÃO</button>
+                    <button className="px-3 py-1.5 text-xs font-bold bg-surface-container-highest text-on-surface-variant">N/A</button>
+                  </div>
+                  <button className="p-2 rounded-md bg-surface-container-highest text-on-surface-variant">
+                    <Camera className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div className="mt-8 flex justify-end gap-3">
+          <button 
+            onClick={() => setIsChecklistOpen(false)}
+            className="px-6 py-2.5 rounded-lg font-bold text-sm text-on-surface hover:bg-surface-container-high transition-colors"
+          >
+            Cancelar
+          </button>
+          <button className="px-8 py-2.5 rounded-lg font-bold text-sm bg-primary-container text-on-primary-container shadow-lg shadow-primary-container/20 hover:scale-[1.02] active:scale-[0.98] transition-all">
+            Finalizar Checklist
+          </button>
         </div>
       </Modal>
     </MainLayout>
   );
 }
-
