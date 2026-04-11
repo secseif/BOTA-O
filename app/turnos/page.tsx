@@ -23,12 +23,13 @@ const ROLE_RANK: Record<string, number> = {
 
 // Detecção precisa de cargo para evitar conflitos (ex: Auxiliar de Operação)
 const getRankKey = (role: string = '') => {
-  const r = role.toUpperCase();
+  const r = role.toUpperCase().replace(/_/g, ' ');
   if (r.includes('DIRETOR')) return 'DIRETOR';
   if (r.includes('GERENTE')) return 'GERENTE';
   if (r.includes('SUPERVISOR')) return 'SUPERVISOR';
   if (r.includes('COORDENADOR') || r.includes('COORDENACAO')) return 'COORDENADOR';
   if (r.includes('LIDER') || r.includes('LÍDER')) return 'LIDER';
+  // Ordem de verificação do mais específico para o menos específico
   if (r.includes('OPERADOR III')) return 'OPERADOR III';
   if (r.includes('OPERADOR II')) return 'OPERADOR II';
   if (r.includes('OPERADOR I')) return 'OPERADOR I';
@@ -47,8 +48,8 @@ function OrganogramNode({ member, onRemove, isCompact, elevationIndex = 0 }: Org
   const rankKey = getRankKey(member.role);
   const isSenior = elevationIndex === 0;
   
-  // Elevação visual: quanto menor o index (mais antigo), mais negativo o translate-y
-  const elevationOffset = !isCompact ? elevationIndex * -15 : 0;
+  // Elevação visual extrema: o mais antigo (index 0) SOBE 60px (y negativo)
+  const elevationOffset = isSenior ? (isCompact ? -15 : -60) : 0;
 
   return (
     <motion.div
@@ -56,16 +57,19 @@ function OrganogramNode({ member, onRemove, isCompact, elevationIndex = 0 }: Org
       initial={{ opacity: 0, scale: 0.9 }}
       animate={{ opacity: 1, scale: 1, y: elevationOffset }}
       className={cn(
-        "relative flex bg-[#1a1c20] border rounded-2xl transition-all duration-300 group shadow-2xl",
-        isSenior ? "border-blue-500/40 shadow-blue-500/10" : "border-white/5",
+        "relative flex border rounded-2xl transition-all duration-300 group shadow-2xl",
+        isSenior 
+          ? "bg-blue-600/10 border-blue-500/60 shadow-blue-500/20 z-30" 
+          : "bg-[#1a1c20] border-white/5 z-10",
         isCompact ? "p-1.5 min-w-[130px]" : "p-4 min-w-[260px]"
       )}
     >
       {/* Badge de Cargo */}
       <div className={cn(
-        "absolute -top-2.5 left-4 px-3 py-1 rounded-full text-[8px] font-black text-white uppercase tracking-widest shadow-lg border border-white/10",
+        "absolute -top-2.5 left-4 px-3 py-1 rounded-full text-[8px] font-black text-white uppercase tracking-widest shadow-lg border border-white/10 flex items-center gap-2",
         isSenior ? "bg-blue-600" : "bg-zinc-800"
       )}>
+        {isSenior && <span className="text-[7px] bg-white/20 px-1.5 rounded-sm">SÊNIOR</span>}
         {rankKey}
       </div>
 
@@ -121,7 +125,7 @@ function OrganogramNode({ member, onRemove, isCompact, elevationIndex = 0 }: Org
               <div className="flex items-center gap-1.5 mt-2">
                 <ShieldCheck className="w-3 h-3 text-blue-500" />
                 <span className="text-[9px] text-blue-500/80 font-black uppercase tracking-tighter">
-                  Admissão: {new Date(member.admissionDate).toLocaleDateString()}
+                  Admissão: {new Date(parseAdmissionDate(member.admissionDate)).toLocaleDateString('pt-BR')}
                 </span>
               </div>
             )}
@@ -131,6 +135,29 @@ function OrganogramNode({ member, onRemove, isCompact, elevationIndex = 0 }: Org
     </motion.div>
   );
 }
+
+// Função robusta para comparar datas em diversos formatos (ISO ou DD/MM/YYYY)
+const parseAdmissionDate = (dateStr: any) => {
+  if (!dateStr) return Infinity;
+  if (dateStr instanceof Date) return dateStr.getTime();
+  
+  const str = String(dateStr);
+  // Tenta formato brasileiro DD/MM/YYYY
+  if (str.includes('/')) {
+    const parts = str.split('/');
+    if (parts.length === 3) {
+      const day = parseInt(parts[0], 10);
+      const month = parseInt(parts[1], 10) - 1;
+      const year = parseInt(parts[2], 10);
+      const d = new Date(year, month, day);
+      if (!isNaN(d.getTime())) return d.getTime();
+    }
+  }
+  
+  // Tenta formato ISO
+  const iso = new Date(str);
+  return !isNaN(iso.getTime()) ? iso.getTime() : Infinity;
+};
 
 export default function TurnosPage() {
   const [team, setTeam] = useState<TeamMember[]>([]);
@@ -162,12 +189,13 @@ export default function TurnosPage() {
       rankGroups[rank].push(m);
     });
 
-    // Ordenar por senioridade (mais antigo primeiro)
+    // Ordenar por senioridade (mais antigo primeiro) usando o parser robusto
     Object.keys(rankGroups).forEach(rank => {
       rankGroups[Number(rank)].sort((a, b) => {
-        const dateA = a.admissionDate ? new Date(a.admissionDate).getTime() : Infinity;
-        const dateB = b.admissionDate ? new Date(b.admissionDate).getTime() : Infinity;
-        return dateA - dateB;
+        const timeA = parseAdmissionDate(a.admissionDate);
+        const timeB = parseAdmissionDate(b.admissionDate);
+        if (timeA !== timeB) return timeA - timeB;
+        return a.name.localeCompare(b.name);
       });
     });
 
@@ -263,7 +291,7 @@ export default function TurnosPage() {
                             key={m.id} 
                             member={m} 
                             isCompact 
-                            elevationIndex={mIdx}
+                            elevationIndex={mIdx === 0 ? 0 : 1}
                           />
                         ))}
                       </div>
@@ -335,7 +363,7 @@ export default function TurnosPage() {
                           <OrganogramNode 
                             member={m} 
                             onRemove={handleRemoveMember}
-                            elevationIndex={mIdx}
+                            elevationIndex={mIdx === 0 ? 0 : 1}
                           />
                         </div>
                       ))}
