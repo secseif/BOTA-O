@@ -104,6 +104,8 @@ export default function RoutinesPage() {
     setFormData({ ...formData, items: newItems });
   };
 
+  const [isSaving, setIsSaving] = useState(false);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.title || !formData.responsibleId) {
@@ -111,6 +113,7 @@ export default function RoutinesPage() {
       return;
     }
 
+    setIsSaving(true);
     try {
       await upsertRoutine(formData);
       toast.success(formData.id ? 'Rotina atualizada' : 'Rotina criada');
@@ -119,6 +122,8 @@ export default function RoutinesPage() {
     } catch (error: any) {
       console.error('Error saving routine:', error);
       toast.error(error.message || 'Erro ao salvar rotina');
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -269,6 +274,9 @@ export default function RoutinesPage() {
                     <option key={m.id} value={m.id}>{m.name} ({m.role})</option>
                   ))}
                 </select>
+                {teamMembers.length === 0 && (
+                  <p className="text-[10px] text-red-500 mt-2 ml-1 font-bold uppercase">Nenhum responsável encontrado. Cadastre membros na equipe primeiro.</p>
+                )}
               </div>
 
               <div>
@@ -353,9 +361,17 @@ export default function RoutinesPage() {
             </button>
             <button 
               type="submit"
-              className="px-10 py-4 rounded-2xl font-black text-xs bg-blue-600 text-white shadow-xl shadow-blue-600/20 hover:bg-blue-500 hover:scale-[1.02] active:scale-[0.98] transition-all uppercase tracking-widest"
+              disabled={isSaving}
+              className="px-10 py-4 rounded-2xl font-black text-xs bg-blue-600 text-white shadow-xl shadow-blue-600/20 hover:bg-blue-500 hover:scale-[1.02] active:scale-[0.98] transition-all uppercase tracking-widest flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {formData.id ? 'Salvar Alterações' : 'Criar Rotina'}
+              {isSaving ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  Salvando...
+                </>
+              ) : (
+                formData.id ? 'Salvar Alterações' : 'Criar Rotina'
+              )}
             </button>
           </div>
         </form>
