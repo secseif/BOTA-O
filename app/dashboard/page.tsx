@@ -75,11 +75,11 @@ export default function DashboardPage() {
           { label: 'Concluídas', value: stats?.counts?.CONCLUIDA || 0, icon: CheckCircle2, color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
           { label: 'Atrasadas', value: stats?.counts?.ATRASADA || 0, icon: Calendar, color: 'text-error', bg: 'bg-error/10' },
           { label: 'Em Andamento', value: stats?.counts?.EM_ANDAMENTO || 0, icon: TrendingUp, color: 'text-blue-500', bg: 'bg-blue-500/10' },
-          { label: 'Total Ativas', value: (stats?.counts?.EM_ANDAMENTO || 0) + (stats?.counts?.ATRASADA || 0), icon: LayoutDashboard, color: 'text-orange-500', bg: 'bg-orange-500/10' }
+          { label: 'Total Aberta', value: (stats?.counts?.EM_ANDAMENTO || 0) + (stats?.counts?.ATRASADA || 0), icon: LayoutDashboard, color: 'text-orange-500', bg: 'bg-orange-500/10' }
         ].map((item, i) => (
           <div key={i} className="bg-[#0f1115] p-8 rounded-[2.5rem] border border-white/5 flex flex-col gap-6 hover:border-blue-500/30 transition-all group shadow-2xl">
-            <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center transition-transform group-hover:scale-110", item.bg)}>
-              <item.icon className={cn("w-5 h-5", item.color)} />
+            <div className={cn("w-6 h-6 rounded-lg flex items-center justify-center transition-transform group-hover:scale-110", item.bg)}>
+              <item.icon className={cn("w-3 h-3", item.color)} />
             </div>
             <div>
               <p className="text-[10px] font-black uppercase tracking-[0.2em] text-white/40 mb-2">{item.label}</p>
@@ -125,7 +125,12 @@ export default function DashboardPage() {
                     <tr key={action.id} className="hover:bg-white/[0.02] transition-colors">
                       <td className="px-8 py-6">
                         <div className="flex flex-col">
-                          <span className="text-sm font-bold text-white mb-1">{action.what}</span>
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className="text-sm font-bold text-white">{action.what}</span>
+                            {new Date(action.createdAt).toDateString() === new Date().toDateString() && (
+                              <span className="bg-blue-500 text-[8px] font-black text-white px-1.5 py-0.5 rounded uppercase tracking-widest">Novo</span>
+                            )}
+                          </div>
                           <span className="text-[10px] text-white/30 uppercase tracking-wider">{action.category}</span>
                         </div>
                       </td>
