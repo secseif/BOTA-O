@@ -73,11 +73,6 @@ export async function getDashboardStats() {
       ATRASADA: 0,
       CANCELADA: 0,
       ADIADA: 0,
-      AGUARDANDO_EQUIPE: 0,
-      EQUIPE_INSTRUMENTACAO: 0,
-      EQUIPE_CALDEIRARIA: 0,
-      EQUIPE_MECANICA: 0,
-      EQUIPE_ELETRICISTA: 0,
       AGUARDANDO_LIBERACAO: 0,
       AGUARDANDO_OS: 0,
     }
