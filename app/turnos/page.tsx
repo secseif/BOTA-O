@@ -23,8 +23,8 @@ const ROLE_RANK: Record<string, number> = {
 };
 
 // Detecção precisa de cargo para evitar conflitos (ex: Auxiliar de Operação)
-const getRankKey = (role: string = '') => {
-  const r = role.toUpperCase().replace(/_/g, ' ');
+const getRankKey = (role: any) => {
+  const r = (String(role || '')).toUpperCase().replace(/_/g, ' ');
   if (r.includes('DIRETOR')) return 'DIRETOR';
   if (r.includes('GERENTE')) return 'GERENTE';
   if (r.includes('SUPERVISOR')) return 'SUPERVISOR';
@@ -127,7 +127,7 @@ function OrganogramNode({ member, onRemove, isCompact, elevationIndex = 0 }: Org
                 <span className="text-[9px] text-blue-500/80 font-black uppercase tracking-tighter">
                   Admissão: {(() => {
                     const time = parseAdmissionDate(member.admissionDate);
-                    return time === Infinity ? 'N/D' : new Date(time).toLocaleDateString('pt-BR');
+                    return time === null ? 'N/D' : new Date(time).toLocaleDateString('pt-BR');
                   })()}
                 </span>
               </div>
@@ -141,8 +141,8 @@ function OrganogramNode({ member, onRemove, isCompact, elevationIndex = 0 }: Org
 
 // Função robusta para comparar datas em diversos formatos (ISO ou DD/MM/YYYY)
 const parseAdmissionDate = (dateStr: any) => {
-  if (!dateStr) return Infinity;
-  if (dateStr instanceof Date) return dateStr.getTime();
+  if (!dateStr) return null;
+  if (dateStr instanceof Date) return !isNaN(dateStr.getTime()) ? dateStr.getTime() : null;
   
   const str = String(dateStr);
   // Tenta formato brasileiro DD/MM/YYYY
@@ -159,7 +159,7 @@ const parseAdmissionDate = (dateStr: any) => {
   
   // Tenta formato ISO
   const iso = new Date(str);
-  return !isNaN(iso.getTime()) ? iso.getTime() : Infinity;
+  return !isNaN(iso.getTime()) ? iso.getTime() : null;
 };
 
 export default function TurnosPage() {
@@ -205,10 +205,10 @@ export default function TurnosPage() {
       const r = Number(rankStr);
       if (!isNaN(r)) {
         rankGroups[r].sort((a, b) => {
-          const timeA = parseAdmissionDate(a.admissionDate);
-          const timeB = parseAdmissionDate(b.admissionDate);
+          const timeA = parseAdmissionDate(a.admissionDate) ?? 9999999999999;
+          const timeB = parseAdmissionDate(b.admissionDate) ?? 9999999999999;
           if (timeA !== timeB) return timeA - timeB;
-          return a.name.localeCompare(b.name);
+          return (a.name || '').localeCompare(b.name || '');
         });
       }
     });
@@ -328,9 +328,10 @@ export default function TurnosPage() {
       </div>
 
       {/* Fullscreen Modal - Dark Theme */}
-      <AnimatePresence>
+      <AnimatePresence mode="wait">
         {expandedShift && (
           <motion.div
+            key={`modal-${expandedShift}`}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
