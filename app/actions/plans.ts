@@ -2,213 +2,203 @@
 
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
-import { startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear, subMonths } from 'date-fns'
+import { revalidatePath } from 'next/cache'
 
-export async function getDashboardStats() {
-  const session = await auth()
-  if (!session?.user) return null
-
-  try {
-    const now = new Date()
-    const user = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { organizationId: true }
-    })
-
-    const baseWhere = {
-      organizationId: user?.organizationId,
-      status: 'CONCLUIDA' as const,
-    }
-
-    const [today, week, month, lastMonth, year, statusCounts] = await Promise.all([
-      prisma.actionPlan.count({
-        where: {
-          ...baseWhere,
-          completedAt: {
-            gte: startOfDay(now),
-            lte: endOfDay(now)
-          }
-        }
-      }),
-      prisma.actionPlan.count({
-        where: {
-          ...baseWhere,
-          completedAt: {
-            gte: startOfWeek(now),
-            lte: endOfWeek(now)
-          }
-        }
-      }),
-      prisma.actionPlan.count({
-        where: {
-          ...baseWhere,
-          completedAt: {
-            gte: startOfMonth(now),
-            lte: endOfMonth(now)
-          }
-        }
-      }),
-      prisma.actionPlan.count({
-        where: {
-          ...baseWhere,
-          completedAt: {
-            gte: startOfMonth(subMonths(now, 1)),
-            lte: endOfMonth(subMonths(now, 1))
-          }
-        }
-      }),
-      prisma.actionPlan.count({
-        where: {
-          ...baseWhere,
-          completedAt: {
-            gte: startOfYear(now),
-            lte: endOfYear(now)
-          }
-        }
-      }),
-      prisma.actionPlan.groupBy({
-        by: ['status'],
-        where: { organizationId: user?.organizationId },
-        _count: {
-          _all: true
-        }
-      })
-    ])
-
-    const counts = {
-      EM_ANDAMENTO: 0,
-      CONCLUIDA: 0,
-      ATRASADA: 0,
-      CANCELADA: 0,
-    }
-
-    statusCounts.forEach(s => {
-      if (s.status in counts) {
-        (counts as any)[s.status] = s._count._all || 0
-      }
-    })
-
-    // Also calculate "Atrasada" based on date if status is not CONCLUIDA
-    const overdueCount = await prisma.actionPlan.count({
-      where: {
-        organizationId: user?.organizationId,
-        status: { not: 'CONCLUIDA' },
-        when: { lt: now }
-      }
-    })
-
-    return { 
-      today, 
-      week, 
-      month, 
-      lastMonth,
-      year,
-      counts: {
-        ...counts,
-        ATRASADA: counts.ATRASADA + overdueCount
-      }
-    }
-  } catch (error) {
-    console.error('Error fetching dashboard stats:', error)
-    return { today: 0, week: 0, month: 0, year: 0, counts: {} }
-  }
-}
-
-export async function getDashboardActions() {
+export async function getActionPlans() {
   const session = await auth()
   if (!session?.user) return []
 
   try {
-    const now = new Date()
     const user = await prisma.user.findUnique({
       where: { id: session.user.id },
       select: { organizationId: true }
     })
 
-    const actions = await prisma.actionPlan.findMany({
+    const orgFilter = user?.organizationId 
+      ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
+      : {};
+
+    return await prisma.actionPlan.findMany({
       where: {
-        organizationId: user?.organizationId,
-        OR: [
-          { when: { gte: startOfDay(now), lte: endOfDay(now) } },
-          { createdAt: { gte: startOfDay(now), lte: endOfDay(now) } },
-          { prioritySLA: 'URGENTE_24H' }
-        ],
-        status: { not: 'CONCLUIDA' }
+        ...orgFilter
       },
+      orderBy: { createdAt: 'desc' },
       include: {
-        who: true
-      },
-      orderBy: [
-        { prioritySLA: 'asc' },
-        { when: 'asc' }
-      ]
+        who: {
+          select: { name: true, image: true }
+        },
+        team: {
+          select: { name: true }
+        },
+        leader: {
+          select: { name: true }
+        }
+      }
     })
-
-    return actions
   } catch (error) {
-    console.error('Error fetching dashboard actions:', error)
+    console.error('Error fetching plans:', error)
     return []
   }
 }
 
-export async function getTeamStats() {
+export async function createActionPlan(data: any) {
   const session = await auth()
-  if (!session?.user) return []
+  if (!session?.user) throw new Error('Não autorizado')
 
   try {
-    const now = new Date()
     const user = await prisma.user.findUnique({
       where: { id: session.user.id },
       select: { organizationId: true }
     })
 
-    const baseWhere = {
-      organizationId: user?.organizationId,
-      status: 'CONCLUIDA' as const,
+    const plan = await prisma.actionPlan.create({
+      data: {
+        what: data.what,
+        why: data.why,
+        where: data.where,
+        when: new Date(data.when),
+        how: data.how,
+        category: data.category || 'Geral',
+        status: data.status || 'EM_ANDAMENTO',
+        prioritySLA: data.prioritySLA || (data.priority === 'URGENTE' ? 'URGENTE_24H' : 'MEDIO_15D'),
+        difficulty: data.difficulty || 'media',
+        priority: data.priority || 'media',
+        risk: data.risk || 'adequacao',
+        whoId: data.whoId || session.user.id!,
+        teamId: data.teamId || null,
+        leaderId: session.user.id!,
+        participants: data.participants || [],
+        attachments: data.attachments || [],
+        organizationId: user?.organizationId || null,
+        completedAt: data.status === 'CONCLUIDA' ? new Date() : null
+      }
+    })
+    revalidatePath('/planos-5w1h')
+    revalidatePath('/dashboard')
+    return { success: true, plan }
+  } catch (error) {
+    console.error('Error creating plan:', error)
+    return { error: 'Falha ao criar plano' }
+  }
+}
+
+export async function updateActionPlan(id: string, data: any) {
+  const session = await auth()
+  if (!session?.user) throw new Error('Não autorizado')
+
+  try {
+    const oldPlan = await prisma.actionPlan.findUnique({ where: { id } })
+    if (!oldPlan) throw new Error('Plano não encontrado')
+
+    const updateData: any = {}
+    if (data.what !== undefined) updateData.what = data.what
+    if (data.why !== undefined) updateData.why = data.why
+    if (data.where !== undefined) updateData.where = data.where
+    if (data.when !== undefined) updateData.when = new Date(data.when)
+    if (data.how !== undefined) updateData.how = data.how
+    if (data.category !== undefined) updateData.category = data.category
+    if (data.status !== undefined) updateData.status = data.status
+    if (data.prioritySLA !== undefined) updateData.prioritySLA = data.prioritySLA
+    if (data.difficulty !== undefined) updateData.difficulty = data.difficulty
+    if (data.priority !== undefined) updateData.priority = data.priority
+    if (data.risk !== undefined) updateData.risk = data.risk
+    if (data.whoId !== undefined) updateData.whoId = data.whoId
+    if (data.teamId !== undefined) updateData.teamId = data.teamId
+    if (data.participants !== undefined) updateData.participants = data.participants
+    if (data.attachments !== undefined) updateData.attachments = data.attachments
+
+    // Lógica de completedAt
+    if (data.status !== undefined) {
+      if (data.status === 'CONCLUIDA' && oldPlan.status !== 'CONCLUIDA') {
+        updateData.completedAt = new Date()
+      } else if (data.status !== 'CONCLUIDA') {
+        updateData.completedAt = null
+      }
     }
 
-    const roles = ['GERENTE', 'SUPERVISOR', 'COORDENADOR', 'LIDER', 'OPERADOR_I', 'OPERADOR_II', 'OPERADOR_III', 'AUXILIAR_OPERACAO']
-    
-    // We'll fetch all completed plans for the year and group them in memory for efficiency
-    // or fetch per role. Per role is easier to read.
-    
-    const stats = await Promise.all(roles.map(async (role) => {
-      const roleWhere = {
-        ...baseWhere,
-        who: { role: role as any }
-      }
-
-      const [today, week, month, threeMonths, year] = await Promise.all([
-        prisma.actionPlan.count({
-          where: { ...roleWhere, completedAt: { gte: startOfDay(now), lte: endOfDay(now) } }
-        }),
-        prisma.actionPlan.count({
-          where: { ...roleWhere, completedAt: { gte: startOfWeek(now), lte: endOfWeek(now) } }
-        }),
-        prisma.actionPlan.count({
-          where: { ...roleWhere, completedAt: { gte: startOfMonth(now), lte: endOfMonth(now) } }
-        }),
-        prisma.actionPlan.count({
-          where: { ...roleWhere, completedAt: { gte: subMonths(now, 3) } }
-        }),
-        prisma.actionPlan.count({
-          where: { ...roleWhere, completedAt: { gte: startOfYear(now), lte: endOfYear(now) } }
-        })
-      ])
-
-      return {
-        role,
-        today,
-        week,
-        month,
-        threeMonths,
-        year
-      }
-    }))
-
-    return stats
+    const plan = await prisma.actionPlan.update({
+      where: { id },
+      data: updateData
+    })
+    revalidatePath('/planos-5w1h')
+    revalidatePath('/dashboard')
+    return { success: true, plan }
   } catch (error) {
-    console.error('Error fetching team stats:', error)
+    console.error('Error updating plan:', error)
+    return { error: 'Falha ao atualizar plano' }
+  }
+}
+
+export async function deleteActionPlan(id: string) {
+  const session = await auth()
+  if (!session?.user) throw new Error('Não autorizado')
+
+  try {
+    await prisma.actionPlan.delete({ where: { id } })
+    revalidatePath('/planos-5w1h')
+    revalidatePath('/dashboard')
+    return { success: true }
+  } catch (error) {
+    console.error('Error deleting plan:', error)
+    return { error: 'Falha ao excluir plano' }
+  }
+}
+
+export async function getAvailableActions() {
+  const session = await auth()
+  if (!session?.user) return []
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { organizationId: true }
+    })
+
+    const orgFilter = user?.organizationId 
+      ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
+      : {};
+
+    return await prisma.actionPlan.findMany({
+      where: {
+        AND: [
+          orgFilter,
+          {
+            OR: [
+              { teamId: null },
+              { teamId: "" }
+            ]
+          },
+          { status: { not: 'CONCLUIDA' } }
+        ]
+      },
+      select: {
+        id: true,
+        what: true,
+        category: true,
+        prioritySLA: true
+      },
+      orderBy: { createdAt: 'desc' }
+    })
+  } catch (error) {
+    console.error('Error fetching available actions:', error)
     return []
+  }
+}
+
+export async function assignActionToTeam(actionId: string, teamId: string | null) {
+  const session = await auth()
+  if (!session?.user) throw new Error('Não autorizado')
+
+  try {
+    await prisma.actionPlan.update({
+      where: { id: actionId },
+      data: { teamId }
+    })
+    revalidatePath('/equipe')
+    revalidatePath('/planos-5w1h')
+    return { success: true }
+  } catch (error) {
+    console.error('Error assigning action to team:', error)
+    return { error: 'Falha ao vincular ação' }
   }
 }
