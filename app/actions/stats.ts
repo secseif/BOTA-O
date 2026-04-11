@@ -76,14 +76,10 @@ export async function getDashboardStats() {
     ])
 
     const counts = {
-      ABERTA: 0,
       EM_ANDAMENTO: 0,
       CONCLUIDA: 0,
       ATRASADA: 0,
       CANCELADA: 0,
-      ADIADA: 0,
-      AGUARDANDO_LIBERACAO: 0,
-      AGUARDANDO_OS: 0,
     }
 
     statusCounts.forEach(s => {
@@ -115,6 +111,42 @@ export async function getDashboardStats() {
   } catch (error) {
     console.error('Error fetching dashboard stats:', error)
     return { today: 0, week: 0, month: 0, year: 0, counts: {} }
+  }
+}
+
+export async function getDashboardActions() {
+  const session = await auth()
+  if (!session?.user) return []
+
+  try {
+    const now = new Date()
+    const user = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { organizationId: true }
+    })
+
+    const actions = await prisma.actionPlan.findMany({
+      where: {
+        organizationId: user?.organizationId,
+        OR: [
+          { when: { gte: startOfDay(now), lte: endOfDay(now) } },
+          { prioritySLA: 'URGENTE_24H' }
+        ],
+        status: { not: 'CONCLUIDA' }
+      },
+      include: {
+        who: true
+      },
+      orderBy: [
+        { prioritySLA: 'asc' },
+        { when: 'asc' }
+      ]
+    })
+
+    return actions
+  } catch (error) {
+    console.error('Error fetching dashboard actions:', error)
+    return []
   }
 }
 
