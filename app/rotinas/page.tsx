@@ -116,9 +116,9 @@ export default function RoutinesPage() {
       toast.success(formData.id ? 'Rotina atualizada' : 'Rotina criada');
       setIsModalOpen(false);
       loadData();
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error saving routine:', error);
-      toast.error('Erro ao salvar rotina');
+      toast.error(error.message || 'Erro ao salvar rotina');
     }
   };
 
