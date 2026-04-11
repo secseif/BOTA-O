@@ -78,8 +78,8 @@ export default function DashboardPage() {
           { label: 'Total Ativas', value: (stats?.counts?.EM_ANDAMENTO || 0) + (stats?.counts?.ATRASADA || 0), icon: LayoutDashboard, color: 'text-orange-500', bg: 'bg-orange-500/10' }
         ].map((item, i) => (
           <div key={i} className="bg-[#0f1115] p-8 rounded-[2.5rem] border border-white/5 flex flex-col gap-6 hover:border-blue-500/30 transition-all group shadow-2xl">
-            <div className={cn("w-14 h-14 rounded-2xl flex items-center justify-center transition-transform group-hover:scale-110", item.bg)}>
-              <item.icon className={cn("w-7 h-7", item.color)} />
+            <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center transition-transform group-hover:scale-110", item.bg)}>
+              <item.icon className={cn("w-5 h-5", item.color)} />
             </div>
             <div>
               <p className="text-[10px] font-black uppercase tracking-[0.2em] text-white/40 mb-2">{item.label}</p>
@@ -87,75 +87,6 @@ export default function DashboardPage() {
             </div>
           </div>
         ))}
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        <div className="lg:col-span-12 bg-[#0f1115] p-10 rounded-[3rem] border border-white/5 shadow-2xl relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-96 h-96 bg-blue-600/5 blur-[120px] rounded-full -mr-48 -mt-48"></div>
-          
-          <div className="flex flex-col md:flex-row items-center justify-between gap-12 relative z-10">
-            <div className="flex-1">
-              <h3 className="text-2xl font-black text-white uppercase italic tracking-tighter mb-4">
-                Avanço de <span className="text-blue-500">Performance</span>
-              </h3>
-              <p className="text-white/40 text-sm font-medium max-w-md leading-relaxed mb-8">
-                Comparativo de conclusão de ações em relação ao mês anterior. O gráfico reflete o crescimento da eficiência operacional da equipe.
-              </p>
-              
-              <div className="grid grid-cols-2 gap-8">
-                <div className="p-6 bg-white/5 rounded-3xl border border-white/5">
-                  <p className="text-[10px] font-black text-white/20 uppercase tracking-widest mb-1">Mês Passado</p>
-                  <p className="text-3xl font-black text-white">{lastMonth}</p>
-                </div>
-                <div className="p-6 bg-blue-600/10 rounded-3xl border border-blue-500/20">
-                  <p className="text-[10px] font-black text-blue-500/60 uppercase tracking-widest mb-1">Este Mês</p>
-                  <p className="text-3xl font-black text-white">{currentMonth}</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="w-full md:w-[400px] h-[300px] flex flex-col items-center justify-center relative">
-              <div className="absolute inset-0 flex flex-col items-center justify-center z-20">
-                <span className={cn(
-                  "text-6xl font-black tracking-tighter",
-                  improvement >= 0 ? "text-emerald-500" : "text-error"
-                )}>
-                  {improvement > 0 ? '+' : ''}{improvement.toFixed(0)}%
-                </span>
-                <span className="text-[10px] font-black text-white/20 uppercase tracking-[0.3em] mt-2">Evolução Mensal</span>
-              </div>
-              
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={[{ value: 100 }]}
-                    innerRadius={80}
-                    outerRadius={100}
-                    fill="#1e293b"
-                    dataKey="value"
-                    stroke="none"
-                    isAnimationActive={false}
-                  />
-                  <Pie
-                    data={[
-                      { value: Math.abs(improvement) > 100 ? 100 : Math.abs(improvement) },
-                      { value: 100 - (Math.abs(improvement) > 100 ? 100 : Math.abs(improvement)) }
-                    ]}
-                    innerRadius={80}
-                    outerRadius={100}
-                    startAngle={90}
-                    endAngle={-270}
-                    dataKey="value"
-                    stroke="none"
-                  >
-                    <Cell fill={improvement >= 0 ? '#10b981' : '#ef4444'} />
-                    <Cell fill="transparent" />
-                  </Pie>
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-        </div>
       </div>
 
       <div className="mt-12">
