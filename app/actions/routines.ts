@@ -56,6 +56,12 @@ export async function upsertRoutine(data: any) {
   }
 
   try {
+    const user = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { organizationId: true }
+    })
+    console.log('Org ID do usuário:', user?.organizationId)
+
     const itemsData = data.items
       ? data.items
           .filter((i: any) => i.description && i.description.trim() !== '')
@@ -66,15 +72,22 @@ export async function upsertRoutine(data: any) {
 
     console.log('Itens processados:', itemsData.length)
 
+    const routineData: any = {
+      title: data.title,
+      description: data.description || null,
+      setor: data.setor || null,
+      frequency: data.frequency,
+      interval: data.frequency === 'HOURLY' ? Number(data.interval || 1) : null,
+      responsibleId: data.responsibleId,
+      organizationId: user?.organizationId || null,
+    }
+
     if (data.id) {
       console.log('Atualizando rotina:', data.id)
       const result = await prisma.routine.update({
         where: { id: data.id },
         data: {
-          title: data.title,
-          frequency: data.frequency,
-          interval: data.frequency === 'HOURLY' ? Number(data.interval || 1) : null,
-          responsibleId: data.responsibleId,
+          ...routineData,
           items: {
             deleteMany: {},
             create: itemsData
@@ -88,10 +101,7 @@ export async function upsertRoutine(data: any) {
       console.log('Criando nova rotina...')
       const result = await prisma.routine.create({
         data: {
-          title: data.title,
-          frequency: data.frequency,
-          interval: data.frequency === 'HOURLY' ? Number(data.interval || 1) : null,
-          responsibleId: data.responsibleId,
+          ...routineData,
           items: {
             create: itemsData
           }
