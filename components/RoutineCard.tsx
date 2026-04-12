@@ -14,9 +14,10 @@ interface RoutineCardProps {
   frequency: string;
   icon: any;
   badgeColor: string;
+  setor?: string;
 }
 
-export function RoutineCard({ title, responsible, frequency, icon: Icon, badgeColor }: RoutineCardProps) {
+export function RoutineCard({ title, responsible, frequency, icon: Icon, badgeColor, setor }: RoutineCardProps) {
   return (
     <div className="bg-[#0f1115] border border-white/5 rounded-[2rem] overflow-hidden group hover:translate-y-[-4px] transition-all duration-300 shadow-2xl hover:border-blue-600/20">
       <div className="p-8">
@@ -24,12 +25,17 @@ export function RoutineCard({ title, responsible, frequency, icon: Icon, badgeCo
           <div className="p-4 rounded-2xl bg-blue-600/10 text-blue-500 group-hover:scale-110 transition-transform">
             <Icon className="w-8 h-8" />
           </div>
-          <span className={cn(
-            "px-4 py-1.5 text-[10px] font-black uppercase tracking-[0.2em] rounded-full shadow-lg",
-            badgeColor
-          )}>
-            {frequency}
-          </span>
+          <div className="flex flex-col items-end gap-2">
+            <span className={cn(
+              "px-4 py-1.5 text-[10px] font-black uppercase tracking-[0.2em] rounded-full shadow-lg",
+              badgeColor
+            )}>
+              {frequency}
+            </span>
+            {setor && (
+              <span className="text-[9px] font-black text-white/20 uppercase tracking-widest">{setor}</span>
+            )}
+          </div>
         </div>
         <h3 className="text-xl font-black text-white mb-3 leading-tight uppercase italic tracking-tighter">{title}</h3>
         <div className="flex items-center gap-3 text-white/40 text-xs font-bold uppercase tracking-widest mb-6">
