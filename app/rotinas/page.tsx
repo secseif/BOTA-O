@@ -39,6 +39,8 @@ export default function RoutinesPage() {
   const [formData, setFormData] = useState({
     id: '',
     title: '',
+    description: '',
+    setor: '',
     frequency: 'DAILY' as Frequency,
     interval: 1,
     responsibleId: '',
@@ -71,6 +73,8 @@ export default function RoutinesPage() {
       setFormData({
         id: routine.id,
         title: routine.title,
+        description: routine.description || '',
+        setor: routine.setor || '',
         frequency: routine.frequency,
         interval: routine.interval || 1,
         responsibleId: routine.responsibleId,
@@ -80,6 +84,8 @@ export default function RoutinesPage() {
       setFormData({
         id: '',
         title: '',
+        description: '',
+        setor: '',
         frequency: 'DAILY',
         interval: 1,
         responsibleId: '',
@@ -210,6 +216,7 @@ export default function RoutinesPage() {
                 frequency={getFrequencyLabel(routine.frequency, routine.interval)}
                 icon={routine.frequency === 'HOURLY' ? Clock : (routine.frequency === 'DAILY' ? Brush : Calendar)}
                 badgeColor={getFrequencyBadgeColor(routine.frequency)}
+                setor={routine.setor}
               />
             </div>
             <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -248,15 +255,37 @@ export default function RoutinesPage() {
       >
         <form onSubmit={handleSubmit} className="space-y-8 p-2">
           <div className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <label className="block text-[10px] font-black text-white/40 uppercase tracking-widest mb-2 ml-1">Título da Rotina</label>
+                <input 
+                  type="text" 
+                  value={formData.title}
+                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                  placeholder="Ex: Inspeção de Reatores"
+                  className="w-full bg-black/40 border border-white/5 rounded-2xl py-4 px-6 text-white outline-none focus:border-blue-600 transition-all font-medium"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-black text-white/40 uppercase tracking-widest mb-2 ml-1">Setor / Área</label>
+                <input 
+                  type="text" 
+                  value={formData.setor}
+                  onChange={(e) => setFormData({ ...formData, setor: e.target.value })}
+                  placeholder="Ex: Área Norte - Produção"
+                  className="w-full bg-black/40 border border-white/5 rounded-2xl py-4 px-6 text-white outline-none focus:border-blue-600 transition-all font-medium"
+                />
+              </div>
+            </div>
+
             <div>
-              <label className="block text-[10px] font-black text-white/40 uppercase tracking-widest mb-2 ml-1">Título da Rotina</label>
-              <input 
-                type="text" 
-                value={formData.title}
-                onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                placeholder="Ex: Inspeção de Reatores - Área Norte"
-                className="w-full bg-black/40 border border-white/5 rounded-2xl py-4 px-6 text-white outline-none focus:border-blue-600 transition-all font-medium"
-                required
+              <label className="block text-[10px] font-black text-white/40 uppercase tracking-widest mb-2 ml-1">Descrição Detalhada (Opcional)</label>
+              <textarea 
+                value={formData.description}
+                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                placeholder="Descreva o objetivo desta rotina e instruções importantes..."
+                className="w-full bg-black/40 border border-white/5 rounded-2xl py-4 px-6 text-white outline-none focus:border-blue-600 transition-all font-medium min-h-[100px] resize-none"
               />
             </div>
 
