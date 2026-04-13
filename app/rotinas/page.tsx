@@ -126,10 +126,13 @@ export default function RoutinesPage() {
         toast.success(formData.id ? 'Rotina atualizada com sucesso' : 'Rotina criada com sucesso');
         setIsModalOpen(false);
         loadData();
+      } else {
+        console.error('Erro ao salvar rotina:', result.error);
+        toast.error(result.error || 'Erro ao salvar rotina');
       }
     } catch (error: any) {
-      console.error('Error saving routine:', error);
-      toast.error(error.message || 'Erro inesperado ao salvar rotina');
+      console.error('Erro inesperado ao salvar rotina:', error);
+      toast.error('Erro de conexão ou servidor. Tente novamente.');
     } finally {
       setIsSaving(false);
     }
