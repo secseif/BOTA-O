@@ -11,6 +11,7 @@ datasource db {
 }
 
 enum Role {
+  ADMIN
   GERENTE
   SUPERVISOR
   COORDENADOR
@@ -22,6 +23,8 @@ enum Role {
   OPERADOR_II
   OPERADOR_III
   AUXILIAR_OPERACAO
+
+  @@schema("public")
 }
 
 enum PrioritySLA {
@@ -29,6 +32,8 @@ enum PrioritySLA {
   IMPORTANTE_7D
   MEDIO_15D
   VERIFICACAO_MAIOR_15D
+
+  @@schema("public")
 }
 
 enum Status {
@@ -36,6 +41,8 @@ enum Status {
   CONCLUIDA
   ATRASADA
   CANCELADA
+
+  @@schema("public")
 }
 
 enum Frequency {
@@ -44,6 +51,8 @@ enum Frequency {
   WEEKLY
   MONTHLY
   YEARLY
+
+  @@schema("public")
 }
 
 model Shift {
@@ -52,6 +61,8 @@ model Shift {
   image     String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@schema("public")
 }
 
 model Organization {
@@ -64,6 +75,8 @@ model Organization {
   teams       Team[]
   actionPlans ActionPlan[]
   routines    Routine[]
+
+  @@schema("public")
 }
 
 model Team {
@@ -76,6 +89,8 @@ model Team {
   actionPlans    ActionPlan[]
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
+
+  @@schema("public")
 }
 
 model User {
@@ -109,6 +124,8 @@ model User {
   ledPlans      ActionPlan[] @relation("Leader")
   routines      Routine[]
   achievements  Achievement[]
+
+  @@schema("public")
 }
 
 model Account {
@@ -128,6 +145,7 @@ model Account {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, providerAccountId])
+  @@schema("public")
 }
 
 model Session {
@@ -136,6 +154,8 @@ model Session {
   userId       String
   expires      DateTime
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@schema("public")
 }
 
 model VerificationToken {
@@ -144,6 +164,7 @@ model VerificationToken {
   expires    DateTime
 
   @@unique([identifier, token])
+  @@schema("public")
 }
 
 model ActionPlan {
@@ -179,6 +200,8 @@ model ActionPlan {
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
   completedAt DateTime?
+
+  @@schema("public")
 }
 
 model Routine {
@@ -198,6 +221,8 @@ model Routine {
   
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
+
+  @@schema("public")
 }
 
 model ChecklistItem {
@@ -209,6 +234,8 @@ model ChecklistItem {
   
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+
+  @@schema("public")
 }
 
 model KPI {
@@ -221,6 +248,8 @@ model KPI {
   
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@schema("public")
 }
 
 model Achievement {
@@ -233,6 +262,22 @@ model Achievement {
   
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@schema("public")
+}
+
+model AuthUser {
+  id String @id
+  @@schema("auth")
+  @@map("users")
+  profiles Profile[]
+}
+
+model Profile {
+  id     String   @id
+  user   AuthUser @relation(fields: [id], references: [id])
+  @@schema("public")
+  @@map("profiles")
 }
 
 model Conversation {
@@ -245,4 +290,6 @@ model Conversation {
   
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+
+  @@schema("public")
 }
