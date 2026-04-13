@@ -18,14 +18,21 @@ export async function getResponsibles() {
   if (!session?.user) return []
 
   try {
-    const user = await prisma.user.findUnique({
+    let user = await prisma.user.findUnique({
       where: { id: session.user.id },
       select: { organizationId: true }
     })
 
+    if (!user && session.user.email) {
+      user = await prisma.user.findUnique({
+        where: { email: session.user.email },
+        select: { organizationId: true }
+      })
+    }
+
     const orgFilter = user?.organizationId 
       ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
-      : {};
+      : { organizationId: 'cmnenuh3z0000s6at7vf62i7b' }; // Fallback BJJA
 
     return await prisma.user.findMany({
       where: {
@@ -206,14 +213,21 @@ export async function getAllTeamMembers() {
   if (!session?.user) return []
 
   try {
-    const user = await prisma.user.findUnique({
+    let user = await prisma.user.findUnique({
       where: { id: session.user.id },
       select: { organizationId: true }
     })
 
+    if (!user && session.user.email) {
+      user = await prisma.user.findUnique({
+        where: { email: session.user.email },
+        select: { organizationId: true }
+      })
+    }
+
     const orgFilter = user?.organizationId 
       ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
-      : {};
+      : { organizationId: 'cmnenuh3z0000s6at7vf62i7b' }; // Fallback BJJA
 
     return await prisma.user.findMany({
       where: {
