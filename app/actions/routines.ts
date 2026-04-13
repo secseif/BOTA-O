@@ -58,15 +58,12 @@ export async function getRoutines() {
 }
 
 export async function upsertRoutine(data: any) {
-  const session = await auth()
-  if (!session?.user) {
-    console.error('[ROUTINES] Tentativa de acesso sem sessão')
-    throw new Error('Não autorizado. Por favor, faça login novamente.')
-  }
-
-  console.log('[ROUTINES] Iniciando processamento para:', session.user.email)
-
   try {
+    const session = await auth()
+    if (!session?.user) {
+      return { success: false, error: 'Não autorizado. Por favor, faça login novamente.' }
+    }
+
     // 1. Validação de Dados
     const validatedData = RoutineSchema.parse(data)
 
@@ -129,22 +126,20 @@ export async function upsertRoutine(data: any) {
     })
 
     revalidatePath('/rotinas')
-    return { success: true, data: result }
+    return { success: true, id: result.id }
 
   } catch (error: any) {
-    console.error('[ROUTINES] Erro no upsertRoutine:', error)
+    console.error('[ROUTINES] Erro crítico no upsertRoutine:', error)
     
     if (error instanceof z.ZodError) {
-      const firstError = error.errors[0]
-      const field = firstError.path.join('.')
-      throw new Error(`Erro de validação (${field}): ${firstError.message}`)
+      return { success: false, error: `Erro de validação: ${error.errors[0].message}` }
     }
 
     if (error.code === 'P2003') {
-      throw new Error('Erro de integridade: O responsável selecionado não existe ou não é válido.')
+      return { success: false, error: 'Erro de integridade: O responsável selecionado não existe.' }
     }
 
-    throw new Error(error.message || 'Erro interno ao processar rotina')
+    return { success: false, error: error.message || 'Erro interno no servidor' }
   }
 }
 
