@@ -56,11 +56,23 @@ export async function upsertRoutine(data: any) {
   }
 
   try {
-    const user = await prisma.user.findUnique({
+    // Busca robusta: tenta por ID, se falhar tenta por Email
+    let user = await prisma.user.findUnique({
       where: { id: session.user.id },
       select: { organizationId: true }
     })
+
+    if (!user && session.user.email) {
+      user = await prisma.user.findUnique({
+        where: { email: session.user.email },
+        select: { organizationId: true }
+      })
+    }
+
     console.log('Org ID do usuário:', user?.organizationId)
+
+    // Fallback para a organização principal se não encontrar no usuário
+    const organizationId = user?.organizationId || 'cmnenuh3z0000s6at7vf62i7b';
 
     const itemsData = data.items
       ? data.items
@@ -79,7 +91,7 @@ export async function upsertRoutine(data: any) {
       frequency: data.frequency,
       interval: data.frequency === 'HOURLY' ? Number(data.interval || 1) : null,
       responsibleId: data.responsibleId,
-      organizationId: user?.organizationId || null,
+      organizationId: organizationId,
     }
 
     if (data.id) {
