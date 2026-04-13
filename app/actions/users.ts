@@ -10,7 +10,11 @@ const RESPONSIBLE_ROLES = [
   'COORDENACAO',
   'LIDER',
   'ANALISTA',
-  'DIRETOR'
+  'DIRETOR',
+  'OPERADOR_I',
+  'OPERADOR_II',
+  'OPERADOR_III',
+  'AUXILIAR_OPERACAO'
 ]
 
 export async function getResponsibles() {
