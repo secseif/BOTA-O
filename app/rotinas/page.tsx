@@ -121,13 +121,15 @@ export default function RoutinesPage() {
 
     setIsSaving(true);
     try {
-      await upsertRoutine(formData);
-      toast.success(formData.id ? 'Rotina atualizada' : 'Rotina criada');
-      setIsModalOpen(false);
-      loadData();
+      const result = await upsertRoutine(formData);
+      if (result.success) {
+        toast.success(formData.id ? 'Rotina atualizada com sucesso' : 'Rotina criada com sucesso');
+        setIsModalOpen(false);
+        loadData();
+      }
     } catch (error: any) {
       console.error('Error saving routine:', error);
-      toast.error(error.message || 'Erro ao salvar rotina');
+      toast.error(error.message || 'Erro inesperado ao salvar rotina');
     } finally {
       setIsSaving(false);
     }
