@@ -115,11 +115,33 @@ export async function upsertRoutine(data: any) {
         await tx.checklistItem.deleteMany({ where: { routineId: data.id } })
         return await tx.routine.update({
           where: { id: data.id },
-          data: { ...routineData, items: { create: items } }
+          data: {
+            title: routineData.title,
+            description: routineData.description,
+            setor: routineData.setor,
+            frequency: routineData.frequency as any,
+            interval: routineData.interval,
+            responsibleId: routineData.responsibleId,
+            organizationId: routineData.organizationId,
+            items: {
+              create: items
+            }
+          }
         })
       } else {
         return await tx.routine.create({
-          data: { ...routineData, items: { create: items } }
+          data: {
+            title: routineData.title,
+            description: routineData.description,
+            setor: routineData.setor,
+            frequency: routineData.frequency as any,
+            interval: routineData.interval,
+            responsibleId: routineData.responsibleId,
+            organizationId: routineData.organizationId,
+            items: {
+              create: items
+            }
+          }
         })
       }
     })
