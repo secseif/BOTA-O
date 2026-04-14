@@ -91,23 +91,30 @@ export async function upsertRoutine(data: any) {
       return { success: false, error: `Erro de validação: ${e.errors[0].message}` }
     }
 
-    // 2. Contexto de Organização
-    let user = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { organizationId: true }
-    })
-
-    if (!user && session.user.email) {
-      user = await prisma.user.findUnique({
-        where: { email: session.user.email },
+    // 2. Contexto de Organização (Simplificado para depuração)
+    let organizationId = 'cmnenuh3z0000s6at7vf62i7b' // Default BJJA
+    
+    try {
+      let user = await prisma.user.findUnique({
+        where: { id: session.user.id },
         select: { organizationId: true }
       })
+
+      if (!user && session.user.email) {
+        user = await prisma.user.findUnique({
+          where: { email: session.user.email },
+          select: { organizationId: true }
+        })
+      }
+
+      if (user?.organizationId && user.organizationId.length > 5) {
+        organizationId = user.organizationId
+      }
+    } catch (e) {
+      console.warn('[ROUTINES] Erro ao buscar organização do usuário, usando fallback:', e)
     }
 
-    // Fallback robusto para organização
-    const organizationId = (user?.organizationId && user.organizationId.length > 5)
-      ? user.organizationId
-      : 'cmnenuh3z0000s6at7vf62i7b'
+    console.log('[ROUTINES] Usando OrganizationID:', organizationId)
 
     const routineData = {
       title: validatedData.title,
@@ -152,7 +159,7 @@ export async function upsertRoutine(data: any) {
     })
 
     console.log('[ROUTINES] Operação concluída com sucesso. ID:', result.id)
-    revalidatePath('/rotinas')
+    // revalidatePath('/rotinas')
     return { success: true, id: result.id }
 
   } catch (error: any) {
