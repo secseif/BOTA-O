@@ -120,19 +120,22 @@ export default function RoutinesPage() {
     }
 
     setIsSaving(true);
+    const toastId = toast.loading('Salvando rotina...');
     try {
+      console.log('[ROUTINES] Enviando dados para o servidor:', formData);
       const result = await upsertRoutine(formData);
+      
       if (result.success) {
-        toast.success(formData.id ? 'Rotina atualizada com sucesso' : 'Rotina criada com sucesso');
+        toast.success(formData.id ? 'Rotina atualizada com sucesso' : 'Rotina criada com sucesso', { id: toastId });
         setIsModalOpen(false);
-        loadData();
+        await loadData();
       } else {
-        console.error('Erro ao salvar rotina:', result.error);
-        toast.error(result.error || 'Erro ao salvar rotina');
+        console.error('[ROUTINES] Erro retornado pelo servidor:', result.error);
+        toast.error(result.error || 'Erro ao salvar rotina', { id: toastId });
       }
     } catch (error: any) {
-      console.error('Erro inesperado ao salvar rotina:', error);
-      toast.error('Erro de conexão ou servidor. Tente novamente.');
+      console.error('[ROUTINES] Erro inesperado na chamada da action:', error);
+      toast.error('Erro de conexão ou servidor. Verifique o console (F12) para detalhes.', { id: toastId });
     } finally {
       setIsSaving(false);
     }
@@ -199,15 +202,24 @@ export default function RoutinesPage() {
           <p className="text-white/40 max-w-2xl leading-relaxed font-bold uppercase text-xs tracking-widest">Painel operacional para controle de inspeções técnicas e auditorias industriais.</p>
         </div>
         
-        <div className="relative w-full md:w-80">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-white/20 w-5 h-5" />
-          <input 
-            type="text" 
-            placeholder="Buscar rotinas..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-[#0f1115] border border-white/5 rounded-2xl py-4 pl-12 pr-4 text-white outline-none focus:border-blue-500 transition-all font-medium"
-          />
+        <div className="relative w-full md:w-80 flex gap-2">
+          <div className="relative flex-1">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-white/20 w-5 h-5" />
+            <input 
+              type="text" 
+              placeholder="Buscar rotinas..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full bg-[#0f1115] border border-white/5 rounded-2xl py-4 pl-12 pr-4 text-white outline-none focus:border-blue-500 transition-all font-medium"
+            />
+          </div>
+          <button 
+            onClick={() => console.log('DEBUG - Estado Atual:', { formData, teamMembers, routines })}
+            className="p-4 bg-white/5 rounded-2xl text-white/20 hover:text-white transition-all border border-white/5"
+            title="Debug Console"
+          >
+            <Eye className="w-5 h-5" />
+          </button>
         </div>
       </div>
 
