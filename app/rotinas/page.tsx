@@ -122,8 +122,25 @@ export default function RoutinesPage() {
     setIsSaving(true);
     const toastId = toast.loading('Salvando rotina...');
     try {
-      console.log('[ROUTINES] Enviando dados para o servidor:', formData);
-      const result = await upsertRoutine(formData);
+      // Filtrar itens vazios no frontend para garantir que enviamos dados limpos
+      const cleanItems = formData.items
+        .map(item => ({ description: item.description.trim() }))
+        .filter(item => item.description.length > 0);
+
+      if (cleanItems.length === 0) {
+        toast.error('Adicione pelo menos um item ao checklist', { id: toastId });
+        setIsSaving(false);
+        return;
+      }
+
+      const dataToSend = {
+        ...formData,
+        items: cleanItems
+      };
+
+      console.log('[ROUTINES] Enviando para o servidor:', dataToSend);
+      const result = await upsertRoutine(dataToSend);
+      console.log('[ROUTINES] Resposta do servidor:', result);
       
       if (result.success) {
         toast.success(formData.id ? 'Rotina atualizada com sucesso' : 'Rotina criada com sucesso', { id: toastId });
