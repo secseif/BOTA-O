@@ -37,10 +37,12 @@ export async function getRoutines() {
       })
     }
 
+    // Fallback robusto para organização
+    const organizationId = (user?.organizationId && user.organizationId.length > 5)
+      ? user.organizationId
+      : 'cmnenuh3z0000s6at7vf62i7b'
+
     const routines = await prisma.routine.findMany({
-      where: {
-        organizationId: user?.organizationId || 'cmnenuh3z0000s6at7vf62i7b'
-      },
       include: {
         responsible: true,
         items: true
@@ -95,9 +97,12 @@ export async function upsertRoutine(data: any) {
       organizationId: organizationId,
     }
 
+    console.log('[ROUTINES] Tentando salvar dados:', JSON.stringify(routineData))
+
     // 3. Operação de Banco
     const result = await prisma.$transaction(async (tx) => {
       if (validatedData.id && validatedData.id.length > 5) {
+        console.log('[ROUTINES] Modo: UPDATE, ID:', validatedData.id)
         // Update
         await tx.checklistItem.deleteMany({
           where: { routineId: validatedData.id }
@@ -113,6 +118,7 @@ export async function upsertRoutine(data: any) {
           }
         })
       } else {
+        console.log('[ROUTINES] Modo: CREATE')
         // Create
         return await tx.routine.create({
           data: {
@@ -125,6 +131,7 @@ export async function upsertRoutine(data: any) {
       }
     })
 
+    console.log('[ROUTINES] Sucesso! ID gerado:', result.id)
     revalidatePath('/rotinas')
     return { success: true, id: result.id }
 
