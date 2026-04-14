@@ -52,9 +52,10 @@ export async function getRoutines() {
       }
     })
 
+    console.log(`[ROUTINES] Buscadas ${routines.length} rotinas do banco.`)
     return routines
   } catch (error) {
-    console.error('Error fetching routines:', error)
+    console.error('[ROUTINES] Erro ao buscar rotinas:', error)
     return []
   }
 }
@@ -70,109 +71,79 @@ export async function upsertRoutine(data: any) {
       return { success: false, error: 'Não autorizado. Por favor, faça login novamente.' }
     }
 
-    // 0. Pré-processamento: Filtrar itens vazios antes da validação para evitar erro do Zod
+    // 0. Pré-processamento: Filtrar itens vazios
     const rawItems = Array.isArray(data.items) ? data.items : []
     const filteredItems = rawItems
       .map((item: any) => ({ description: (item.description || '').trim() }))
       .filter(item => item.description.length > 0)
 
-    // Se não houver itens válidos, deixamos o original para o Zod mostrar o erro amigável
-    const dataToValidate = {
-      ...data,
-      items: filteredItems.length > 0 ? filteredItems : data.items
+    // 1. Validação Manual (Mais tolerante que o Zod para depuração)
+    if (!data.title || data.title.length < 3) {
+      return { success: false, error: 'O título deve ter pelo menos 3 caracteres.' }
+    }
+    if (!data.responsibleId) {
+      return { success: false, error: 'O responsável é obrigatório.' }
+    }
+    if (filteredItems.length === 0) {
+      return { success: false, error: 'A rotina deve ter pelo menos um item no checklist.' }
     }
 
-    // 1. Validação de Dados
-    let validatedData;
-    try {
-      validatedData = RoutineSchema.parse(dataToValidate)
-    } catch (e: any) {
-      console.error('[ROUTINES] Falha na validação Zod:', e.errors)
-      return { success: false, error: `Erro de validação: ${e.errors[0].message}` }
-    }
-
-    // 2. Contexto de Organização (Simplificado para depuração)
+    // 2. Contexto de Organização
     let organizationId = 'cmnenuh3z0000s6at7vf62i7b' // Default BJJA
-    
     try {
-      let user = await prisma.user.findUnique({
+      const user = await prisma.user.findUnique({
         where: { id: session.user.id },
         select: { organizationId: true }
       })
-
-      if (!user && session.user.email) {
-        user = await prisma.user.findUnique({
-          where: { email: session.user.email },
-          select: { organizationId: true }
-        })
-      }
-
-      if (user?.organizationId && user.organizationId.length > 5) {
-        organizationId = user.organizationId
-      }
+      if (user?.organizationId) organizationId = user.organizationId
     } catch (e) {
-      console.warn('[ROUTINES] Erro ao buscar organização do usuário, usando fallback:', e)
+      console.warn('[ROUTINES] Erro ao buscar org, usando default')
     }
 
-    console.log('[ROUTINES] Usando OrganizationID:', organizationId)
-
     const routineData = {
-      title: validatedData.title,
-      description: validatedData.description || null,
-      setor: validatedData.setor || null,
-      frequency: validatedData.frequency,
-      interval: validatedData.frequency === 'HOURLY' ? (validatedData.interval || 1) : null,
-      responsibleId: validatedData.responsibleId,
+      title: data.title,
+      description: data.description || null,
+      setor: data.setor || null,
+      frequency: data.frequency || 'DAILY',
+      interval: data.frequency === 'HOURLY' ? (parseInt(data.interval) || 1) : null,
+      responsibleId: data.responsibleId,
       organizationId: organizationId,
     }
 
-    console.log('[ROUTINES] Dados preparados para o Prisma:', JSON.stringify(routineData))
+    console.log('[ROUTINES] Tentando salvar no Prisma:', JSON.stringify(routineData))
 
     // 3. Operação de Banco
     const result = await prisma.$transaction(async (tx) => {
-      if (validatedData.id && validatedData.id.length > 5) {
-        console.log('[ROUTINES] Executando UPDATE para ID:', validatedData.id)
-        await tx.checklistItem.deleteMany({
-          where: { routineId: validatedData.id }
-        })
-
+      if (data.id && data.id.length > 5) {
+        console.log('[ROUTINES] UPDATE ID:', data.id)
+        await tx.checklistItem.deleteMany({ where: { routineId: data.id } })
         return await tx.routine.update({
-          where: { id: validatedData.id },
+          where: { id: data.id },
           data: {
             ...routineData,
-            items: {
-              create: validatedData.items // Já estão validados e limpos
-            }
+            items: { create: filteredItems }
           }
         })
       } else {
-        console.log('[ROUTINES] Executando CREATE')
+        console.log('[ROUTINES] CREATE')
         return await tx.routine.create({
           data: {
             ...routineData,
-            items: {
-              create: validatedData.items
-            }
+            items: { create: filteredItems }
           }
         })
       }
+    }, {
+      timeout: 10000 // 10 segundos de timeout
     })
 
-    console.log('[ROUTINES] Operação concluída com sucesso. ID:', result.id)
-    // revalidatePath('/rotinas')
+    console.log('[ROUTINES] Sucesso! Novo ID:', result.id)
+    revalidatePath('/rotinas')
     return { success: true, id: result.id }
 
   } catch (error: any) {
-    console.error('[ROUTINES] ERRO CRÍTICO NO SERVIDOR:', error)
-    
-    let msg = error.message || 'Erro interno no servidor'
-    if (error.code === 'P2003') {
-      msg = 'Erro de integridade: O responsável selecionado não existe ou há um problema com a organização no banco de dados.'
-    } else if (error.code) {
-      msg = `Erro de Banco (${error.code}): ${error.message}`
-    }
-
-    return { success: false, error: msg }
+    console.error('[ROUTINES] ERRO NO SERVIDOR:', error)
+    return { success: false, error: `Erro no servidor: ${error.message || 'Erro desconhecido'}` }
   }
 }
 
