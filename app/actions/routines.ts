@@ -60,14 +60,31 @@ export async function getRoutines() {
 }
 
 export async function upsertRoutine(data: any) {
+  console.log('[ROUTINES] Iniciando upsertRoutine com dados:', JSON.stringify(data))
   try {
     const session = await auth()
     if (!session?.user) {
+      console.warn('[ROUTINES] Tentativa de acesso sem sessão')
       return { success: false, error: 'Não autorizado. Por favor, faça login novamente.' }
     }
 
     // 1. Validação de Dados
-    const validatedData = RoutineSchema.parse(data)
+    let validatedData;
+    try {
+      validatedData = RoutineSchema.parse(data)
+    } catch (e: any) {
+      console.error('[ROUTINES] Falha na validação Zod:', e.errors)
+      return { success: false, error: `Erro de validação: ${e.errors[0].message}` }
+    }
+
+    // Filtrar itens vazios (garantir que não salvamos lixo)
+    const itemsToCreate = validatedData.items
+      .map(item => ({ description: item.description.trim() }))
+      .filter(item => item.description.length > 0)
+
+    if (itemsToCreate.length === 0) {
+      return { success: false, error: 'A rotina deve ter pelo menos um item com descrição preenchida.' }
+    }
 
     // 2. Contexto de Organização
     let user = await prisma.user.findUnique({
@@ -92,17 +109,17 @@ export async function upsertRoutine(data: any) {
       description: validatedData.description || null,
       setor: validatedData.setor || null,
       frequency: validatedData.frequency,
-      interval: validatedData.frequency === 'HOURLY' ? validatedData.interval : null,
+      interval: validatedData.frequency === 'HOURLY' ? (validatedData.interval || 1) : null,
       responsibleId: validatedData.responsibleId,
       organizationId: organizationId,
     }
 
-    console.log('[ROUTINES] Tentando salvar dados:', JSON.stringify(routineData))
+    console.log('[ROUTINES] Dados preparados para o Prisma:', JSON.stringify(routineData))
 
     // 3. Operação de Banco
     const result = await prisma.$transaction(async (tx) => {
       if (validatedData.id && validatedData.id.length > 5) {
-        console.log('[ROUTINES] Modo: UPDATE, ID:', validatedData.id)
+        console.log('[ROUTINES] Executando UPDATE para ID:', validatedData.id)
         // Update
         await tx.checklistItem.deleteMany({
           where: { routineId: validatedData.id }
@@ -113,40 +130,39 @@ export async function upsertRoutine(data: any) {
           data: {
             ...routineData,
             items: {
-              create: validatedData.items
+              create: itemsToCreate
             }
           }
         })
       } else {
-        console.log('[ROUTINES] Modo: CREATE')
+        console.log('[ROUTINES] Executando CREATE')
         // Create
         return await tx.routine.create({
           data: {
             ...routineData,
             items: {
-              create: validatedData.items
+              create: itemsToCreate
             }
           }
         })
       }
     })
 
-    console.log('[ROUTINES] Sucesso! ID gerado:', result.id)
+    console.log('[ROUTINES] Operação concluída com sucesso. ID:', result.id)
     revalidatePath('/rotinas')
     return { success: true, id: result.id }
 
   } catch (error: any) {
-    console.error('[ROUTINES] Erro crítico no upsertRoutine:', error)
+    console.error('[ROUTINES] ERRO CRÍTICO:', error)
     
-    if (error instanceof z.ZodError) {
-      return { success: false, error: `Erro de validação: ${error.errors[0].message}` }
-    }
-
+    let msg = error.message || 'Erro interno no servidor'
     if (error.code === 'P2003') {
-      return { success: false, error: 'Erro de integridade: O responsável selecionado não existe.' }
+      msg = 'Erro de integridade: O responsável selecionado não existe ou há um problema com a organização.'
+    } else if (error.code) {
+      msg = `Erro de Banco (${error.code}): ${error.message}`
     }
 
-    return { success: false, error: error.message || 'Erro interno no servidor' }
+    return { success: false, error: msg }
   }
 }
 
