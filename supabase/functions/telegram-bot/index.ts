@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
-import { GoogleGenAI } from "https://esm.sh/@google/genai@1.17.0/web"
+import { GoogleGenAI } from "npm:@google/genai"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -48,12 +48,14 @@ serve(async (req) => {
     )
 
     const botToken = Deno.env.get('TELEGRAM_BOT_TOKEN')
-    const geminiKey = Deno.env.get('GEMINI_API_KEY')
+    const geminiKey = Deno.env.get('GEMINI_API_KEY')?.trim()
 
     if (!geminiKey) {
       console.error('ERRO: GEMINI_API_KEY não encontrada nos Secrets do Supabase.')
       return new Response(JSON.stringify({ error: 'Gemini Key missing' }), { status: 500, headers: corsHeaders })
     }
+
+    console.log(`Chave Gemini carregada. Tamanho: ${geminiKey.length}. Começa com: ${geminiKey.substring(0, 4)}...`)
 
     const body = await req.json()
     console.log('Mensagem recebida do Telegram:', JSON.stringify(body))
