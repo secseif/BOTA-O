@@ -70,10 +70,10 @@ serve(async (req) => {
       return new Response(JSON.stringify({ ok: true }), { headers: corsHeaders })
     }
 
-    // Gemini Processing via Fetch (Com Fallback)
+    // Gemini Processing via Fetch (Com Fallback Robusto)
     console.log('🤖 Processando com Gemini via Fetch...')
     
-    let geminiResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`, {
+    let geminiResponse = await fetch(`https://generativelanguage.googleapis.com/v1/models/gemini-1.5-flash:generateContent?key=${geminiKey}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -88,10 +88,10 @@ serve(async (req) => {
       })
     })
 
-    // Fallback para gemini-pro se o flash falhar
+    // Fallback para gemini-1.5-pro se o flash falhar
     if (!geminiResponse.ok) {
-      console.warn('⚠️ gemini-1.5-flash falhou, tentando gemini-pro...')
-      geminiResponse = await fetch(`https://generativelanguage.googleapis.com/v1/models/gemini-pro:generateContent?key=${geminiKey}`, {
+      console.warn('⚠️ gemini-1.5-flash falhou, tentando gemini-1.5-pro...')
+      geminiResponse = await fetch(`https://generativelanguage.googleapis.com/v1/models/gemini-1.5-pro:generateContent?key=${geminiKey}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
