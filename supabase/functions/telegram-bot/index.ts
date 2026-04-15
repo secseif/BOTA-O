@@ -33,13 +33,6 @@ Se for PLANO_DE_ACAO (Ação):
   "category": string,
   "prioritySLA": "URGENTE_24H" | "IMPORTANTE_7D" | "MEDIO_15D"
 }
-
-Exemplos:
-Usuário: "quero limpar a máquina todos os dias"
-Resposta: {"type":"ROUTINE","title":"Limpeza da máquina","description":"Realizar limpeza diária","frequency":"DAILY","setor":"Produção","items":["Limpar superfície","Verificar lubrificação"]}
-
-Usuário: "consertar motor quebrado na área 2 até amanhã"
-Resposta: {"type":"ACTION","what":"Consertar motor","why":"Motor quebrado","where":"Área 2","when":"2026-04-16","how":"Substituir motor defeituoso","category":"Manutenção","prioritySLA":"URGENTE_24H"}
 `;
 
 serve(async (req) => {
@@ -48,66 +41,49 @@ serve(async (req) => {
   }
 
   try {
+    const supabase = createClient(
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+    )
+
     const botToken = Deno.env.get('TELEGRAM_BOT_TOKEN')
     const geminiKey = Deno.env.get('GEMINI_API_KEY')?.trim()
-    
-    console.log('🔑 Token bot:', botToken ? '✓ Configurado' : '✗ Faltando')
-    console.log('🔑 Gemini key:', geminiKey ? `✓ Configurado (${geminiKey.substring(0, 10)}...)` : '✗ Faltando')
 
-    if (!botToken || !geminiKey) {
-      console.error('❌ Erro: TELEGRAM_BOT_TOKEN ou GEMINI_API_KEY não encontrados')
-      return new Response(JSON.stringify({ error: 'Missing secrets' }), { status: 500, headers: corsHeaders })
+    if (!geminiKey) {
+      console.error('ERRO: GEMINI_API_KEY não encontrada nos Secrets do Supabase.')
+      return new Response(JSON.stringify({ error: 'Gemini Key missing' }), { status: 500, headers: corsHeaders })
     }
+
+    console.log(`Chave Gemini carregada. Tamanho: ${geminiKey.length}. Começa com: ${geminiKey.substring(0, 4)}...`)
 
     const body = await req.json()
-    console.log('📨 Mensagem recebida:', JSON.stringify(body))
+    console.log('Mensagem recebida do Telegram:', JSON.stringify(body))
     
     const message = body.message
-    if (!message || !message.text) {
-      return new Response(JSON.stringify({ ok: true }), { 
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
-      })
-    }
+    if (!message || !message.text) return new Response(JSON.stringify({ ok: true }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
 
     const chatId = message.chat.id
     const text = message.text
 
     if (text === '/start') {
-      await sendMessage(botToken, chatId, '🤖 *Bem-vindo ao Assistente de Produção!*\n\nEnvie uma descrição do que você quer criar:\n\n📋 *Exemplos:*\n• "Criar rotina de limpeza das máquinas todos os dias"\n• "Consertar motor quebrado na área 2 com urgência"\n• "Fazer manutenção preventiva toda semana"')
+      await sendMessage(botToken, chatId, 'Olá! Eu sou o seu assistente de produção via Supabase Edge Functions.\n\nVocê pode:\n1. Criar **Rotinas**\n2. Criar **Ações (5W2H)**')
       return new Response(JSON.stringify({ ok: true }), { headers: corsHeaders })
     }
 
-    // USANDO API V1 COM MODELO CORRETO
-    console.log('🤖 Processando com Gemini API v1...')
+    // Gemini Processing via Fetch (Mais estável que o SDK no Deno)
+    console.log('🤖 Processando com Gemini via Fetch...')
     
-    // Modelos disponíveis na API v1: gemini-1.5-flash, gemini-1.5-pro, gemini-1.0-pro
-    const model = "gemini-1.5-flash" // Mais rápido e barato
-    
-    const geminiResponse = await fetch(`https://generativelanguage.googleapis.com/v1/models/${model}:generateContent?key=${geminiKey}`, {
+    const geminiResponse = await fetch(`https://generativelanguage.googleapis.com/v1/models/gemini-1.5-flash:generateContent?key=${geminiKey}`, {
       method: 'POST',
-      headers: { 
-        'Content-Type': 'application/json'
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        contents: [
-          {
-            role: "user",
-            parts: [{ text: SYSTEM_PROMPT }]
-          },
-          {
-            role: "user", 
-            parts: [{ text: `Usuário: ${text}` }]
-          },
-          {
-            role: "user",
-            parts: [{ text: "Responda APENAS com o JSON, sem explicações adicionais." }]
-          }
-        ],
+        contents: [{
+          parts: [{
+            text: `${SYSTEM_PROMPT}\n\nUsuário: ${text}\n\nResposta JSON:`
+          }]
+        }],
         generationConfig: {
           temperature: 0.1,
-          topP: 0.95,
-          topK: 40,
-          maxOutputTokens: 1024
         }
       })
     })
@@ -115,185 +91,84 @@ serve(async (req) => {
     if (!geminiResponse.ok) {
       const errorText = await geminiResponse.text()
       console.error('❌ Erro Gemini:', errorText)
-      
-      // Se falhar, tenta o modelo gemini-1.0-pro
-      console.log('⚠️ Tentando modelo gemini-1.0-pro...')
-      const fallbackResponse = await fetch(`https://generativelanguage.googleapis.com/v1/models/gemini-1.0-pro:generateContent?key=${geminiKey}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: `${SYSTEM_PROMPT}\n\nUsuário: ${text}\n\nJSON:` }] }],
-          generationConfig: { temperature: 0.1 }
-        })
-      })
-      
-      if (!fallbackResponse.ok) {
-        const fallbackError = await fallbackResponse.text()
-        console.error('❌ Fallback também falhou:', fallbackError)
-        await sendMessage(botToken, chatId, '❌ Erro ao conectar com IA. Tente novamente em alguns instantes.')
-        return new Response(JSON.stringify({ error: 'Gemini API error' }), { status: 500, headers: corsHeaders })
-      }
-      
-      const fallbackData = await fallbackResponse.json()
-      const aiText = fallbackData.candidates?.[0]?.content?.parts?.[0]?.text || '{}'
-      console.log('📝 Resposta (fallback):', aiText)
-      
-      // Processar resposta do fallback
-      await processAIResponse(aiText, chatId, botToken, text)
-      return new Response(JSON.stringify({ ok: true }), { headers: corsHeaders })
+      await sendMessage(botToken, chatId, '❌ Erro ao processar com IA. Tente novamente em alguns segundos.')
+      return new Response(JSON.stringify({ error: 'Gemini API error' }), { status: 500, headers: corsHeaders })
     }
 
     const geminiData = await geminiResponse.json()
-    console.log('📥 Resposta Gemini:', JSON.stringify(geminiData, null, 2))
+    const aiText = geminiData.candidates?.[0]?.content?.parts?.[0]?.text
     
-    const aiText = geminiData.candidates?.[0]?.content?.parts?.[0]?.text || '{}'
+    if (!aiText) {
+      console.error('❌ Resposta vazia do Gemini')
+      await sendMessage(botToken, chatId, '❌ IA não conseguiu processar. Tente reformular sua mensagem.')
+      return new Response(JSON.stringify({ error: 'Empty response' }), { status: 200, headers: corsHeaders })
+    }
+    
     console.log('📝 Texto da IA:', aiText)
     
-    await processAIResponse(aiText, chatId, botToken, text)
-    
+    const cleanJson = aiText.replace(/```json/g, '').replace(/```/g, '').trim()
+    const data = JSON.parse(cleanJson)
+
+    // Get Default User/Org (Using Supabase Client)
+    const { data: user } = await supabase.from('User').select('id').limit(1).single()
+    const { data: org } = await supabase.from('Organization').select('id').limit(1).single()
+
+    if (!user || !org) {
+      await sendMessage(botToken, chatId, 'Erro: Usuário ou Organização não encontrados no banco.')
+      return new Response(JSON.stringify({ error: 'Config missing' }), { status: 200, headers: corsHeaders })
+    }
+
+    if (data.type === 'ROUTINE') {
+      const { data: routine, error: rError } = await supabase.from('Routine').insert({
+        title: data.title,
+        description: data.description || 'Via Telegram Edge',
+        setor: data.setor || 'Geral',
+        frequency: data.frequency || 'DAILY',
+        responsibleId: user.id,
+        organizationId: org.id
+      }).select().single()
+
+      if (routine && data.items) {
+        await supabase.from('ChecklistItem').insert(
+          data.items.map((i: string) => ({
+            routineId: routine.id,
+            description: i
+          }))
+        )
+      }
+      await sendMessage(botToken, chatId, `✅ *Rotina Criada!*\n\n*Título:* ${data.title}`)
+    } else if (data.type === 'ACTION') {
+      await supabase.from('ActionPlan').insert({
+        what: data.what,
+        why: data.why || 'Não informado',
+        where: data.where || 'Geral',
+        when: data.when || new Date().toISOString(),
+        how: data.how || 'Não informado',
+        category: data.category || 'Geral',
+        prioritySLA: data.prioritySLA || 'MEDIO_15D',
+        whoId: user.id,
+        leaderId: user.id,
+        organizationId: org.id,
+        status: 'EM_ANDAMENTO'
+      })
+      await sendMessage(botToken, chatId, `🚀 *Ação Criada!*\n\n*O que:* ${data.what}`)
+    }
+
     return new Response(JSON.stringify({ ok: true }), { headers: corsHeaders })
-    
   } catch (err) {
-    console.error('❌ Erro geral:', err)
+    console.error(err)
     return new Response(JSON.stringify({ error: err.message }), { status: 500, headers: corsHeaders })
   }
 })
 
-async function processAIResponse(aiText: string, chatId: number, botToken: string, originalText: string) {
-  try {
-    // Parse do JSON
-    let cleanJson = aiText.replace(/```json/g, '').replace(/```/g, '').trim()
-    // Tentar extrair JSON se tiver texto ao redor
-    const jsonMatch = cleanJson.match(/\{[\s\S]*\}/)
-    if (jsonMatch) {
-      cleanJson = jsonMatch[0]
-    }
-    
-    const data = JSON.parse(cleanJson)
-    console.log('✅ JSON parseado:', data)
-    
-    // Validar tipo
-    if (!data.type || (data.type !== 'ROUTINE' && data.type !== 'ACTION')) {
-      await sendMessage(botToken, chatId, `🤔 *Não consegui classificar sua solicitação.*\n\nMensagem: "${originalText}"\n\nTente ser mais específico como nos exemplos.`)
-      return
-    }
-    
-    // Conectar Supabase
-    const supabase = createClient(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-    )
-    
-    // Buscar usuário/organização (criar se não existir)
-    let { data: user } = await supabase.from('User').select('id').limit(1).single()
-    let { data: org } = await supabase.from('Organization').select('id').limit(1).single()
-    
-    // Se não tiver usuário, cria um padrão
-    if (!user) {
-      console.log('📝 Criando usuário padrão...')
-      const { data: newUser, error: userError } = await supabase
-        .from('User')
-        .insert({ name: 'Telegram User', email: `telegram_${chatId}@example.com` })
-        .select()
-        .single()
-      
-      if (!userError && newUser) {
-        user = newUser
-      }
-    }
-    
-    if (!org) {
-      console.log('📝 Criando organização padrão...')
-      const { data: newOrg, error: orgError } = await supabase
-        .from('Organization')
-        .insert({ name: 'Default Organization' })
-        .select()
-        .single()
-      
-      if (!orgError && newOrg) {
-        org = newOrg
-      }
-    }
-    
-    if (!user || !org) {
-      // Apenas mostra o que a IA entendeu
-      await sendMessage(botToken, chatId, `📋 *IA interpretou como ${data.type === 'ROUTINE' ? 'ROTINA' : 'AÇÃO'}*\n\n\`\`\`json\n${JSON.stringify(data, null, 2)}\n\`\`\``)
-      return
-    }
-    
-    // Inserir no banco
-    if (data.type === 'ROUTINE') {
-      const { data: routine, error: rError } = await supabase
-        .from('Routine')
-        .insert({
-          title: data.title,
-          description: data.description || 'Criado via Telegram',
-          setor: data.setor || 'Geral',
-          frequency: data.frequency || 'DAILY',
-          responsibleId: user.id,
-          organizationId: org.id
-        })
-        .select()
-        .single()
-      
-      if (rError) {
-        console.error('❌ Erro ao salvar rotina:', rError)
-        await sendMessage(botToken, chatId, `❌ Erro ao salvar: ${rError.message}`)
-      } else {
-        await sendMessage(botToken, chatId, `✅ *Rotina Criada com Sucesso!*\n\n📌 *Título:* ${data.title}\n⏰ *Frequência:* ${data.frequency}\n🏭 *Setor:* ${data.setor || 'Geral'}\n\n📝 *Itens do Checklist:*\n${data.items?.map((item: string, i: number) => `${i+1}. ${item}`).join('\n') || 'Não especificado'}`)
-      }
-      
-    } else if (data.type === 'ACTION') {
-      const { error: aError } = await supabase
-        .from('ActionPlan')
-        .insert({
-          what: data.what,
-          why: data.why || 'Não informado',
-          where: data.where || 'Geral',
-          when: data.when || new Date().toISOString().split('T')[0],
-          how: data.how || 'Não informado',
-          category: data.category || 'Geral',
-          prioritySLA: data.prioritySLA || 'MEDIO_15D',
-          whoId: user.id,
-          leaderId: user.id,
-          organizationId: org.id,
-          status: 'EM_ANDAMENTO'
-        })
-      
-      if (aError) {
-        console.error('❌ Erro ao salvar ação:', aError)
-        await sendMessage(botToken, chatId, `❌ Erro ao salvar: ${aError.message}`)
-      } else {
-        let priorityEmoji = "🟢"
-        if (data.prioritySLA === "URGENTE_24H") priorityEmoji = "🔴"
-        else if (data.prioritySLA === "IMPORTANTE_7D") priorityEmoji = "🟠"
-        
-        await sendMessage(botToken, chatId, `🚀 *Ação Criada com Sucesso!*\n\n${priorityEmoji} *O que:* ${data.what}\n❓ *Por que:* ${data.why}\n📍 *Onde:* ${data.where}\n📅 *Quando:* ${data.when}\n🔧 *Como:* ${data.how}\n📂 *Categoria:* ${data.category}\n⚡ *Prioridade:* ${data.prioritySLA || 'MÉDIO'}`)
-      }
-    }
-    
-  } catch (err) {
-    console.error('❌ Erro no processamento:', err)
-    await sendMessage(botToken, chatId, `📝 *Entendi sua mensagem, mas não consegui estruturar como JSON.*\n\nResposta da IA:\n${aiText.substring(0, 300)}\n\nTente reformular sua solicitação.`)
-  }
-}
-
 async function sendMessage(token: string, chatId: number, text: string) {
-  try {
-    const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        chat_id: chatId,
-        text: text,
-        parse_mode: 'Markdown'
-      })
+  await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      chat_id: chatId,
+      text: text,
+      parse_mode: 'Markdown'
     })
-    if (!response.ok) {
-      const error = await response.text()
-      console.error('❌ Erro Telegram:', error)
-    }
-  } catch (err) {
-    console.error('❌ Falha ao enviar mensagem:', err)
-  }
+  })
 }
