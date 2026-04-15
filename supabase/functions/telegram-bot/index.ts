@@ -70,10 +70,10 @@ serve(async (req) => {
       return new Response(JSON.stringify({ ok: true }), { headers: corsHeaders })
     }
 
-    // Gemini Processing via Fetch (Mais estável que o SDK no Deno)
+    // Gemini Processing via Fetch (Com Fallback)
     console.log('🤖 Processando com Gemini via Fetch...')
     
-    const geminiResponse = await fetch(`https://generativelanguage.googleapis.com/v1/models/gemini-1.5-flash:generateContent?key=${geminiKey}`, {
+    let geminiResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -88,11 +88,30 @@ serve(async (req) => {
       })
     })
 
+    // Fallback para gemini-pro se o flash falhar
+    if (!geminiResponse.ok) {
+      console.warn('⚠️ gemini-1.5-flash falhou, tentando gemini-pro...')
+      geminiResponse = await fetch(`https://generativelanguage.googleapis.com/v1/models/gemini-pro:generateContent?key=${geminiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{
+            parts: [{
+              text: `${SYSTEM_PROMPT}\n\nUsuário: ${text}\n\nResposta JSON:`
+            }]
+          }],
+          generationConfig: {
+            temperature: 0.1,
+          }
+        })
+      })
+    }
+
     if (!geminiResponse.ok) {
       const errorText = await geminiResponse.text()
       console.error('❌ Erro Gemini:', errorText)
-      await sendMessage(botToken, chatId, '❌ Erro ao processar com IA. Tente novamente em alguns segundos.')
-      return new Response(JSON.stringify({ error: 'Gemini API error' }), { status: 500, headers: corsHeaders })
+      await sendMessage(botToken, chatId, '❌ Erro ao processar com IA. Verifique se sua chave do Gemini está correta e tem acesso aos modelos.')
+      return new Response(JSON.stringify({ error: 'Gemini API error', details: errorText }), { status: 500, headers: corsHeaders })
     }
 
     const geminiData = await geminiResponse.json()
@@ -106,15 +125,23 @@ serve(async (req) => {
     
     console.log('📝 Texto da IA:', aiText)
     
-    const cleanJson = aiText.replace(/```json/g, '').replace(/```/g, '').trim()
-    const data = JSON.parse(cleanJson)
+    let data
+    try {
+      const cleanJson = aiText.replace(/```json/g, '').replace(/```/g, '').trim()
+      data = JSON.parse(cleanJson)
+    } catch (e) {
+      console.error('❌ Erro ao parsear JSON da IA:', e)
+      await sendMessage(botToken, chatId, `📝 *IA entendeu:* ${aiText.substring(0, 200)}...\n\n⚠️ Mas não consegui salvar no formato correto.`)
+      return new Response(JSON.stringify({ error: 'Invalid JSON from AI' }), { status: 200, headers: corsHeaders })
+    }
 
     // Get Default User/Org (Using Supabase Client)
-    const { data: user } = await supabase.from('User').select('id').limit(1).single()
-    const { data: org } = await supabase.from('Organization').select('id').limit(1).single()
+    const { data: user, error: uError } = await supabase.from('User').select('id').limit(1).single()
+    const { data: org, error: oError } = await supabase.from('Organization').select('id').limit(1).single()
 
-    if (!user || !org) {
-      await sendMessage(botToken, chatId, 'Erro: Usuário ou Organização não encontrados no banco.')
+    if (uError || oError || !user || !org) {
+      console.error('❌ Usuário ou Organização não encontrados:', { uError, oError })
+      await sendMessage(botToken, chatId, '⚠️ Erro: Não encontrei nenhum usuário ou organização cadastrada no sistema. Por favor, cadastre pelo menos um usuário no painel administrativo.')
       return new Response(JSON.stringify({ error: 'Config missing' }), { status: 200, headers: corsHeaders })
     }
 
@@ -128,21 +155,28 @@ serve(async (req) => {
         organizationId: org.id
       }).select().single()
 
+      if (rError) {
+        console.error('❌ Erro ao inserir rotina:', rError)
+        await sendMessage(botToken, chatId, `❌ Erro ao salvar rotina: ${rError.message}`)
+        return new Response(JSON.stringify({ error: rError.message }), { status: 200, headers: corsHeaders })
+      }
+
       if (routine && data.items) {
-        await supabase.from('ChecklistItem').insert(
+        const { error: iError } = await supabase.from('ChecklistItem').insert(
           data.items.map((i: string) => ({
             routineId: routine.id,
             description: i
           }))
         )
+        if (iError) console.error('❌ Erro ao inserir itens da rotina:', iError)
       }
       await sendMessage(botToken, chatId, `✅ *Rotina Criada!*\n\n*Título:* ${data.title}`)
     } else if (data.type === 'ACTION') {
-      await supabase.from('ActionPlan').insert({
+      const { error: aError } = await supabase.from('ActionPlan').insert({
         what: data.what,
         why: data.why || 'Não informado',
         where: data.where || 'Geral',
-        when: data.when || new Date().toISOString(),
+        when: data.when ? new Date(data.when).toISOString() : new Date().toISOString(),
         how: data.how || 'Não informado',
         category: data.category || 'Geral',
         prioritySLA: data.prioritySLA || 'MEDIO_15D',
@@ -151,6 +185,13 @@ serve(async (req) => {
         organizationId: org.id,
         status: 'EM_ANDAMENTO'
       })
+
+      if (aError) {
+        console.error('❌ Erro ao inserir ação:', aError)
+        await sendMessage(botToken, chatId, `❌ Erro ao salvar ação: ${aError.message}`)
+        return new Response(JSON.stringify({ error: aError.message }), { status: 200, headers: corsHeaders })
+      }
+
       await sendMessage(botToken, chatId, `🚀 *Ação Criada!*\n\n*O que:* ${data.what}`)
     }
 
