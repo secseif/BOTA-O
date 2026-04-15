@@ -2,13 +2,6 @@ import { Telegraf } from 'telegraf';
 import { prisma } from '@/lib/prisma';
 import { GoogleGenAI } from "@google/genai";
 
-const token = process.env.TELEGRAM_BOT_TOKEN;
-const bot = new Telegraf(token || '');
-
-// Configuração do Gemini para processar a linguagem natural
-const genAI = new GoogleGenAI(process.env.NEXT_PUBLIC_GEMINI_API_KEY || '');
-const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
-
 const SYSTEM_PROMPT = `
 Você é um assistente de automação industrial especializado em 5W2H e Gestão de Rotinas.
 Sua tarefa é identificar se o usuário quer criar uma "ROTINA" (algo repetitivo) ou um "PLANO_DE_ACAO" (uma ação específica 5W2H).
@@ -41,11 +34,24 @@ Exemplo de entrada Ação: "Criar ação para consertar vazamento na caldeira po
 `;
 
 export async function POST(req: Request) {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const geminiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY || process.env.GEMINI_API_KEY;
+
   if (!token) {
+    console.error('TELEGRAM_BOT_TOKEN is missing');
     return new Response('Telegram Bot Token not configured', { status: 500 });
   }
 
+  if (!geminiKey) {
+    console.error('GEMINI_API_KEY is missing');
+    return new Response('Gemini API Key not configured', { status: 500 });
+  }
+
   try {
+    const bot = new Telegraf(token);
+    const genAI = new GoogleGenAI(geminiKey);
+    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+
     const body = await req.json();
     const message = body.message;
     if (!message || !message.text) return new Response('OK');
