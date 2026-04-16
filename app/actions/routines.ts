@@ -171,21 +171,12 @@ export async function deleteRoutine(id: string) {
   if (!session?.user) throw new Error('Unauthorized')
 
   try {
-    await prisma.$transaction(async (tx) => {
-      // Deletar itens primeiro para evitar erro de constraint se o CASCADE não estiver ativo no banco
-      await tx.checklistItem.deleteMany({
-        where: { routineId: id }
-      })
-      
-      await tx.routine.delete({
-        where: { id }
-      })
+    await prisma.routine.delete({
+      where: { id }
     })
-    
     revalidatePath('/rotinas')
-    return { success: true }
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error deleting routine:', error)
-    return { success: false, error: error.message }
+    throw error
   }
 }
