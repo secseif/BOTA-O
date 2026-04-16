@@ -160,13 +160,18 @@ export default function RoutinesPage() {
 
   const handleDelete = async (id: string) => {
     if (!confirm('Tem certeza que deseja excluir esta rotina?')) return;
+    const toastId = toast.loading('Excluindo rotina...');
     try {
-      await deleteRoutine(id);
-      toast.success('Rotina excluída');
-      loadData();
+      const result = await deleteRoutine(id);
+      if (result.success) {
+        toast.success('Rotina excluída', { id: toastId });
+        loadData();
+      } else {
+        toast.error(result.error || 'Erro ao excluir rotina', { id: toastId });
+      }
     } catch (error) {
       console.error('Error deleting routine:', error);
-      toast.error('Erro ao excluir rotina');
+      toast.error('Erro ao excluir rotina', { id: toastId });
     }
   };
 
@@ -213,10 +218,10 @@ export default function RoutinesPage() {
     <MainLayout>
       <div className="mb-10 flex flex-col md:flex-row md:items-end justify-between gap-6">
         <div>
-          <h1 className="text-[2.75rem] font-black tracking-tight text-white leading-tight mb-2 uppercase italic">
+          <h1 className="text-3xl md:text-4xl font-black tracking-tight text-white leading-tight mb-1 uppercase">
             Gestão de <span className="text-blue-500">Rotinas</span>
           </h1>
-          <p className="text-white/40 max-w-2xl leading-relaxed font-bold uppercase text-xs tracking-widest">Painel operacional para controle de inspeções técnicas e auditorias industriais.</p>
+          <p className="text-white/40 max-w-2xl leading-relaxed font-bold uppercase text-[10px] tracking-widest">Painel operacional para controle de inspeções técnicas e auditorias industriais.</p>
         </div>
         
         <div className="relative w-full md:w-80 flex gap-2">
@@ -240,7 +245,7 @@ export default function RoutinesPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
         {filteredRoutines.map((routine) => (
           <div key={routine.id} className="relative group">
             <div onClick={() => { setSelectedRoutine(routine); setIsChecklistOpen(true); }} className="cursor-pointer">
@@ -251,6 +256,7 @@ export default function RoutinesPage() {
                 icon={routine.frequency === 'HOURLY' ? Clock : (routine.frequency === 'DAILY' ? Brush : Calendar)}
                 badgeColor={getFrequencyBadgeColor(routine.frequency)}
                 setor={routine.setor}
+                nextExecutionAt={routine.nextExecutionAt}
               />
             </div>
             <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -272,7 +278,7 @@ export default function RoutinesPage() {
         
         <div 
           onClick={() => handleOpenModal()}
-          className="bg-[#0f1115] border-2 border-dashed border-white/5 rounded-[2rem] flex flex-col items-center justify-center p-12 group hover:border-blue-600/40 cursor-pointer transition-all h-full min-h-[280px] shadow-2xl"
+          className="bg-[#0f1115] border-2 border-dashed border-white/5 rounded-[2rem] flex flex-col items-center justify-center p-8 group hover:border-blue-600/40 cursor-pointer transition-all h-full min-h-[200px] shadow-2xl"
         >
           <div className="w-16 h-16 rounded-[1.5rem] bg-blue-600/10 flex items-center justify-center text-blue-500 group-hover:scale-110 transition-transform mb-4 shadow-xl shadow-blue-600/5">
             <Plus className="w-8 h-8" />
