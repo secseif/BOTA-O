@@ -1,148 +1,295 @@
-'use server'
-
-import { prisma } from '@/lib/prisma'
-import { auth } from '@/lib/auth'
-import { revalidatePath } from 'next/cache'
-
-export async function getOrganizationUsers() {
-  const session = await auth()
-  if (!session?.user) return []
-
-  try {
-    let currentUser = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { organizationId: true, setor: true }
-    })
-
-    if (!currentUser && session.user.email) {
-      currentUser = await prisma.user.findUnique({
-        where: { email: session.user.email },
-        select: { organizationId: true, setor: true }
-      })
-    }
-
-    const orgFilter = currentUser?.organizationId 
-      ? { OR: [{ organizationId: currentUser.organizationId }, { organizationId: null }] }
-      : {};
-
-    return await prisma.user.findMany({
-      where: {
-        ...orgFilter,
-        // Optional: filter by sector if requested, but usually managers see the whole org or their sector
-        // setor: currentUser.setor 
-      },
-      include: {
-        team: true
-      },
-      orderBy: { name: 'asc' }
-    })
-  } catch (error) {
-    console.error('Error fetching organization users:', error)
-    return []
-  }
+generator client {
+  provider = "prisma-client-js"
+  previewFeatures = ["multiSchema"]
 }
 
-export async function getTeams() {
-  const session = await auth()
-  if (!session?.user) return []
-
-  try {
-    let currentUser = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { organizationId: true }
-    })
-
-    if (!currentUser && session.user.email) {
-      currentUser = await prisma.user.findUnique({
-        where: { email: session.user.email },
-        select: { organizationId: true }
-      })
-    }
-
-    const orgFilter = currentUser?.organizationId 
-      ? { OR: [{ organizationId: currentUser.organizationId }, { organizationId: null }] }
-      : {};
-
-    return await prisma.team.findMany({
-      where: {
-        ...orgFilter,
-      },
-      orderBy: { name: 'asc' }
-    })
-  } catch (error) {
-    console.error('Error fetching teams:', error)
-    return []
-  }
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+  schemas   = ["public", "auth"]
 }
 
-export async function createTeam(name: string, shift: string, setor?: string) {
-  const session = await auth()
-  if (!session?.user) throw new Error('Unauthorized')
+enum Role {
+  ADMIN
+  GERENTE
+  SUPERVISOR
+  COORDENADOR
+  COORDENACAO
+  LIDER
+  ANALISTA
+  DIRETOR
+  OPERADOR_I
+  OPERADOR_II
+  OPERADOR_III
+  AUXILIAR_OPERACAO
 
-  const currentUser = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { organizationId: true }
-  })
-
-  if (!currentUser?.organizationId) throw new Error('User not associated with an organization')
-
-  const team = await prisma.team.create({
-    data: {
-      name,
-      shift,
-      setor,
-      organizationId: currentUser.organizationId
-    }
-  })
-
-  revalidatePath('/equipe')
-  return team
+  @@schema("public")
 }
 
-export async function assignUserToTeam(userId: string, teamId: string | null) {
-  const session = await auth()
-  if (!session?.user) throw new Error('Unauthorized')
+enum PrioritySLA {
+  URGENTE_24H
+  IMPORTANTE_7D
+  MEDIO_15D
+  VERIFICACAO_MAIOR_15D
 
-  await prisma.user.update({
-    where: { id: userId },
-    data: { teamId }
-  })
-
-  revalidatePath('/equipe')
+  @@schema("public")
 }
 
-export async function getTeamsWithMembers() {
-  const session = await auth()
-  if (!session?.user) return []
+enum Status {
+  EM_ANDAMENTO
+  CONCLUIDA
+  ATRASADA
+  CANCELADA
 
-  let currentUser = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { organizationId: true }
-  })
+  @@schema("public")
+}
 
-  if (!currentUser && session.user.email) {
-    currentUser = await prisma.user.findUnique({
-      where: { email: session.user.email },
-      select: { organizationId: true }
-    })
-  }
+enum Frequency {
+  HOURLY
+  DAILY
+  WEEKLY
+  MONTHLY
+  YEARLY
 
-  const orgFilter = currentUser?.organizationId 
-    ? { OR: [{ organizationId: currentUser.organizationId }, { organizationId: null }] }
-    : {};
+  @@schema("public")
+}
 
-  return await prisma.team.findMany({
-    where: { ...orgFilter },
-    include: {
-      members: true,
-      actionPlans: {
-        select: {
-          id: true,
-          what: true,
-          status: true
-        }
-      }
-    },
-    orderBy: { createdAt: 'desc' }
-  })
+model Shift {
+  id        String   @id @default(cuid())
+  name      String   @unique // Turno A, Turno B, Turno C, ADM
+  image     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@schema("public")
+}
+
+model Organization {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  users       User[]
+  teams       Team[]
+  actionPlans ActionPlan[]
+  routines    Routine[]
+
+  @@schema("public")
+}
+
+model Team {
+  id             String       @id @default(cuid())
+  name           String
+  setor          String?
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  members        User[]
+  actionPlans    ActionPlan[]
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@schema("public")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  firstName     String?
+  lastName      String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  password      String?
+  whatsapp      String?
+  isPhoneVerified Boolean @default(false)
+  telegramChatId String?  @unique
+  role          Role      @default(OPERADOR_I)
+  age           Int?
+  birthDate     DateTime?
+  admissionDate DateTime?
+  setor         String?
+  shift         String?   // Turno A, B, C, ADM
+  teamId        String?
+  team          Team?     @relation(fields: [teamId], references: [id])
+  organizationId String?
+  organization  Organization? @relation(fields: [organizationId], references: [id])
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts      Account[]
+  sessions      Session[]
+  actionPlans   ActionPlan[] @relation("Responsible")
+  ledPlans      ActionPlan[] @relation("Leader")
+  routines      Routine[]
+  achievements  Achievement[]
+
+  @@schema("public")
+}
+
+model Account {
+  id                 String  @id @default(cuid())
+  userId             String
+  type               String
+  provider           String
+  providerAccountId  String
+  refresh_token      String?
+  access_token       String?
+  expires_at         Int?
+  token_type         String?
+  scope              String?
+  id_token           String?
+  session_state      String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@schema("public")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@schema("public")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@schema("public")
+}
+
+model ActionPlan {
+  id          String      @id @default(cuid())
+  what        String
+  why         String
+  where       String
+  when        DateTime
+  how         String
+  category    String?     @default("Geral")
+  prioritySLA PrioritySLA @default(MEDIO_15D)
+  status      Status      @default(EM_ANDAMENTO)
+  
+  whoId       String
+  who         User        @relation("Responsible", fields: [whoId], references: [id])
+  
+  leaderId    String
+  leader      User        @relation("Leader", fields: [leaderId], references: [id])
+  
+  teamId      String?
+  team        Team?       @relation(fields: [teamId], references: [id])
+
+  participants String[]   @default([])
+  attachments  String[]   @default([])
+
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id])
+
+  difficulty  String?   @default("media")
+  priority    String?   @default("media")
+  risk        String?   @default("adequacao")
+
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  completedAt DateTime?
+
+  @@schema("public")
+}
+
+model Routine {
+  id            String      @id @default(cuid())
+  title         String
+  description   String?     @db.Text
+  setor         String?
+  frequency     Frequency   @default(DAILY)
+  interval      Int?        // For HOURLY, it could be every 2 hours, 4 hours, etc.
+  responsibleId String
+  responsible   User        @relation(fields: [responsibleId], references: [id])
+  
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id])
+
+  items         ChecklistItem[]
+  
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@schema("public")
+}
+
+model ChecklistItem {
+  id          String   @id @default(cuid())
+  routineId   String
+  routine     Routine  @relation(fields: [routineId], references: [id])
+  description String
+  isCompleted Boolean  @default(false)
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@schema("public")
+}
+
+model KPI {
+  id        String   @id @default(cuid())
+  name      String
+  value     Float
+  target    Float
+  unit      String
+  date      DateTime @default(now())
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@schema("public")
+}
+
+model Achievement {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  type      String
+  points    Int
+  date      DateTime @default(now())
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@schema("public")
+}
+
+model AuthUser {
+  id String @id
+  @@schema("auth")
+  @@map("users")
+  profiles Profile[]
+}
+
+model Profile {
+  id     String   @id
+  user   AuthUser @relation(fields: [id], references: [id])
+  @@schema("public")
+  @@map("profiles")
+}
+
+model Conversation {
+  id            String   @id @default(cuid())
+  whatsapp      String?  @unique
+  telegramChatId String? @unique
+  state         String   @default("IDLE") // IDLE, OPENING_WHAT, OPENING_WHY, etc.
+  data          Json?    // To store partial 5W1H data
+  lastMessageAt DateTime @default(now())
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@schema("public")
 }
