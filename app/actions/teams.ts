@@ -1,16 +1,16 @@
 'use server'
 
 import { prisma } from '@/lib/prisma'
-import { auth } from '@/lib/auth'
+import { getSessionUser } from '@/lib/session'
 import { revalidatePath } from 'next/cache'
 
 export async function getOrganizationUsers() {
-  const session = await auth()
-  if (!session?.user) return []
+  const sessionUser = await getSessionUser()
+  if (!sessionUser) return []
 
   try {
     const currentUser = await prisma.user.findUnique({
-      where: { id: session.user.id },
+      where: { id: sessionUser.id },
       select: { organizationId: true, setor: true }
     })
 
@@ -34,12 +34,12 @@ export async function getOrganizationUsers() {
 }
 
 export async function getTeams() {
-  const session = await auth()
-  if (!session?.user) return []
+  const sessionUser = await getSessionUser()
+  if (!sessionUser) return []
 
   try {
     const currentUser = await prisma.user.findUnique({
-      where: { id: session.user.id },
+      where: { id: sessionUser.id },
       select: { organizationId: true }
     })
 
@@ -58,11 +58,11 @@ export async function getTeams() {
 }
 
 export async function createTeam(name: string, shift: string, setor?: string) {
-  const session = await auth()
-  if (!session?.user) throw new Error('Unauthorized')
+  const sessionUser = await getSessionUser()
+  if (!sessionUser) throw new Error('Unauthorized')
 
   const currentUser = await prisma.user.findUnique({
-    where: { id: session.user.id },
+    where: { id: sessionUser.id },
     select: { organizationId: true }
   })
 
@@ -82,8 +82,8 @@ export async function createTeam(name: string, shift: string, setor?: string) {
 }
 
 export async function assignUserToTeam(userId: string, teamId: string | null) {
-  const session = await auth()
-  if (!session?.user) throw new Error('Unauthorized')
+  const sessionUser = await getSessionUser()
+  if (!sessionUser) throw new Error('Unauthorized')
 
   await prisma.user.update({
     where: { id: userId },
@@ -94,11 +94,11 @@ export async function assignUserToTeam(userId: string, teamId: string | null) {
 }
 
 export async function getTeamsWithMembers() {
-  const session = await auth()
-  if (!session?.user) return []
+  const sessionUser = await getSessionUser()
+  if (!sessionUser) return []
 
   const currentUser = await prisma.user.findUnique({
-    where: { id: session.user.id },
+    where: { id: sessionUser.id },
     select: { organizationId: true }
   })
 
