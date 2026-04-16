@@ -218,6 +218,10 @@ model Routine {
   organization   Organization? @relation(fields: [organizationId], references: [id])
 
   items         ChecklistItem[]
+  executions    RoutineExecution[]
+  
+  lastNotifiedAt DateTime?
+  nextExecutionAt DateTime?
   
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
@@ -225,10 +229,22 @@ model Routine {
   @@schema("public")
 }
 
+model RoutineExecution {
+  id          String   @id @default(cuid())
+  routineId   String
+  routine     Routine  @relation(fields: [routineId], references: [id], onDelete: Cascade)
+  userId      String
+  status      String   @default("COMPLETED") // COMPLETED, SKIPPED
+  notes       String?
+  executedAt  DateTime @default(now())
+
+  @@schema("public")
+}
+
 model ChecklistItem {
   id          String   @id @default(cuid())
   routineId   String
-  routine     Routine  @relation(fields: [routineId], references: [id])
+  routine     Routine  @relation(fields: [routineId], references: [id], onDelete: Cascade)
   description String
   isCompleted Boolean  @default(false)
   
