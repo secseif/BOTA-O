@@ -29,9 +29,11 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { TeamMember, initialTeam } from '@/lib/data';
-import { getActionPlans, createActionPlan, updateActionPlan, deleteActionPlan } from '@/app/actions/plans';
+import { getActionPlans, createActionPlan, updateActionPlan, deleteActionPlan, bulkImportActionPlans } from '@/app/actions/plans';
 import { getResponsibles, getAllTeamMembers } from '@/app/actions/users';
 import { FormattedDate } from '@/components/FormattedDate';
+import Papa from 'papaparse';
+import { toast } from 'sonner';
 
 export default function ActionPlansPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -45,6 +47,7 @@ export default function ActionPlansPage() {
   const [attachments, setAttachments] = useState<File[]>([]);
   const [statusMenuOpen, setStatusMenuOpen] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [isImporting, setIsImporting] = useState(false);
 
   const STATUS_CONFIG: Record<string, { label: string, color: string }> = {
     EM_ANDAMENTO: { label: 'Em Andamento', color: 'bg-blue-500/20 text-blue-400' },
@@ -170,6 +173,51 @@ export default function ActionPlansPage() {
     }
   };
 
+  const handleImportCSV = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsImporting(true);
+    Papa.parse(file, {
+      header: true,
+      skipEmptyLines: true,
+      complete: async (results) => {
+        try {
+          const mappedData = results.data.map((row: any) => ({
+            what: row['Nome da tarefa'] || row['what'],
+            category: row['Nome do Bucket'] || row['category'],
+            status: row['Progresso'] || row['status'],
+            priority: row['Prioridade'] || row['priority'],
+            whoName: row['Atribuído a'] || row['who'],
+            when: row['Data de conclusão'] || row['when'],
+            where: row['Nome do Bucket'] || 'Planner Import',
+            why: 'Importado via Planilha',
+            how: 'Executar conforme planejado'
+          }));
+
+          const response = await bulkImportActionPlans(mappedData);
+          if (response.success) {
+            toast.success(`${response.count} planos importados com sucesso!`);
+            await loadData();
+          } else {
+            toast.error(response.error || 'Erro ao importar planos');
+          }
+        } catch (error) {
+          console.error('Import error:', error);
+          toast.error('Erro ao processar arquivo');
+        } finally {
+          setIsImporting(false);
+          if (e.target) e.target.value = '';
+        }
+      },
+      error: (error) => {
+        console.error('PapaParse error:', error);
+        toast.error('Erro ao ler arquivo CSV');
+        setIsImporting(false);
+      }
+    });
+  };
+
   const filteredPlans = (plans || []).filter(p => 
     (p.what?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
     (p.who?.name?.toLowerCase() || '').includes(searchTerm.toLowerCase())
@@ -186,16 +234,36 @@ export default function ActionPlansPage() {
     <MainLayout>
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
         <div>
-          <h2 className="text-[2.75rem] font-extrabold tracking-tight text-on-surface leading-none mb-2">Planos de Ação 5W1H</h2>
-          <p className="text-on-surface-variant text-sm max-w-2xl font-medium opacity-80">Gerencie, edite e feche os planos de ação gerados pelas rotas diárias.</p>
+          <h2 className="text-3xl font-black tracking-tighter text-on-surface leading-none mb-1 italic uppercase">Planos de Ação <span className="text-blue-500">5W1H</span></h2>
+          <p className="text-on-surface-variant text-[10px] max-w-2xl font-bold opacity-60 uppercase tracking-[0.2em]">Gerencie, edite e feche os planos de ação gerados pelas rotas diárias.</p>
         </div>
-        <button 
-          onClick={openCreateModal}
-          className="bg-primary-container text-on-primary-container px-6 py-2.5 rounded-lg font-semibold flex items-center gap-2 shadow-lg shadow-primary-container/20 hover:scale-[1.02] active:scale-[0.98] transition-all"
-        >
-          <Plus className="w-5 h-5" />
-          Novo Plano
-        </button>
+        <div className="flex gap-3">
+          <div className="relative">
+            <input 
+              type="file" 
+              accept=".csv" 
+              onChange={handleImportCSV} 
+              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+              disabled={isImporting}
+            />
+            <button 
+              className={cn(
+                "bg-surface-container-high text-on-surface px-6 py-2.5 rounded-lg font-semibold flex items-center gap-2 border border-outline-variant/20 transition-all",
+                isImporting && "opacity-50 cursor-not-allowed"
+              )}
+            >
+              {isImporting ? <Loader2 className="w-5 h-5 animate-spin" /> : <CloudUpload className="w-5 h-5" />}
+              Importar CSV
+            </button>
+          </div>
+          <button 
+            onClick={openCreateModal}
+            className="bg-primary-container text-on-primary-container px-6 py-2.5 rounded-lg font-semibold flex items-center gap-2 shadow-lg shadow-primary-container/20 hover:scale-[1.02] active:scale-[0.98] transition-all"
+          >
+            <Plus className="w-5 h-5" />
+            Novo Plano
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-12 gap-4 mb-6">
@@ -217,34 +285,34 @@ export default function ActionPlansPage() {
         </div>
       </div>
 
-      <div className="bg-surface-container-low rounded-2xl overflow-hidden shadow-xl border border-outline-variant/10">
+      <div className="bg-surface-container-low rounded-xl overflow-hidden shadow-xl border border-outline-variant/10">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-surface-container-high/50">
-                <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">O que (What)</th>
-                <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">Responsável (Who)</th>
-                <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">Data Limite (When)</th>
-                <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70 text-center">Prioridade</th>
-                <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70 text-center">Prazo</th>
-                <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70 text-center">Status</th>
-                <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70 text-right">Ações</th>
+                <th className="px-4 py-3 text-[0.65rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">O que (What)</th>
+                <th className="px-4 py-3 text-[0.65rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">Responsável (Who)</th>
+                <th className="px-4 py-3 text-[0.65rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">Data Limite (When)</th>
+                <th className="px-4 py-3 text-[0.65rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70 text-center">Prioridade</th>
+                <th className="px-4 py-3 text-[0.65rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70 text-center">Prazo</th>
+                <th className="px-4 py-3 text-[0.65rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70 text-center">Status</th>
+                <th className="px-4 py-3 text-[0.65rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70 text-right">Ações</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant/5">
               {isLoading ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-20 text-center">
+                  <td colSpan={7} className="px-4 py-12 text-center">
                     <div className="flex flex-col items-center gap-3">
-                      <Loader2 className="w-10 h-10 text-primary animate-spin" />
-                      <p className="text-on-surface-variant font-medium">Carregando planos do banco de dados...</p>
+                      <Loader2 className="w-8 h-8 text-primary animate-spin" />
+                      <p className="text-on-surface-variant text-xs font-medium">Carregando planos...</p>
                     </div>
                   </td>
                 </tr>
               ) : filteredPlans.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-20 text-center">
-                    <p className="text-on-surface-variant font-medium">Nenhum plano de ação encontrado.</p>
+                  <td colSpan={7} className="px-4 py-12 text-center">
+                    <p className="text-on-surface-variant text-xs font-medium">Nenhum plano de ação encontrado.</p>
                   </td>
                 </tr>
               ) : (
@@ -257,31 +325,31 @@ export default function ActionPlansPage() {
                       onClick={() => openEditModal(plan)}
                       className="hover:bg-primary-container/5 transition-colors group cursor-pointer"
                     >
-                      <td className="px-6 py-5">
+                      <td className="px-4 py-3">
                         <div className="flex flex-col">
-                          <div className="flex items-center gap-3">
+                          <div className="flex items-center gap-2">
                             <div className={cn(
-                              "w-1.5 h-1.5 rounded-full",
+                              "w-1 h-1 rounded-full",
                               plan.priority === 'URGENTE' ? "bg-error animate-pulse" : "bg-tertiary"
                             )}></div>
-                            <span className="text-sm font-semibold text-on-surface">{plan.what}</span>
+                            <span className="text-xs font-semibold text-on-surface">{plan.what}</span>
                           </div>
                           {plan.risk && (
-                            <span className="text-[10px] text-on-surface-variant/50 ml-[1.125rem] mt-1 font-medium uppercase tracking-wider">
-                              Risco: {plan.risk}
+                            <span className="text-[9px] text-on-surface-variant/50 ml-3 mt-0.5 font-medium uppercase tracking-wider">
+                              {plan.risk}
                             </span>
                           )}
                         </div>
                       </td>
-                    <td className="px-6 py-5">
+                    <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
-                        <div className="relative w-7 h-7 rounded-full bg-surface-container-highest flex items-center justify-center text-[10px] font-bold text-primary overflow-hidden shrink-0">
+                        <div className="relative w-6 h-6 rounded-full bg-surface-container-highest flex items-center justify-center text-[9px] font-bold text-primary overflow-hidden shrink-0">
                           {plan.who?.image ? (
                             <Image 
                               src={plan.who.image} 
                               alt="" 
-                              width={28}
-                              height={28}
+                              width={24}
+                              height={24}
                               className="w-full h-full object-cover" 
                               referrerPolicy="no-referrer" 
                             />
@@ -289,38 +357,38 @@ export default function ActionPlansPage() {
                             plan.who?.name?.charAt(0) || '?'
                           )}
                         </div>
-                        <span className="text-sm text-on-surface-variant">{plan.who?.name || 'Não atribuído'}</span>
+                        <span className="text-xs text-on-surface-variant truncate max-w-[100px]">{plan.who?.name || 'Não atribuído'}</span>
                       </div>
                     </td>
-                    <td className="px-6 py-5">
-                      <span className="text-sm font-mono text-on-surface-variant">
+                    <td className="px-4 py-3">
+                      <span className="text-xs font-mono text-on-surface-variant">
                         {plan.when ? <FormattedDate date={plan.when} /> : '-'}
                       </span>
                     </td>
-                      <td className="px-6 py-5 text-center">
+                      <td className="px-4 py-3 text-center">
                         <span className={cn(
-                          "inline-flex px-2 py-1 rounded text-[10px] font-black uppercase tracking-tighter",
+                          "inline-flex px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-tighter",
                           plan.priority === 'URGENTE' ? "bg-error-container/20 text-error" : "bg-primary-container/20 text-primary"
                         )}>
                           {plan.priority}
                         </span>
                       </td>
-                      <td className="px-6 py-5 text-center">
+                      <td className="px-4 py-3 text-center">
                         <span className={cn(
-                          "inline-flex px-3 py-1 rounded-full text-[11px] font-bold uppercase",
-                          isAtrasada ? "bg-error/20 text-error animate-pulse" : "bg-green-500/20 text-green-400"
+                          "inline-flex px-2 py-0.5 rounded-full text-[9px] font-bold uppercase",
+                          isAtrasada ? "bg-error/20 text-error" : "bg-green-500/20 text-green-400"
                         )}>
                           {isAtrasada ? "Atrasada" : "No Prazo"}
                         </span>
                       </td>
-                      <td className="px-6 py-5 text-center relative" onClick={(e) => e.stopPropagation()}>
+                      <td className="px-4 py-3 text-center relative" onClick={(e) => e.stopPropagation()}>
                         <button 
                           onClick={(e) => {
                             e.stopPropagation();
                             setStatusMenuOpen(statusMenuOpen === plan.id ? null : plan.id);
                           }}
                           className={cn(
-                            "inline-flex px-3 py-1 rounded-full text-[11px] font-bold uppercase transition-all hover:scale-105 active:scale-95",
+                            "inline-flex px-2 py-0.5 rounded-full text-[9px] font-bold uppercase transition-all hover:scale-105 active:scale-95",
                             STATUS_CONFIG[plan.status]?.color || "bg-surface-container-highest text-primary"
                           )}
                         >
@@ -333,19 +401,19 @@ export default function ActionPlansPage() {
                               className="fixed inset-0 z-40" 
                               onClick={() => setStatusMenuOpen(null)}
                             />
-                            <div className="absolute left-1/2 -translate-x-1/2 top-full mt-2 w-56 bg-surface-container-high border border-outline-variant/20 rounded-xl shadow-2xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-                              <div className="p-1.5 grid grid-cols-1 gap-1 max-h-[300px] overflow-y-auto custom-scrollbar">
+                            <div className="absolute left-1/2 -translate-x-1/2 top-full mt-1 w-48 bg-surface-container-high border border-outline-variant/20 rounded-lg shadow-2xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+                              <div className="p-1 grid grid-cols-1 gap-0.5 max-h-[250px] overflow-y-auto custom-scrollbar">
                                 {Object.entries(STATUS_CONFIG).map(([value, config]) => (
                                   <button
                                     key={value}
                                     onClick={() => handleStatusUpdate(plan.id, value)}
                                     className={cn(
-                                      "flex items-center justify-between px-3 py-2 rounded-lg text-[10px] font-bold uppercase transition-colors",
+                                      "flex items-center justify-between px-2 py-1.5 rounded-md text-[9px] font-bold uppercase transition-colors",
                                       plan.status === value ? "bg-primary/10 text-primary" : "hover:bg-white/5 text-on-surface-variant"
                                     )}
                                   >
                                     <span>{config.label}</span>
-                                    {plan.status === value && <Check className="w-3 h-3" />}
+                                    {plan.status === value && <Check className="w-2.5 h-2.5" />}
                                   </button>
                                 ))}
                               </div>
@@ -353,17 +421,17 @@ export default function ActionPlansPage() {
                           </>
                         )}
                       </td>
-                    <td className="px-6 py-5 text-right" onClick={(e) => e.stopPropagation()}>
-                      <div className="flex items-center justify-end gap-2">
+                    <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center justify-end gap-1">
                         <button 
                           onClick={(e) => {
                             e.stopPropagation();
                             handleDeletePlan(plan.id);
                           }}
                           disabled={isPending}
-                          className="text-on-surface-variant hover:text-error transition-colors p-2 rounded-lg hover:bg-error/10 disabled:opacity-50"
+                          className="text-on-surface-variant hover:text-error transition-colors p-1.5 rounded-md hover:bg-error/10 disabled:opacity-50"
                         >
-                          <Trash2 className="w-4 h-4" />
+                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     </td>
@@ -374,14 +442,14 @@ export default function ActionPlansPage() {
             </tbody>
           </table>
         </div>
-        <div className="px-6 py-4 bg-surface-container-high/30 border-t border-outline-variant/5 flex items-center justify-between">
-          <span className="text-xs text-on-surface-variant">Mostrando {filteredPlans.length} de {plans.length} planos ativos</span>
-          <div className="flex gap-2">
+        <div className="px-4 py-2 bg-surface-container-high/30 border-t border-outline-variant/5 flex items-center justify-between">
+          <span className="text-[10px] text-on-surface-variant">Mostrando {filteredPlans.length} de {plans.length} planos</span>
+          <div className="flex gap-1">
             <button className="p-1 rounded bg-surface-container hover:bg-surface-container-highest disabled:opacity-30">
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeft className="w-3 h-3" />
             </button>
             <button className="p-1 rounded bg-surface-container hover:bg-surface-container-highest">
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight className="w-3 h-3" />
             </button>
           </div>
         </div>
