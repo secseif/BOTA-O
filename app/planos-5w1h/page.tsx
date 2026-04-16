@@ -32,7 +32,6 @@ import { TeamMember, initialTeam } from '@/lib/data';
 import { getActionPlans, createActionPlan, updateActionPlan, deleteActionPlan, bulkImportActionPlans } from '@/app/actions/plans';
 import { getResponsibles, getAllTeamMembers } from '@/app/actions/users';
 import { FormattedDate } from '@/components/FormattedDate';
-import * as Papa from 'papaparse';
 import { toast } from 'sonner';
 
 export default function ActionPlansPage() {
@@ -173,11 +172,15 @@ export default function ActionPlansPage() {
     }
   };
 
-  const handleImportCSV = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImportCSV = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     setIsImporting(true);
+    
+    // Import dinâmico para evitar erros de build
+    const Papa = (await import('papaparse')).default;
+
     Papa.parse(file, {
       header: true,
       skipEmptyLines: true,
