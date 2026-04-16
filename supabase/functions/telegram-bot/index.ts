@@ -10,6 +10,12 @@ const SYSTEM_PROMPT = `
 Você é um assistente de automação industrial especializado em 5W2H e Gestão de Rotinas.
 Sua tarefa é identificar se o usuário quer criar uma "ROTINA" (algo repetitivo) ou um "PLANO_DE_ACAO" (uma ação específica 5W2H).
 
+Se for CONCLUSAO_DE_ROTINA:
+{
+  "type": "COMPLETION",
+  "routineTitle": string (O título ou parte do título da rotina que foi concluída)
+}
+
 Retorne APENAS um JSON válido.
 
 Se for ROTINA:
@@ -65,15 +71,70 @@ serve(async (req) => {
     const chatId = message.chat.id
     const text = message.text
 
+    // Lógica de Confirmação de Rotina
+    if (text.startsWith('/concluir_')) {
+      const routineId = text.split('_')[1]
+      console.log(`✅ Confirmando execução da rotina: ${routineId}`)
+
+      // Buscar a rotina
+      const { data: routine, error: fetchError } = await supabase
+        .from('Routine')
+        .select('*')
+        .eq('id', routineId)
+        .single()
+
+      if (fetchError || !routine) {
+        await sendMessage(botToken, chatId, '❌ Rotina não encontrada ou erro ao buscar.')
+        return new Response(JSON.stringify({ ok: true }), { headers: corsHeaders })
+      }
+
+      // Calcular próxima execução
+      const calculateNext = (freq: string, interval?: number | null) => {
+        const d = new Date()
+        if (freq === 'HOURLY') d.setHours(d.getHours() + (interval || 1))
+        else if (freq === 'DAILY') d.setDate(d.getDate() + 1)
+        else if (freq === 'WEEKLY') d.setDate(d.getDate() + 7)
+        else if (freq === 'MONTHLY') d.setMonth(d.getMonth() + 1)
+        return d.toISOString()
+      }
+
+      const nextExec = calculateNext(routine.frequency, routine.interval)
+
+      // Inserir execução e atualizar rotina
+      const { error: execError } = await supabase.from('RoutineExecution').insert({
+        routineId: routine.id,
+        userId: routine.responsibleId,
+        status: 'COMPLETED',
+        executedAt: new Date().toISOString()
+      })
+
+      const { error: updateError } = await supabase
+        .from('Routine')
+        .update({ 
+          nextExecutionAt: nextExec,
+          lastNotifiedAt: null // Resetar notificação para o próximo ciclo
+        })
+        .eq('id', routineId)
+
+      if (execError || updateError) {
+        console.error('Erro ao atualizar execução:', { execError, updateError })
+        await sendMessage(botToken, chatId, '❌ Erro ao salvar a conclusão no banco de dados.')
+      } else {
+        await sendMessage(botToken, chatId, `✅ *Excelente!* A rotina "${routine.title}" foi marcada como concluída.\n\nPróxima execução agendada para: ${new Date(nextExec).toLocaleString('pt-BR')}`)
+      }
+      
+      return new Response(JSON.stringify({ ok: true }), { headers: corsHeaders })
+    }
+
     if (text === '/start') {
       await sendMessage(botToken, chatId, 'Olá! Eu sou o seu assistente de produção via Supabase Edge Functions.\n\nVocê pode:\n1. Criar **Rotinas**\n2. Criar **Ações (5W2H)**')
       return new Response(JSON.stringify({ ok: true }), { headers: corsHeaders })
     }
 
-    // Gemini Processing via Fetch (Usando Gemini 2.0 Flash - Mais estável)
-    console.log('🤖 [v2.1] Processando com Gemini 2.0 Flash...')
+    // Gemini Processing via Fetch (Usando Gemini 3 - Mais estável)
+    console.log('🤖 [v3.0] Processando com Gemini 3 Flash...')
     
-    let geminiResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`, {
+    let geminiResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${geminiKey}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -88,10 +149,10 @@ serve(async (req) => {
       })
     })
 
-    // Fallback para gemini-1.5-pro se o 2.0 falhar (usando v1beta que é mais flexível)
+    // Fallback para gemini-3.1-pro-preview se o flash falhar
     if (!geminiResponse.ok) {
-      console.warn('⚠️ gemini-2.0-flash falhou, tentando fallback...')
-      geminiResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-pro:generateContent?key=${geminiKey}`, {
+      console.warn('⚠️ gemini-3-flash falhou, tentando fallback pro...')
+      geminiResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-pro-preview:generateContent?key=${geminiKey}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -193,6 +254,46 @@ serve(async (req) => {
       }
 
       await sendMessage(botToken, chatId, `🚀 *Ação Criada!*\n\n*O que:* ${data.what}`)
+    } else if (data.type === 'COMPLETION') {
+      // Tentar encontrar a rotina pelo título
+      const { data: routines, error: fError } = await supabase
+        .from('Routine')
+        .select('*')
+        .ilike('title', `%${data.routineTitle}%`)
+        .eq('responsibleId', user.id)
+        .order('nextExecutionAt', { ascending: true })
+        .limit(1)
+
+      if (fError || !routines || routines.length === 0) {
+        await sendMessage(botToken, chatId, `⚠️ Não encontrei nenhuma rotina com o título "${data.routineTitle}" pendente para você.`)
+      } else {
+        const routine = routines[0]
+        
+        // Calcular próxima execução
+        const calculateNext = (freq: string, interval?: number | null) => {
+          const d = new Date()
+          if (freq === 'HOURLY') d.setHours(d.getHours() + (interval || 1))
+          else if (freq === 'DAILY') d.setDate(d.getDate() + 1)
+          else if (freq === 'WEEKLY') d.setDate(d.getDate() + 7)
+          else if (freq === 'MONTHLY') d.setMonth(d.getMonth() + 1)
+          return d.toISOString()
+        }
+
+        const nextExec = calculateNext(routine.frequency, routine.interval)
+
+        await supabase.from('RoutineExecution').insert({
+          routineId: routine.id,
+          userId: user.id,
+          status: 'COMPLETED'
+        })
+
+        await supabase.from('Routine').update({ 
+          nextExecutionAt: nextExec,
+          lastNotifiedAt: null
+        }).eq('id', routine.id)
+
+        await sendMessage(botToken, chatId, `✅ *Confirmado!* Marquei a rotina "${routine.title}" como concluída.\n\nPróxima execução: ${new Date(nextExec).toLocaleString('pt-BR')}`)
+      }
     }
 
     return new Response(JSON.stringify({ ok: true }), { headers: corsHeaders })
