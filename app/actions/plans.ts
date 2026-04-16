@@ -1,16 +1,16 @@
 'use server'
 
 import { prisma } from '@/lib/prisma'
-import { auth } from '@/lib/auth'
+import { getSessionUser } from '@/lib/session'
 import { revalidatePath } from 'next/cache'
 
 export async function getActionPlans() {
-  const session = await auth()
-  if (!session?.user) return []
+  const sessionUser = await getSessionUser()
+  if (!sessionUser) return []
 
   try {
     const user = await prisma.user.findUnique({
-      where: { id: session.user.id },
+      where: { id: sessionUser.id },
       select: { organizationId: true }
     })
 
@@ -42,12 +42,12 @@ export async function getActionPlans() {
 }
 
 export async function createActionPlan(data: any) {
-  const session = await auth()
-  if (!session?.user) throw new Error('Não autorizado')
+  const sessionUser = await getSessionUser()
+  if (!sessionUser) throw new Error('Não autorizado')
 
   try {
     const user = await prisma.user.findUnique({
-      where: { id: session.user.id },
+      where: { id: sessionUser.id },
       select: { organizationId: true }
     })
 
@@ -64,9 +64,9 @@ export async function createActionPlan(data: any) {
         difficulty: data.difficulty || 'media',
         priority: data.priority || 'media',
         risk: data.risk || 'adequacao',
-        whoId: data.whoId || session.user.id!,
+        whoId: data.whoId || sessionUser.id!,
         teamId: data.teamId || null,
-        leaderId: session.user.id!,
+        leaderId: sessionUser.id!,
         participants: data.participants || [],
         attachments: data.attachments || [],
         organizationId: user?.organizationId || null,
@@ -83,8 +83,8 @@ export async function createActionPlan(data: any) {
 }
 
 export async function updateActionPlan(id: string, data: any) {
-  const session = await auth()
-  if (!session?.user) throw new Error('Não autorizado')
+  const sessionUser = await getSessionUser()
+  if (!sessionUser) throw new Error('Não autorizado')
 
   try {
     const oldPlan = await prisma.actionPlan.findUnique({ where: { id } })
@@ -130,8 +130,8 @@ export async function updateActionPlan(id: string, data: any) {
 }
 
 export async function deleteActionPlan(id: string) {
-  const session = await auth()
-  if (!session?.user) throw new Error('Não autorizado')
+  const sessionUser = await getSessionUser()
+  if (!sessionUser) throw new Error('Não autorizado')
 
   try {
     await prisma.actionPlan.delete({ where: { id } })
@@ -145,12 +145,12 @@ export async function deleteActionPlan(id: string) {
 }
 
 export async function getAvailableActions() {
-  const session = await auth()
-  if (!session?.user) return []
+  const sessionUser = await getSessionUser()
+  if (!sessionUser) return []
 
   try {
     const user = await prisma.user.findUnique({
-      where: { id: session.user.id },
+      where: { id: sessionUser.id },
       select: { organizationId: true }
     })
 
@@ -186,8 +186,8 @@ export async function getAvailableActions() {
 }
 
 export async function assignActionToTeam(actionId: string, teamId: string | null) {
-  const session = await auth()
-  if (!session?.user) throw new Error('Não autorizado')
+  const sessionUser = await getSessionUser()
+  if (!sessionUser) throw new Error('Não autorizado')
 
   try {
     await prisma.actionPlan.update({
@@ -200,5 +200,86 @@ export async function assignActionToTeam(actionId: string, teamId: string | null
   } catch (error) {
     console.error('Error assigning action to team:', error)
     return { error: 'Falha ao vincular ação' }
+  }
+}
+
+export async function bulkImportActionPlans(plans: any[]) {
+  const sessionUser = await getSessionUser()
+  if (!sessionUser) throw new Error('Não autorizado')
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: sessionUser.id },
+      select: { organizationId: true }
+    })
+
+    const allUsers = await prisma.user.findMany({
+      where: {
+        OR: [
+          { organizationId: user?.organizationId },
+          { organizationId: null }
+        ]
+      },
+      select: { id: true, name: true }
+    })
+
+    const createdPlans = []
+    for (const planData of plans) {
+      // Tentar encontrar o responsável pelo nome
+      let whoId = sessionUser.id!
+      if (planData.whoName) {
+        const foundUser = allUsers.find(u => 
+          u.name?.toLowerCase().includes(planData.whoName.toLowerCase())
+        )
+        if (foundUser) whoId = foundUser.id
+      }
+
+      // Mapeamento de Status
+      let status: any = 'EM_ANDAMENTO'
+      const prog = planData.status?.toLowerCase() || ''
+      if (prog.includes('concluíd') || prog.includes('complet')) status = 'CONCLUIDA'
+      else if (prog.includes('atrasad')) status = 'ATRASADA'
+      else if (prog.includes('cancelad')) status = 'CANCELADA'
+
+      // Mapeamento de Prioridade
+      let priority = 'media'
+      let prioritySLA: any = 'MEDIO_15D'
+      const prio = planData.priority?.toLowerCase() || ''
+      if (prio.includes('urgent') || prio.includes('important')) {
+        priority = 'URGENTE'
+        prioritySLA = 'URGENTE_24H'
+      } else if (prio.includes('alt')) {
+        priority = 'alta'
+        prioritySLA = 'IMPORTANTE_7D'
+      }
+
+      const plan = await prisma.actionPlan.create({
+        data: {
+          what: planData.what || 'Sem descrição',
+          why: planData.why || 'Importado via Planilha',
+          where: planData.where || 'Geral',
+          when: planData.when ? new Date(planData.when) : new Date(),
+          how: planData.how || 'Executar conforme planejado',
+          category: planData.category || 'Geral',
+          status: status,
+          prioritySLA: prioritySLA,
+          difficulty: 'media',
+          priority: priority,
+          risk: 'adequacao',
+          whoId: whoId,
+          leaderId: sessionUser.id!,
+          organizationId: user?.organizationId || null,
+          completedAt: status === 'CONCLUIDA' ? new Date() : null
+        }
+      })
+      createdPlans.push(plan)
+    }
+
+    revalidatePath('/planos-5w1h')
+    revalidatePath('/dashboard')
+    return { success: true, count: createdPlans.length }
+  } catch (error) {
+    console.error('Error bulk importing plans:', error)
+    return { error: 'Falha ao importar planos' }
   }
 }
