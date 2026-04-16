@@ -14,13 +14,9 @@ export async function getActionPlans() {
       select: { organizationId: true }
     })
 
-    const orgFilter = user?.organizationId 
-      ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
-      : {};
-
     return await prisma.actionPlan.findMany({
       where: {
-        ...orgFilter
+        organizationId: user?.organizationId
       },
       orderBy: { createdAt: 'desc' },
       include: {
@@ -69,7 +65,7 @@ export async function createActionPlan(data: any) {
         leaderId: session.user.id!,
         participants: data.participants || [],
         attachments: data.attachments || [],
-        organizationId: user?.organizationId || null,
+        organizationId: user?.organizationId,
         completedAt: data.status === 'CONCLUIDA' ? new Date() : null
       }
     })
@@ -154,22 +150,14 @@ export async function getAvailableActions() {
       select: { organizationId: true }
     })
 
-    const orgFilter = user?.organizationId 
-      ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
-      : {};
-
     return await prisma.actionPlan.findMany({
       where: {
-        AND: [
-          orgFilter,
-          {
-            OR: [
-              { teamId: null },
-              { teamId: "" }
-            ]
-          },
-          { status: { not: 'CONCLUIDA' } }
-        ]
+        organizationId: user?.organizationId,
+        OR: [
+          { teamId: null },
+          { teamId: "" }
+        ],
+        status: { not: 'CONCLUIDA' }
       },
       select: {
         id: true,
