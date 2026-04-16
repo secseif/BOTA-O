@@ -246,6 +246,16 @@ export default function RoutinesPage() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <div 
+          onClick={() => handleOpenModal()}
+          className="bg-[#0f1115] border-2 border-dashed border-white/5 rounded-[2rem] flex flex-col items-center justify-center p-8 group hover:border-blue-600/40 cursor-pointer transition-all h-full min-h-[200px] shadow-2xl"
+        >
+          <div className="w-16 h-16 rounded-[1.5rem] bg-blue-600/10 flex items-center justify-center text-blue-500 group-hover:scale-110 transition-transform mb-4 shadow-xl shadow-blue-600/5">
+            <Plus className="w-8 h-8" />
+          </div>
+          <span className="font-black text-white/40 group-hover:text-white transition-colors uppercase tracking-widest text-xs">Nova Rota de Rotina</span>
+        </div>
+
         {filteredRoutines.map((routine) => (
           <div key={routine.id} className="relative group">
             <div onClick={() => { setSelectedRoutine(routine); setIsChecklistOpen(true); }} className="cursor-pointer">
@@ -275,16 +285,6 @@ export default function RoutinesPage() {
             </div>
           </div>
         ))}
-        
-        <div 
-          onClick={() => handleOpenModal()}
-          className="bg-[#0f1115] border-2 border-dashed border-white/5 rounded-[2rem] flex flex-col items-center justify-center p-8 group hover:border-blue-600/40 cursor-pointer transition-all h-full min-h-[200px] shadow-2xl"
-        >
-          <div className="w-16 h-16 rounded-[1.5rem] bg-blue-600/10 flex items-center justify-center text-blue-500 group-hover:scale-110 transition-transform mb-4 shadow-xl shadow-blue-600/5">
-            <Plus className="w-8 h-8" />
-          </div>
-          <span className="font-black text-white/40 group-hover:text-white transition-colors uppercase tracking-widest text-xs">Nova Rota de Rotina</span>
-        </div>
       </div>
 
       {/* Modal de Criação/Edição */}
