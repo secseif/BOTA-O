@@ -160,7 +160,7 @@ export default function RegisterPage() {
                           required
                           value={organizationCode}
                           onChange={(e) => setOrganizationCode(e.target.value.toUpperCase())}
-                          className="w-full pl-11 pr-4 py-2.5 bg-stone-50 border border-stone-200 rounded-xl focus:ring-2 focus:ring-stone-900 focus:border-transparent outline-none"
+                          className="w-full pl-11 pr-4 py-2.5 bg-stone-50 border border-stone-200 rounded-xl focus:ring-2 focus:ring-stone-900 focus:border-transparent outline-none text-stone-900 font-medium"
                           placeholder="Ex: BJJA"
                         />
                       </div>
@@ -175,7 +175,7 @@ export default function RegisterPage() {
                           required
                           value={setor}
                           onChange={(e) => setSetor(e.target.value)}
-                          className="w-full pl-11 pr-4 py-2.5 bg-stone-50 border border-stone-200 rounded-xl focus:ring-2 focus:ring-stone-900 focus:border-transparent outline-none"
+                          className="w-full pl-11 pr-4 py-2.5 bg-stone-50 border border-stone-200 rounded-xl focus:ring-2 focus:ring-stone-900 focus:border-transparent outline-none text-stone-900 font-medium"
                           placeholder="Ex: Produção"
                         />
                       </div>
@@ -190,7 +190,7 @@ export default function RegisterPage() {
                           required
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
-                          className="w-full pl-11 pr-4 py-2.5 bg-stone-50 border border-stone-200 rounded-xl focus:ring-2 focus:ring-stone-900 focus:border-transparent outline-none"
+                          className="w-full pl-11 pr-4 py-2.5 bg-stone-50 border border-stone-200 rounded-xl focus:ring-2 focus:ring-stone-900 focus:border-transparent outline-none text-stone-900 font-medium"
                           placeholder="seu@email.com"
                         />
                       </div>
@@ -205,7 +205,7 @@ export default function RegisterPage() {
                           required
                           value={confirmEmail}
                           onChange={(e) => setConfirmEmail(e.target.value)}
-                          className="w-full pl-11 pr-4 py-2.5 bg-stone-50 border border-stone-200 rounded-xl focus:ring-2 focus:ring-stone-900 focus:border-transparent outline-none"
+                          className="w-full pl-11 pr-4 py-2.5 bg-stone-50 border border-stone-200 rounded-xl focus:ring-2 focus:ring-stone-900 focus:border-transparent outline-none text-stone-900 font-medium"
                           placeholder="Confirme seu email"
                         />
                       </div>
@@ -220,7 +220,7 @@ export default function RegisterPage() {
                           required
                           value={whatsapp}
                           onChange={(e) => setWhatsapp(e.target.value)}
-                          className="w-full pl-11 pr-4 py-2.5 bg-stone-50 border border-stone-200 rounded-xl focus:ring-2 focus:ring-stone-900 focus:border-transparent outline-none"
+                          className="w-full pl-11 pr-4 py-2.5 bg-stone-50 border border-stone-200 rounded-xl focus:ring-2 focus:ring-stone-900 focus:border-transparent outline-none text-stone-900 font-medium"
                           placeholder="(00) 00000-0000"
                         />
                       </div>
@@ -236,7 +236,7 @@ export default function RegisterPage() {
                           minLength={6}
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
-                          className="w-full pl-11 pr-4 py-2.5 bg-stone-50 border border-stone-200 rounded-xl focus:ring-2 focus:ring-stone-900 focus:border-transparent outline-none"
+                          className="w-full pl-11 pr-4 py-2.5 bg-stone-50 border border-stone-200 rounded-xl focus:ring-2 focus:ring-stone-900 focus:border-transparent outline-none text-stone-900 font-medium"
                           placeholder="••••••••"
                         />
                       </div>
@@ -251,7 +251,7 @@ export default function RegisterPage() {
                           required
                           value={confirmPassword}
                           onChange={(e) => setConfirmPassword(e.target.value)}
-                          className="w-full pl-11 pr-4 py-2.5 bg-stone-50 border border-stone-200 rounded-xl focus:ring-2 focus:ring-stone-900 focus:border-transparent outline-none"
+                          className="w-full pl-11 pr-4 py-2.5 bg-stone-50 border border-stone-200 rounded-xl focus:ring-2 focus:ring-stone-900 focus:border-transparent outline-none text-stone-900 font-medium"
                           placeholder="••••••••"
                         />
                       </div>
