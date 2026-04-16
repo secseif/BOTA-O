@@ -191,7 +191,7 @@ export default function TurnosPage() {
     if (!shiftId) return { levels: [], count: 0 };
     
     // Normalização robusta para comparação de turnos
-    const normalize = (s: any) => String(s || '').toUpperCase().replace(/TURNO/g, '').replace(/\s+/g, '').trim();
+    const normalize = (s: any) => String(s || '').toUpperCase().replace(/TURNO/gi, '').replace(/\s+/g, '').trim();
     const targetShift = normalize(shiftId);
 
     const members = team.filter(m => m && normalize(m.shift) === targetShift);
