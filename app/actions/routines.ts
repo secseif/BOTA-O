@@ -97,6 +97,21 @@ export async function upsertRoutine(data: any) {
       } catch (e) {}
     }
 
+    // Função auxiliar para calcular próxima execução
+    const calculateNextExecution = (freq: string, interval?: number | null) => {
+      const now = new Date()
+      if (freq === 'HOURLY') {
+        now.setHours(now.getHours() + (interval || 1))
+      } else if (freq === 'DAILY') {
+        now.setDate(now.getDate() + 1)
+      } else if (freq === 'WEEKLY') {
+        now.setDate(now.getDate() + 7)
+      } else if (freq === 'MONTHLY') {
+        now.setMonth(now.getMonth() + 1)
+      }
+      return now
+    }
+
     const routineData = {
       title,
       description: data.description || null,
@@ -105,6 +120,7 @@ export async function upsertRoutine(data: any) {
       interval: data.frequency === 'HOURLY' ? (Number(data.interval) || 1) : null,
       responsibleId,
       organizationId,
+      nextExecutionAt: calculateNextExecution(data.frequency || 'DAILY', data.interval)
     }
 
     console.log('Dados para o Prisma:', JSON.stringify(routineData))
@@ -123,6 +139,7 @@ export async function upsertRoutine(data: any) {
             interval: routineData.interval,
             responsibleId: routineData.responsibleId,
             organizationId: routineData.organizationId,
+            nextExecutionAt: routineData.nextExecutionAt,
             items: {
               create: items
             }
@@ -138,6 +155,7 @@ export async function upsertRoutine(data: any) {
             interval: routineData.interval,
             responsibleId: routineData.responsibleId,
             organizationId: routineData.organizationId,
+            nextExecutionAt: routineData.nextExecutionAt,
             items: {
               create: items
             }
@@ -171,12 +189,21 @@ export async function deleteRoutine(id: string) {
   if (!session?.user) throw new Error('Unauthorized')
 
   try {
-    await prisma.routine.delete({
-      where: { id }
+    await prisma.$transaction(async (tx) => {
+      // Deletar itens primeiro para evitar erro de constraint se o CASCADE não estiver ativo no banco
+      await tx.checklistItem.deleteMany({
+        where: { routineId: id }
+      })
+      
+      await tx.routine.delete({
+        where: { id }
+      })
     })
+    
     revalidatePath('/rotinas')
-  } catch (error) {
+    return { success: true }
+  } catch (error: any) {
     console.error('Error deleting routine:', error)
-    throw error
+    return { success: false, error: error.message }
   }
 }
