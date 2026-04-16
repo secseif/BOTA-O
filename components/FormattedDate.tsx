@@ -1,22 +1,21 @@
-import { format } from 'date-fns'
-import { ptBR } from 'date-fns/locale'
+'use client';
+
+import { useState, useEffect } from 'react';
 
 interface FormattedDateProps {
-  date: string | Date | number
-  formatString?: string
+  date: string | Date;
 }
 
-export function FormattedDate({ date, formatString = 'dd MMM yyyy' }: FormattedDateProps) {
-  if (!date) return null
-  
-  let formattedDate = ''
-  try {
-    const dateObj = new Date(date)
-    formattedDate = format(dateObj, formatString, { locale: ptBR })
-  } catch (error) {
-    console.error('Error formatting date:', error)
-    return null
-  }
-  
-  return <>{formattedDate}</>
+export function FormattedDate({ date }: FormattedDateProps) {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMounted(true);
+  }, []);
+
+  if (!mounted || !date) return <span className="opacity-0">-</span>;
+
+  const d = new Date(date);
+  return <span>{d.toLocaleDateString('pt-BR')}</span>;
 }
