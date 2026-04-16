@@ -36,7 +36,7 @@ export async function getResponsibles() {
 
     const orgFilter = user?.organizationId 
       ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
-      : { organizationId: 'cmnenuh3z0000s6at7vf62i7b' }; // Fallback BJJA
+      : { OR: [{ organizationId: null }, { organizationId: 'cmnenuh3z0000s6at7vf62i7b' }] }; 
 
     return await prisma.user.findMany({
       where: {
@@ -231,7 +231,7 @@ export async function getAllTeamMembers() {
 
     const orgFilter = user?.organizationId 
       ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
-      : { organizationId: 'cmnenuh3z0000s6at7vf62i7b' }; // Fallback BJJA
+      : { OR: [{ organizationId: null }, { organizationId: 'cmnenuh3z0000s6at7vf62i7b' }] }; 
 
     return await prisma.user.findMany({
       where: {
