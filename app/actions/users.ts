@@ -1,7 +1,7 @@
 'use server'
 
 import { prisma } from '@/lib/prisma'
-import { getSessionUser } from '@/lib/session'
+import { auth } from '@/lib/auth'
 
 const RESPONSIBLE_ROLES = [
   'GERENTE',
@@ -18,18 +18,18 @@ const RESPONSIBLE_ROLES = [
 ]
 
 export async function getResponsibles() {
-  const currentUser = await getSessionUser()
-  if (!currentUser) return []
+  const session = await auth()
+  if (!session?.user) return []
 
   try {
     let user = await prisma.user.findUnique({
-      where: { id: currentUser.id },
+      where: { id: session.user.id },
       select: { organizationId: true }
     })
 
-    if (!user && currentUser.email) {
+    if (!user && session.user.email) {
       user = await prisma.user.findUnique({
-        where: { email: currentUser.email },
+        where: { email: session.user.email },
         select: { organizationId: true }
       })
     }
@@ -66,11 +66,11 @@ export async function getResponsibles() {
 }
 
 export async function upsertTeamMember(data: any) {
-  const sessionUser = await getSessionUser()
-  if (!sessionUser) throw new Error('Unauthorized')
+  const session = await auth()
+  if (!session?.user) throw new Error('Unauthorized')
 
   const currentUser = await prisma.user.findUnique({
-    where: { id: sessionUser.id },
+    where: { id: session.user.id },
     select: { organizationId: true }
   })
 
@@ -204,8 +204,8 @@ export async function upsertTeamMember(data: any) {
 }
 
 export async function deleteTeamMember(id: string) {
-  const sessionUser = await getSessionUser()
-  if (!sessionUser) throw new Error('Unauthorized')
+  const session = await auth()
+  if (!session?.user) throw new Error('Unauthorized')
 
   return await prisma.user.delete({
     where: { id }
@@ -213,18 +213,18 @@ export async function deleteTeamMember(id: string) {
 }
 
 export async function getAllTeamMembers() {
-  const currentUserFromSession = await getSessionUser()
-  if (!currentUserFromSession) return []
+  const session = await auth()
+  if (!session?.user) return []
 
   try {
     let user = await prisma.user.findUnique({
-      where: { id: currentUserFromSession.id },
+      where: { id: session.user.id },
       select: { organizationId: true }
     })
 
-    if (!user && currentUserFromSession.email) {
+    if (!user && session.user.email) {
       user = await prisma.user.findUnique({
-        where: { email: currentUserFromSession.email },
+        where: { email: session.user.email },
         select: { organizationId: true }
       })
     }
@@ -260,11 +260,11 @@ export async function getAllTeamMembers() {
 }
 
 export async function updateUserImage(imageUrl: string) {
-  const sessionUser = await getSessionUser()
-  if (!sessionUser?.id) throw new Error('Unauthorized')
+  const session = await auth()
+  if (!session?.user?.id) throw new Error('Unauthorized')
 
   return await prisma.user.update({
-    where: { id: sessionUser.id },
+    where: { id: session.user.id },
     data: { image: imageUrl }
   })
 }
