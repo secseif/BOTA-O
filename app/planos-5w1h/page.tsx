@@ -32,7 +32,7 @@ import { TeamMember, initialTeam } from '@/lib/data';
 import { getActionPlans, createActionPlan, updateActionPlan, deleteActionPlan, bulkImportActionPlans } from '@/app/actions/plans';
 import { getResponsibles, getAllTeamMembers } from '@/app/actions/users';
 import { FormattedDate } from '@/components/FormattedDate';
-import Papa from 'papaparse';
+import * as Papa from 'papaparse';
 import { toast } from 'sonner';
 
 export default function ActionPlansPage() {
