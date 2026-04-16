@@ -202,3 +202,84 @@ export async function assignActionToTeam(actionId: string, teamId: string | null
     return { error: 'Falha ao vincular ação' }
   }
 }
+
+export async function bulkImportActionPlans(plans: any[]) {
+  const session = await auth()
+  if (!session?.user) throw new Error('Não autorizado')
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { organizationId: true }
+    })
+
+    const allUsers = await prisma.user.findMany({
+      where: {
+        OR: [
+          { organizationId: user?.organizationId },
+          { organizationId: null }
+        ]
+      },
+      select: { id: true, name: true }
+    })
+
+    const createdPlans = []
+    for (const planData of plans) {
+      // Tentar encontrar o responsável pelo nome
+      let whoId = session.user.id!
+      if (planData.whoName) {
+        const foundUser = allUsers.find(u => 
+          u.name?.toLowerCase().includes(planData.whoName.toLowerCase())
+        )
+        if (foundUser) whoId = foundUser.id
+      }
+
+      // Mapeamento de Status
+      let status: any = 'EM_ANDAMENTO'
+      const prog = planData.status?.toLowerCase() || ''
+      if (prog.includes('concluíd') || prog.includes('complet')) status = 'CONCLUIDA'
+      else if (prog.includes('atrasad')) status = 'ATRASADA'
+      else if (prog.includes('cancelad')) status = 'CANCELADA'
+
+      // Mapeamento de Prioridade
+      let priority = 'media'
+      let prioritySLA: any = 'MEDIO_15D'
+      const prio = planData.priority?.toLowerCase() || ''
+      if (prio.includes('urgent') || prio.includes('important')) {
+        priority = 'URGENTE'
+        prioritySLA = 'URGENTE_24H'
+      } else if (prio.includes('alt')) {
+        priority = 'alta'
+        prioritySLA = 'IMPORTANTE_7D'
+      }
+
+      const plan = await prisma.actionPlan.create({
+        data: {
+          what: planData.what || 'Sem descrição',
+          why: planData.why || 'Importado via Planilha',
+          where: planData.where || 'Geral',
+          when: planData.when ? new Date(planData.when) : new Date(),
+          how: planData.how || 'Executar conforme planejado',
+          category: planData.category || 'Geral',
+          status: status,
+          prioritySLA: prioritySLA,
+          difficulty: 'media',
+          priority: priority,
+          risk: 'adequacao',
+          whoId: whoId,
+          leaderId: session.user.id!,
+          organizationId: user?.organizationId || null,
+          completedAt: status === 'CONCLUIDA' ? new Date() : null
+        }
+      })
+      createdPlans.push(plan)
+    }
+
+    revalidatePath('/planos-5w1h')
+    revalidatePath('/dashboard')
+    return { success: true, count: createdPlans.length }
+  } catch (error) {
+    console.error('Error bulk importing plans:', error)
+    return { error: 'Falha ao importar planos' }
+  }
+}
