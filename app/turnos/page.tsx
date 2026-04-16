@@ -171,28 +171,30 @@ export default function TurnosPage() {
   const [searchQuery, setSearchQuery] = useState('');
 
   const loadData = useCallback(async () => {
-    const members = await getAllTeamMembers();
-    setTeam(members as any);
-    setLoading(false);
+    setLoading(true);
+    try {
+      const members = await getAllTeamMembers();
+      console.log('[TURNOS] Membros carregados:', members?.length);
+      setTeam(members as any);
+    } catch (error) {
+      console.error('[TURNOS] Erro ao carregar membros:', error);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
-    let mounted = true;
-    const init = async () => {
-      const members = await getAllTeamMembers();
-      if (mounted) {
-        setTeam(members as any);
-        setLoading(false);
-      }
-    };
-    init();
-    return () => { mounted = false; };
-  }, []);
+    loadData();
+  }, [loadData]);
 
-  const getShiftHierarchy = (shift: string | null) => {
-    if (!shift) return { levels: [], count: 0 };
+  const getShiftHierarchy = (shiftId: string | null) => {
+    if (!shiftId) return { levels: [], count: 0 };
     
-    const members = team.filter(m => m && m.shift === shift);
+    // Normalização robusta para comparação de turnos
+    const normalize = (s: any) => String(s || '').toUpperCase().replace(/TURNO/g, '').replace(/\s+/g, '').trim();
+    const targetShift = normalize(shiftId);
+
+    const members = team.filter(m => m && normalize(m.shift) === targetShift);
     if (members.length === 0) return { levels: [], count: 0 };
 
     const rankGroups: Record<number, TeamMember[]> = {};
