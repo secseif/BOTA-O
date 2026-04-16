@@ -318,7 +318,7 @@ export async function handleBotMessage(from: string, message: string, platform: 
               when: dataValida,
               whoId: user.id, 
               leaderId: finalLeaderId, 
-              status: 'EM_ANDAMENTO', 
+              status: 'ABERTA', 
             },
           });
 
@@ -385,7 +385,7 @@ export async function handleBotMessage(from: string, message: string, platform: 
             type: "function", function: { name: "preparar_cadastro_membro", description: "Cadastrar um novo membro.", parameters: { type: "object", properties: { nome: { type: "string" }, cargo: { type: "string" }, setor: { type: "string" }, whatsapp: { type: "string" } }, required: ["nome", "whatsapp"] } }
           },
           {
-            type: "function", function: { name: "atualizar_status_plano", description: "Mudar o status de um plano.", parameters: { type: "object", properties: { descricao_tarefa: { type: "string" }, novo_status: { type: "string", enum: ["CONCLUIDA", "EM_ANDAMENTO", "CANCELADA", "ATRASADA"] } }, required: ["descricao_tarefa", "novo_status"] } }
+            type: "function", function: { name: "atualizar_status_plano", description: "Mudar o status de um plano.", parameters: { type: "object", properties: { descricao_tarefa: { type: "string" }, novo_status: { type: "string", enum: ["CONCLUÍDA", "EM_ANDAMENTO", "CANCELADA"] } }, required: ["descricao_tarefa", "novo_status"] } }
           },
           {
             type: "function", function: { name: "gerar_relatorio", description: "Usuário pede status.", parameters: { type: "object", properties: {} } }
