@@ -44,7 +44,7 @@ export default function LoginPage() {
                   type="email"
                   name="email"
                   required
-                  className="w-full pl-11 pr-4 py-3 bg-stone-50 border border-stone-200 rounded-xl focus:ring-2 focus:ring-stone-900 focus:border-transparent transition-all outline-none"
+                  className="w-full pl-11 pr-4 py-3 bg-stone-50 border border-stone-200 rounded-xl focus:ring-2 focus:ring-stone-900 focus:border-transparent transition-all outline-none text-stone-900 font-medium"
                   placeholder="seu@email.com"
                 />
               </div>
@@ -58,7 +58,7 @@ export default function LoginPage() {
                   type="password"
                   name="password"
                   required
-                  className="w-full pl-11 pr-4 py-3 bg-stone-50 border border-stone-200 rounded-xl focus:ring-2 focus:ring-stone-900 focus:border-transparent transition-all outline-none"
+                  className="w-full pl-11 pr-4 py-3 bg-stone-50 border border-stone-200 rounded-xl focus:ring-2 focus:ring-stone-900 focus:border-transparent transition-all outline-none text-stone-900 font-medium"
                   placeholder="••••••••"
                 />
               </div>
