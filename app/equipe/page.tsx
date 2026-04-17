@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { MainLayout } from '@/components/MainLayout';
 import { Modal } from '@/components/Modal';
 import { 
@@ -82,12 +82,12 @@ export default function TeamPage() {
 
   const isGlobalManagement = (user: any) => {
     if (!user) return false;
-    const globalRoles = ['GERENTE', 'DIRETOR', 'COORDENADOR', 'COORDENACAO', 'SUPERVISOR', 'ANALISTA', 'ADMIN'];
+    const globalRoles = ['GERENTE', 'DIRETOR', 'COORDENADOR', 'COORDENACAO', 'SUPERVISOR', 'ANALISTA'];
     const role = (user.role || '').toUpperCase();
     return globalRoles.includes(role);
   };
 
-  const loadData = useCallback(async () => {
+  const loadData = async () => {
     setIsLoading(true);
     try {
       // 1. Try to get badge user
@@ -144,11 +144,11 @@ export default function TeamPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [badgeUser]);
+  };
 
   useEffect(() => {
     loadData();
-  }, [loadData]);
+  }, []);
 
   const openCreateModal = () => {
     setEditingMember(null);
@@ -636,7 +636,7 @@ export default function TeamPage() {
                 </div>
               </div>
 
-              {currentUser && ['LIDER', 'SUPERVISOR', 'ANALISTA', 'COORDENADOR', 'GERENTE', 'DIRETOR', 'ADMIN'].includes(currentUser.role) && (
+              {currentUser && ['LIDER', 'SUPERVISOR', 'ANALISTA', 'COORDENADOR', 'GERENTE', 'DIRETOR'].includes(currentUser.role) && (
                 <div className="pt-6 border-t border-white/5">
                   <h4 className="text-xs font-black text-white/40 uppercase tracking-widest mb-4">Atribuir / Mudar Turno</h4>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
