@@ -68,7 +68,7 @@ export interface ActionPlan {
   when: string;
   who: string;
   category: string;
-  participants: string[];
+  collaborators: string[];
   how: string;
   priority: 'BAIXO' | 'MÉDIO' | 'URGENTE';
   status: 'EM_ANDAMENTO' | 'CONCLUIDA' | 'ATRASADA' | 'CANCELADA';
@@ -87,7 +87,7 @@ export const initialPlans: ActionPlan[] = [
     where: 'Buteco da Esquina', 
     when: '2026-03-24', 
     who: 'Eng. Marcos', 
-    participants: ['op1', 'op2', 'op3'], 
+    collaborators: ['op1', 'op2', 'op3'], 
     how: 'Reunião informal pós-expediente', 
     priority: 'URGENTE', 
     status: 'EM_ANDAMENTO' 
@@ -100,7 +100,7 @@ export const initialPlans: ActionPlan[] = [
     where: 'Área de Reatores', 
     when: '2026-03-15', 
     who: 'Eng. Marcos', 
-    participants: ['op-aux', 'lab1'], 
+    collaborators: ['op-aux', 'lab1'], 
     how: 'Procedimento padrão de limpeza química', 
     priority: 'URGENTE', 
     status: 'CONCLUIDA' 
@@ -113,7 +113,7 @@ export const initialPlans: ActionPlan[] = [
     where: 'Área de Reatores', 
     when: '2026-03-31', 
     who: 'Eng. Marcos', 
-    participants: ['op-aux', 'lab2'], 
+    collaborators: ['op-aux', 'lab2'], 
     how: 'Procedimento padrão de limpeza química', 
     priority: 'MÉDIO', 
     status: 'CONCLUIDA' 
