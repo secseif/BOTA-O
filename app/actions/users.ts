@@ -129,7 +129,7 @@ export async function getResponsibles() {
 
     return await prisma.user.findMany({
       where: { organizationId: user?.organizationId },
-      select: { id: true, name: true, image: true },
+      select: { id: true, name: true, image: true, role: true, setor: true },
       orderBy: { name: 'asc' }
     })
   } catch (error) {
