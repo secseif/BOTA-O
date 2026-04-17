@@ -41,7 +41,7 @@ export default function ActionPlansPage() {
   const [editingPlan, setEditingPlan] = useState<any | null>(null);
   const [team, setTeam] = useState<any[]>([]);
   const [responsibles, setResponsibles] = useState<any[]>([]);
-  const [selectedParticipants, setSelectedParticipants] = useState<string[]>([]);
+  const [selectedcollaborators, setSelectedcollaborators] = useState<string[]>([]);
   const [attachments, setAttachments] = useState<File[]>([]);
   const [statusMenuOpen, setStatusMenuOpen] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -76,7 +76,7 @@ export default function ActionPlansPage() {
 
   const [formData, setFormData] = useState<any>({
     what: '', why: '', where: '', when: '', who: '', how: '',
-    category: 'Geral', priority: 'media', status: 'ABERTA', participants: [],
+    category: 'Geral', priority: 'media', status: 'ABERTA', collaborators: [],
     difficulty: 'media', risk: 'adequacao'
   });
 
@@ -114,7 +114,7 @@ export default function ActionPlansPage() {
   };
 
   const toggleParticipant = (id: string) => {
-    setSelectedParticipants(prev => 
+    setSelectedcollaborators(prev => 
       prev.includes(id) ? prev.filter(p => p !== id) : [...prev, id]
     );
   };
@@ -125,12 +125,12 @@ export default function ActionPlansPage() {
         if (editingPlan) {
           await updateActionPlan(editingPlan.id, {
             ...formData,
-            participants: selectedParticipants
+            collaborators: selectedcollaborators
           });
         } else {
           await createActionPlan({
             ...formData,
-            participants: selectedParticipants
+            collaborators: selectedcollaborators
           });
         }
         await loadData();
@@ -145,10 +145,10 @@ export default function ActionPlansPage() {
     setEditingPlan(null);
     setFormData({
       what: '', why: '', where: '', when: '', who: '', how: '',
-      category: 'Geral', priority: 'media', status: 'ABERTA', participants: [],
+      category: 'Geral', priority: 'media', status: 'ABERTA', collaborators: [],
       difficulty: 'media', risk: 'adequacao'
     });
-    setSelectedParticipants([]);
+    setSelectedcollaborators([]);
     setAttachments([]);
     setIsModalOpen(true);
   };
@@ -156,7 +156,7 @@ export default function ActionPlansPage() {
   const openEditModal = (plan: any) => {
     setEditingPlan(plan);
     setFormData(plan);
-    setSelectedParticipants(plan.participants || []);
+    setSelectedcollaborators(plan.collaborators || []);
     setAttachments([]); // In a real app, we'd load existing attachments
     setIsModalOpen(true);
   };
@@ -649,16 +649,16 @@ export default function ActionPlansPage() {
                   <label key={member.id} className="flex items-center gap-3 cursor-pointer hover:bg-white/5 p-3 rounded-lg transition-colors">
                     <div className={cn(
                       "w-5 h-5 rounded border flex items-center justify-center transition-all",
-                      selectedParticipants.includes(member.id) 
+                      selectedcollaborators.includes(member.id) 
                         ? "bg-primary border-primary" 
                         : "border-white/20 bg-transparent"
                     )}>
-                      {selectedParticipants.includes(member.id) && <Plus className="w-3 h-3 text-white" />}
+                      {selectedcollaborators.includes(member.id) && <Plus className="w-3 h-3 text-white" />}
                     </div>
                     <input 
                       type="checkbox" 
                       className="hidden"
-                      checked={selectedParticipants.includes(member.id)}
+                      checked={selectedcollaborators.includes(member.id)}
                       onChange={() => toggleParticipant(member.id)}
                     />
                     <div className="flex flex-col">
