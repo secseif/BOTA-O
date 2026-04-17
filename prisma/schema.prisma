@@ -31,11 +31,9 @@ enum Role {
 enum PrioritySLA {
   URGENTE_24H
   IMPORTANTE_7D
-  ALTO_7D
   MEDIO_15D
   BAIXO_30D
   VERIFICACAO_MAIOR_15D
-  URGENTE
 }
 
 enum Status {
@@ -45,7 +43,8 @@ enum Status {
   ATRASADA
   CANCELADA
   ADIADA
-  
+  AGUARDANDO_LIBERACAO
+  AGUARDANDO_OS
 }
 
 enum Frequency {
@@ -58,7 +57,7 @@ enum Frequency {
 
 model Shift {
   id        String   @id @default(cuid())
-  name      String   @unique // Turno A, Turno B, Turno C, ADM
+  name      String   @unique
   image     String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -108,7 +107,7 @@ model User {
   birthDate     DateTime?
   admissionDate DateTime?
   setor         String?
-  shift         String?   // Turno A, B, C, ADM
+  shift         String?
   teamId        String?
   team          Team?     @relation(fields: [teamId], references: [id])
   organizationId String?
@@ -177,23 +176,23 @@ model ActionPlan {
   leader      User?        @relation("Leader", fields: [leaderId], references: [id])
   
   teamId      String?
-  team        Team?       @relation(fields: [teamId], references: [id])
+  team        Team?        @relation(fields: [teamId], references: [id])
 
   collaborators String[]   @default([])
-  attachments  String[]   @default([])
+  attachments  String[]    @default([])
 
   organizationId String?
   organization   Organization? @relation(fields: [organizationId], references: [id])
 
-  difficulty  String?   @default("media")
-  priority    String?   @default("media")
-  risk        String?   @default("adequacao")
+  difficulty  String?      @default("media")
+  priority    String?      @default("media")
+  risk        String?      @default("adequacao")
   
   budget      String?
-  reminder    String?   @default("NENHUM")
+  reminder    String?      @default("NENHUM")
 
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
   completedAt DateTime?
 }
 
@@ -203,7 +202,7 @@ model Routine {
   description   String?     @db.Text
   setor         String?
   frequency     Frequency   @default(DAILY)
-  interval      Int?        // For HOURLY, it could be every 2 hours, 4 hours, etc.
+  interval      Int?
   responsibleId String
   responsible   User        @relation(fields: [responsibleId], references: [id])
   
@@ -255,8 +254,8 @@ model Conversation {
   id            String   @id @default(cuid())
   whatsapp      String?  @unique
   telegram_id   String?  @unique @map("telegram_id")
-  state         String   @default("IDLE") // IDLE, OPENING_WHAT, OPENING_WHY, etc.
-  data          Json?    // To store partial 5W1H data
+  state         String   @default("IDLE")
+  data          Json?
   lastMessageAt DateTime @default(now())
   
   createdAt     DateTime @default(now())
