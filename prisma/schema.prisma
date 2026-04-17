@@ -187,7 +187,7 @@ model ActionPlan {
   teamId      String?
   team        Team?       @relation(fields: [teamId], references: [id])
 
-  participants String[]   @default([])
+  collaborators String[]   @default([])
   attachments  String[]   @default([])
 
   organizationId String?
