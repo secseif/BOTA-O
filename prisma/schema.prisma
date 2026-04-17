@@ -31,8 +31,11 @@ enum Role {
 enum PrioritySLA {
   URGENTE_24H
   IMPORTANTE_7D
+  ALTO_7D
   MEDIO_15D
+  BAIXO_30D
   VERIFICACAO_MAIOR_15D
+  URGENTE
 }
 
 enum Status {
@@ -164,11 +167,11 @@ model ActionPlan {
   prioritySLA PrioritySLA @default(MEDIO_15D)
   status      Status      @default(EM_ANDAMENTO)
   
-  whoId       String
-  who         User        @relation("Responsible", fields: [whoId], references: [id])
+  whoId       String?
+  who         User?        @relation("Responsible", fields: [whoId], references: [id])
   
-  leaderId    String
-  leader      User        @relation("Leader", fields: [leaderId], references: [id])
+  leaderId    String?
+  leader      User?        @relation("Leader", fields: [leaderId], references: [id])
   
   teamId      String?
   team        Team?       @relation(fields: [teamId], references: [id])
