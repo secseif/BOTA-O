@@ -9,33 +9,29 @@ export async function getActionPlans() {
   if (!session?.user) return []
 
   try {
-    const user = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { organizationId: true }
-    })
-
-    const orgFilter = user?.organizationId 
-      ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
-      : { organizationId: null };
-
-    return await prisma.actionPlan.findMany({
-      where: orgFilter,
+    const plans = await prisma.actionPlan.findMany({
       orderBy: { createdAt: 'desc' },
       include: {
-        who: {
-          select: { name: true, image: true }
-        },
-        team: {
-          select: { name: true }
-        },
-        leader: {
-          select: { name: true }
-        }
+        who: { select: { name: true, image: true } },
+        team: { select: { name: true } },
+        leader: { select: { name: true } }
       }
     })
-  } catch (error) {
-    console.error('Error fetching plans:', error)
-    return []
+    console.log(`Successfully fetched ${plans.length} plans`)
+    return plans
+  } catch (error: any) {
+    console.error('SERVER ACTION ERROR (Safe Mode Triggered):', error.message || error)
+    
+    // MODO DE SEGURANÇA: Se houver erro nas relações (NULLs ou IDs órfãos),
+    // tentamos carregar apenas os dados brutos da tabela ActionPlan
+    try {
+      return await prisma.actionPlan.findMany({
+        orderBy: { createdAt: 'desc' }
+      })
+    } catch (secondError: any) {
+      console.error('FATAL DATABASE ERROR:', secondError.message)
+      return []
+    }
   }
 }
 
@@ -151,18 +147,8 @@ export async function getAvailableActions() {
   if (!session?.user) return []
 
   try {
-    const user = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { organizationId: true }
-    })
-
-    const orgFilter = user?.organizationId 
-      ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
-      : { organizationId: null };
-
     return await prisma.actionPlan.findMany({
       where: {
-        ...orgFilter,
         OR: [
           { teamId: null },
           { teamId: "" }
