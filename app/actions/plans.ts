@@ -12,9 +12,16 @@ export async function getActionPlans() {
     const plans = await prisma.actionPlan.findMany({
       orderBy: { createdAt: 'desc' },
       include: {
-        who: { select: { name: true, image: true } },
-        team: { select: { name: true } },
-        leader: { select: { name: true } }
+        who: { 
+          select: { 
+            id: true,
+            name: true, 
+            image: true,
+            telegram_id: true
+          } 
+        },
+        team: { select: { id: true, name: true } },
+        leader: { select: { id: true, name: true } }
       }
     })
     console.log(`Successfully fetched ${plans.length} plans`)
@@ -25,9 +32,11 @@ export async function getActionPlans() {
     // MODO DE SEGURANÇA: Se houver erro nas relações (NULLs ou IDs órfãos),
     // tentamos carregar apenas os dados brutos da tabela ActionPlan
     try {
-      return await prisma.actionPlan.findMany({
+      const fallbackPlans = await prisma.actionPlan.findMany({
         orderBy: { createdAt: 'desc' }
       })
+      console.log(`Fallback mode: fetched ${fallbackPlans.length} raw plans`)
+      return fallbackPlans
     } catch (secondError: any) {
       console.error('FATAL DATABASE ERROR:', secondError.message)
       return []
@@ -45,6 +54,18 @@ export async function createActionPlan(data: any) {
       select: { organizationId: true }
     })
 
+    // Mapear prioridade corretamente para o enum PrioritySLA
+    let prioritySLA: any = 'MEDIO_15D'
+    if (data.priority === 'URGENTE') {
+      prioritySLA = 'URGENTE_24H'
+    } else if (data.priority === 'alta') {
+      prioritySLA = 'IMPORTANTE_7D'
+    } else if (data.priority === 'media') {
+      prioritySLA = 'MEDIO_15D'
+    } else if (data.priority === 'baixa') {
+      prioritySLA = 'BAIXO_30D'
+    }
+
     const plan = await prisma.actionPlan.create({
       data: {
         what: data.what,
@@ -54,13 +75,13 @@ export async function createActionPlan(data: any) {
         how: data.how,
         category: data.category || 'Geral',
         status: data.status || 'EM_ANDAMENTO',
-        prioritySLA: data.prioritySLA || (data.priority === 'URGENTE' ? 'URGENTE_24H' : 'MEDIO_15D'),
+        prioritySLA: prioritySLA,
         difficulty: data.difficulty || 'media',
         priority: data.priority || 'media',
         risk: data.risk || 'adequacao',
-        whoId: data.whoId || session.user.id!,
+        whoId: data.whoId || session.user.id,
         teamId: data.teamId || null,
-        leaderId: session.user.id!,
+        leaderId: session.user.id,
         collaborators: data.collaborators || [],
         budget: data.budget || null,
         reminder: data.reminder || 'NENHUM',
