@@ -96,7 +96,7 @@ model User {
   isPhoneVerified Boolean @default(false)
   badgeNumber   String?
   isManagement  Boolean   @default(false)
-  telegramChatId String?  @unique
+  telegram_id   String?   @unique @map("telegram_id")
   role          Role      @default(OPERADOR_I)
   age           Int?
   birthDate     DateTime?
@@ -248,7 +248,7 @@ model Achievement {
 model Conversation {
   id            String   @id @default(cuid())
   whatsapp      String?  @unique
-  telegramChatId String? @unique
+  telegram_id   String?  @unique @map("telegram_id")
   state         String   @default("IDLE") // IDLE, OPENING_WHAT, OPENING_WHY, etc.
   data          Json?    // To store partial 5W1H data
   lastMessageAt DateTime @default(now())
