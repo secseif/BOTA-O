@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useTransition } from 'react';
+import { useState, useEffect, useTransition, useCallback } from 'react';
 import { MainLayout } from '@/components/MainLayout';
 import { Modal } from '@/components/Modal';
 import Image from 'next/image';
@@ -45,6 +45,8 @@ export default function ActionPlansPage() {
   const [attachments, setAttachments] = useState<File[]>([]);
   const [statusMenuOpen, setStatusMenuOpen] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [filterStatus, setFilterStatus] = useState<string>('TODOS');
+  const [filterMenuOpen, setFilterMenuOpen] = useState(false);
 
   const STATUS_CONFIG: Record<string, { label: string, color: string }> = {
     ABERTA: { label: 'Aberta', color: 'bg-surface-container-highest text-primary' },
@@ -75,7 +77,7 @@ export default function ActionPlansPage() {
     difficulty: 'media', risk: 'adequacao'
   });
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setIsLoading(true);
     try {
       const [plansData, teamData, responsiblesData] = await Promise.all([
@@ -92,11 +94,11 @@ export default function ActionPlansPage() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
@@ -174,10 +176,38 @@ export default function ActionPlansPage() {
     }
   };
 
-  const filteredPlans = (plans || []).filter(p => 
-    (p.what?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
-    (p.who?.name?.toLowerCase() || '').includes(searchTerm.toLowerCase())
-  );
+  const filteredPlans = (plans || []).filter(p => {
+    const matchesSearch = (p.what?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
+                         (p.who?.name?.toLowerCase() || '').includes(searchTerm.toLowerCase());
+    
+    if (!matchesSearch) return false;
+
+    if (filterStatus === 'TODOS' || filterStatus === 'DATA_CRIACAO') return true;
+    
+    if (filterStatus === 'ATRASADA') {
+      const isLogicallyAtrasada = p.status !== 'CONCLUIDA' && p.when && new Date(p.when) < new Date();
+      return p.status === 'ATRASADA' || isLogicallyAtrasada || p.status === 'EM_ANDAMENTO' || p.status === 'ABERTA';
+    }
+
+    return p.status === filterStatus;
+  }).sort((a, b) => {
+    if (filterStatus === 'DATA_CRIACAO' || filterStatus === 'TODOS') {
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    }
+    
+    if (filterStatus === 'ATRASADA') {
+      const isAAtrasado = a.status === 'ATRASADA' || (a.status !== 'CONCLUIDA' && a.when && new Date(a.when) < new Date());
+      const isBAtrasado = b.status === 'ATRASADA' || (b.status !== 'CONCLUIDA' && b.when && new Date(b.when) < new Date());
+      
+      if (isAAtrasado && !isBAtrasado) return -1;
+      if (!isAAtrasado && isBAtrasado) return 1;
+      
+      // If both same category, newest creation first
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    }
+
+    return 0;
+  });
 
   const getFileIcon = (fileName: string) => {
     const ext = fileName.split('.').pop()?.toLowerCase();
@@ -213,11 +243,64 @@ export default function ActionPlansPage() {
             className="w-full bg-surface-container-low border-none rounded-xl py-4 pl-12 pr-4 text-on-surface placeholder:text-on-surface-variant/40 focus:ring-2 focus:ring-primary/30 transition-shadow"
           />
         </div>
-        <div className="md:col-span-4">
-          <button className="w-full h-full bg-surface-container-low hover:bg-surface-container border border-outline-variant/15 rounded-xl flex items-center justify-center gap-3 text-on-surface-variant font-medium transition-colors">
-            <Filter className="w-5 h-5" />
-            Filtrar Status
+        <div className="md:col-span-4 relative">
+          <button 
+            onClick={() => setFilterMenuOpen(!filterMenuOpen)}
+            className="w-full h-full bg-surface-container-low hover:bg-surface-container border border-outline-variant/15 rounded-xl flex items-center justify-center gap-3 text-on-surface-variant font-medium transition-colors"
+          >
+            <Filter className="w-5 h-5 text-primary" />
+            <span className="truncate">
+              {filterStatus === 'TODOS' ? 'Filtrar Status' : 
+               filterStatus === 'DATA_CRIACAO' ? 'Por Data de Criação' :
+               STATUS_CONFIG[filterStatus]?.label || filterStatus}
+            </span>
+            <ChevronDown className={cn("w-4 h-4 transition-transform", filterMenuOpen && "rotate-180")} />
           </button>
+
+          {filterMenuOpen && (
+            <>
+              <div className="fixed inset-0 z-40" onClick={() => setFilterMenuOpen(false)} />
+              <div className="absolute right-0 top-full mt-2 w-full bg-surface-container-high border border-outline-variant/20 rounded-xl shadow-2xl z-50 py-2 animate-in fade-in zoom-in-95 duration-200">
+                <button
+                  onClick={() => { setFilterStatus('TODOS'); setFilterMenuOpen(false); }}
+                  className={cn(
+                    "w-full text-left px-4 py-3 text-sm font-semibold transition-colors flex items-center justify-between",
+                    filterStatus === 'TODOS' ? "bg-primary/10 text-primary" : "text-on-surface-variant hover:bg-white/5"
+                  )}
+                >
+                  Todos os Planos
+                  {filterStatus === 'TODOS' && <Check className="w-4 h-4" />}
+                </button>
+                <button
+                  onClick={() => { setFilterStatus('DATA_CRIACAO'); setFilterMenuOpen(false); }}
+                  className={cn(
+                    "w-full text-left px-4 py-3 text-sm font-semibold transition-colors flex items-center justify-between",
+                    filterStatus === 'DATA_CRIACAO' ? "bg-primary/10 text-primary" : "text-on-surface-variant hover:bg-white/5"
+                  )}
+                >
+                  <div className="flex items-center gap-2">
+                    <Calendar className="w-4 h-4" />
+                    Data de Criação
+                  </div>
+                  {filterStatus === 'DATA_CRIACAO' && <Check className="w-4 h-4" />}
+                </button>
+                <div className="h-px bg-outline-variant/10 my-1 mx-2" />
+                {['ABERTA', 'EM_ANDAMENTO', 'ATRASADA', 'CONCLUIDA'].map((status) => (
+                  <button
+                    key={status}
+                    onClick={() => { setFilterStatus(status); setFilterMenuOpen(false); }}
+                    className={cn(
+                      "w-full text-left px-4 py-3 text-sm font-semibold transition-colors flex items-center justify-between",
+                      filterStatus === status ? "bg-primary/10 text-primary" : "text-on-surface-variant hover:bg-white/5"
+                    )}
+                  >
+                    {STATUS_CONFIG[status]?.label || status}
+                    {filterStatus === status && <Check className="w-4 h-4" />}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </div>
       </div>
 
