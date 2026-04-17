@@ -83,17 +83,22 @@ export default function ActionPlansPage() {
   const loadData = useCallback(async () => {
     setIsLoading(true);
     try {
+      console.log('Loading data for plans page...');
       const [plansData, teamData, responsiblesData] = await Promise.all([
         getActionPlans(),
         getAllTeamMembers(),
         getResponsibles()
       ]);
       
+      console.log('Plans fetched:', plansData?.length || 0);
+      console.log('Team members fetched:', teamData?.length || 0);
+      console.log('Responsibles fetched:', responsiblesData?.length || 0);
+
       setPlans(plansData);
       setTeam(teamData);
       setResponsibles(responsiblesData);
     } catch (error) {
-      console.error('Error loading data:', error);
+      console.error('CRITICAL ERROR LOADING DATA:', error);
     } finally {
       setIsLoading(false);
     }
@@ -378,7 +383,7 @@ export default function ActionPlansPage() {
             <tbody className="divide-y divide-outline-variant/5">
               {isLoading ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-20 text-center">
+                  <td colSpan={8} className="px-6 py-20 text-center">
                     <div className="flex flex-col items-center gap-3">
                       <Loader2 className="w-10 h-10 text-primary animate-spin" />
                       <p className="text-on-surface-variant font-medium">Carregando planos do banco de dados...</p>
@@ -387,7 +392,7 @@ export default function ActionPlansPage() {
                 </tr>
               ) : filteredPlans.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-20 text-center">
+                  <td colSpan={8} className="px-6 py-20 text-center">
                     <p className="text-on-surface-variant font-medium">Nenhum plano de ação encontrado.</p>
                   </td>
                 </tr>
