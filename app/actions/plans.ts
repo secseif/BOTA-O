@@ -14,10 +14,12 @@ export async function getActionPlans() {
       select: { organizationId: true }
     })
 
+    const orgFilter = user?.organizationId 
+      ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
+      : { organizationId: null };
+
     return await prisma.actionPlan.findMany({
-      where: {
-        organizationId: user?.organizationId
-      },
+      where: orgFilter,
       orderBy: { createdAt: 'desc' },
       include: {
         who: {
@@ -154,9 +156,13 @@ export async function getAvailableActions() {
       select: { organizationId: true }
     })
 
+    const orgFilter = user?.organizationId 
+      ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
+      : { organizationId: null };
+
     return await prisma.actionPlan.findMany({
       where: {
-        organizationId: user?.organizationId,
+        ...orgFilter,
         OR: [
           { teamId: null },
           { teamId: "" }
