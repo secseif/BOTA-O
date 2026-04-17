@@ -9,38 +9,31 @@ export async function getActionPlans() {
   if (!session?.user) return []
 
   try {
-    const plans = await prisma.actionPlan.findMany({
+    const user = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { organizationId: true }
+    })
+
+    return await prisma.actionPlan.findMany({
+      where: {
+        organizationId: user?.organizationId
+      },
       orderBy: { createdAt: 'desc' },
       include: {
-        who: { 
-          select: { 
-            id: true,
-            name: true, 
-            image: true,
-            telegram_id: true
-          } 
+        who: {
+          select: { name: true, image: true }
         },
-        team: { select: { id: true, name: true } },
-        leader: { select: { id: true, name: true } }
+        team: {
+          select: { name: true }
+        },
+        leader: {
+          select: { name: true }
+        }
       }
     })
-    console.log(`Successfully fetched ${plans.length} plans`)
-    return plans
-  } catch (error: any) {
-    console.error('SERVER ACTION ERROR (Safe Mode Triggered):', error.message || error)
-    
-    // MODO DE SEGURANÇA: Se houver erro nas relações (NULLs ou IDs órfãos),
-    // tentamos carregar apenas os dados brutos da tabela ActionPlan
-    try {
-      const fallbackPlans = await prisma.actionPlan.findMany({
-        orderBy: { createdAt: 'desc' }
-      })
-      console.log(`Fallback mode: fetched ${fallbackPlans.length} raw plans`)
-      return fallbackPlans
-    } catch (secondError: any) {
-      console.error('FATAL DATABASE ERROR:', secondError.message)
-      return []
-    }
+  } catch (error) {
+    console.error('Error fetching plans:', error)
+    return []
   }
 }
 
@@ -54,18 +47,6 @@ export async function createActionPlan(data: any) {
       select: { organizationId: true }
     })
 
-    // Mapear prioridade corretamente para o enum PrioritySLA
-    let prioritySLA: any = 'MEDIO_15D'
-    if (data.priority === 'URGENTE') {
-      prioritySLA = 'URGENTE_24H'
-    } else if (data.priority === 'alta') {
-      prioritySLA = 'IMPORTANTE_7D'
-    } else if (data.priority === 'media') {
-      prioritySLA = 'MEDIO_15D'
-    } else if (data.priority === 'baixa') {
-      prioritySLA = 'BAIXO_30D'
-    }
-
     const plan = await prisma.actionPlan.create({
       data: {
         what: data.what,
@@ -75,16 +56,14 @@ export async function createActionPlan(data: any) {
         how: data.how,
         category: data.category || 'Geral',
         status: data.status || 'EM_ANDAMENTO',
-        prioritySLA: prioritySLA,
+        prioritySLA: data.prioritySLA || (data.priority === 'URGENTE' ? 'URGENTE_24H' : 'MEDIO_15D'),
         difficulty: data.difficulty || 'media',
         priority: data.priority || 'media',
         risk: data.risk || 'adequacao',
-        whoId: data.whoId || session.user.id,
+        whoId: data.whoId || session.user.id!,
         teamId: data.teamId || null,
-        leaderId: session.user.id,
-        collaborators: data.collaborators || [],
-        budget: data.budget || null,
-        reminder: data.reminder || 'NENHUM',
+        leaderId: session.user.id!,
+        participants: data.participants || [],
         attachments: data.attachments || [],
         organizationId: user?.organizationId,
         completedAt: data.status === 'CONCLUIDA' ? new Date() : null
@@ -121,9 +100,7 @@ export async function updateActionPlan(id: string, data: any) {
     if (data.risk !== undefined) updateData.risk = data.risk
     if (data.whoId !== undefined) updateData.whoId = data.whoId
     if (data.teamId !== undefined) updateData.teamId = data.teamId
-    if (data.collaborators !== undefined) updateData.collaborators = data.collaborators
-    if (data.budget !== undefined) updateData.budget = data.budget
-    if (data.reminder !== undefined) updateData.reminder = data.reminder
+    if (data.participants !== undefined) updateData.participants = data.participants
     if (data.attachments !== undefined) updateData.attachments = data.attachments
 
     // Lógica de completedAt
@@ -168,8 +145,14 @@ export async function getAvailableActions() {
   if (!session?.user) return []
 
   try {
+    const user = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { organizationId: true }
+    })
+
     return await prisma.actionPlan.findMany({
       where: {
+        organizationId: user?.organizationId,
         OR: [
           { teamId: null },
           { teamId: "" }
