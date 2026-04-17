@@ -1,11 +1,13 @@
 generator client {
   provider = "prisma-client-js"
+  previewFeatures = ["multiSchema"]
 }
 
 datasource db {
   provider  = "postgresql"
   url       = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
+  schemas   = ["public", "auth"]
 }
 
 enum Role {
@@ -21,30 +23,26 @@ enum Role {
   OPERADOR_II
   OPERADOR_III
   AUXILIAR_OPERACAO
-  AUXILIAR_LABORATORIO
-  LABORATORISTA_I
-  LABORATORISTA_II
-  LABORATORISTA_III
-  TECNICO_QUIMICO
+
+  @@schema("public")
 }
 
 enum PrioritySLA {
   URGENTE_24H
   IMPORTANTE_7D
   MEDIO_15D
-  BAIXO_30D
   VERIFICACAO_MAIOR_15D
+
+  @@schema("public")
 }
 
 enum Status {
-  ABERTA
   EM_ANDAMENTO
   CONCLUIDA
   ATRASADA
   CANCELADA
-  ADIADA
-  AGUARDANDO_LIBERACAO
-  AGUARDANDO_OS
+
+  @@schema("public")
 }
 
 enum Frequency {
@@ -53,14 +51,18 @@ enum Frequency {
   WEEKLY
   MONTHLY
   YEARLY
+
+  @@schema("public")
 }
 
 model Shift {
   id        String   @id @default(cuid())
-  name      String   @unique
+  name      String   @unique // Turno A, Turno B, Turno C, ADM
   image     String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@schema("public")
 }
 
 model Organization {
@@ -73,19 +75,22 @@ model Organization {
   teams       Team[]
   actionPlans ActionPlan[]
   routines    Routine[]
+
+  @@schema("public")
 }
 
 model Team {
   id             String       @id @default(cuid())
   name           String
   setor          String?
-  shift          String?
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id])
   members        User[]
   actionPlans    ActionPlan[]
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
+
+  @@schema("public")
 }
 
 model User {
@@ -99,15 +104,13 @@ model User {
   password      String?
   whatsapp      String?
   isPhoneVerified Boolean @default(false)
-  badgeNumber   String?
-  isManagement  Boolean   @default(false)
-  telegram_id   String?   @unique @map("telegram_id")
+  telegramChatId String?  @unique
   role          Role      @default(OPERADOR_I)
   age           Int?
   birthDate     DateTime?
   admissionDate DateTime?
   setor         String?
-  shift         String?
+  shift         String?   // Turno A, B, C, ADM
   teamId        String?
   team          Team?     @relation(fields: [teamId], references: [id])
   organizationId String?
@@ -121,6 +124,8 @@ model User {
   ledPlans      ActionPlan[] @relation("Leader")
   routines      Routine[]
   achievements  Achievement[]
+
+  @@schema("public")
 }
 
 model Account {
@@ -140,6 +145,7 @@ model Account {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, providerAccountId])
+  @@schema("public")
 }
 
 model Session {
@@ -148,6 +154,8 @@ model Session {
   userId       String
   expires      DateTime
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@schema("public")
 }
 
 model VerificationToken {
@@ -156,6 +164,7 @@ model VerificationToken {
   expires    DateTime
 
   @@unique([identifier, token])
+  @@schema("public")
 }
 
 model ActionPlan {
@@ -169,31 +178,30 @@ model ActionPlan {
   prioritySLA PrioritySLA @default(MEDIO_15D)
   status      Status      @default(EM_ANDAMENTO)
   
-  whoId       String?
-  who         User?        @relation("Responsible", fields: [whoId], references: [id])
+  whoId       String
+  who         User        @relation("Responsible", fields: [whoId], references: [id])
   
-  leaderId    String?
-  leader      User?        @relation("Leader", fields: [leaderId], references: [id])
+  leaderId    String
+  leader      User        @relation("Leader", fields: [leaderId], references: [id])
   
   teamId      String?
-  team        Team?        @relation(fields: [teamId], references: [id])
+  team        Team?       @relation(fields: [teamId], references: [id])
 
-  collaborators String[]   @default([])
-  attachments  String[]    @default([])
+  participants String[]   @default([])
+  attachments  String[]   @default([])
 
   organizationId String?
   organization   Organization? @relation(fields: [organizationId], references: [id])
 
-  difficulty  String?      @default("media")
-  priority    String?      @default("media")
-  risk        String?      @default("adequacao")
-  
-  budget      String?
-  reminder    String?      @default("NENHUM")
+  difficulty  String?   @default("media")
+  priority    String?   @default("media")
+  risk        String?   @default("adequacao")
 
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
   completedAt DateTime?
+
+  @@schema("public")
 }
 
 model Routine {
@@ -202,7 +210,7 @@ model Routine {
   description   String?     @db.Text
   setor         String?
   frequency     Frequency   @default(DAILY)
-  interval      Int?
+  interval      Int?        // For HOURLY, it could be every 2 hours, 4 hours, etc.
   responsibleId String
   responsible   User        @relation(fields: [responsibleId], references: [id])
   
@@ -213,6 +221,8 @@ model Routine {
   
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
+
+  @@schema("public")
 }
 
 model ChecklistItem {
@@ -224,6 +234,8 @@ model ChecklistItem {
   
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+
+  @@schema("public")
 }
 
 model KPI {
@@ -236,6 +248,8 @@ model KPI {
   
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@schema("public")
 }
 
 model Achievement {
@@ -248,16 +262,34 @@ model Achievement {
   
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@schema("public")
+}
+
+model AuthUser {
+  id String @id
+  @@schema("auth")
+  @@map("users")
+  profiles Profile[]
+}
+
+model Profile {
+  id     String   @id
+  user   AuthUser @relation(fields: [id], references: [id])
+  @@schema("public")
+  @@map("profiles")
 }
 
 model Conversation {
   id            String   @id @default(cuid())
   whatsapp      String?  @unique
-  telegram_id   String?  @unique @map("telegram_id")
-  state         String   @default("IDLE")
-  data          Json?
+  telegramChatId String? @unique
+  state         String   @default("IDLE") // IDLE, OPENING_WHAT, OPENING_WHY, etc.
+  data          Json?    // To store partial 5W1H data
   lastMessageAt DateTime @default(now())
   
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+
+  @@schema("public")
 }
