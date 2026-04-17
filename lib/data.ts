@@ -1,13 +1,23 @@
 export type Role = string;
 
 export const TEAM_POSITIONS = [
+  // Produção / Operação
   'DIRETOR', 'GERENTE', 'SUPERVISOR DE PRODUÇÃO DE BIODIESEL', 
   'COORDENADOR DE PRODUÇÃO DE BIODIESEL', 'ANALISTA DE PRODUÇÃO DE BIODIESEL', 
   'LÍDER DE PRODUÇÃO DE BIODIESEL', 
-  'Aux. de Operação', 'Operador I', 'Operador II', 'Operador III', 
-  'Aux. de Laboratório', 'Laboratorista I', 'Laboratorista II', 'Laboratorista III', 'Técnico de lab', 
-  'Aux. de Carregamento', 'Carregador I', 'Carregador II', 'Carregador III', 
-  'Mecânico', 'Eletricista', 'Instrumentista', 'Tec. de Automação'
+  'Auxiliar de produção', 'Operador I', 'Operador II', 'Operador III', 
+  
+  // Laboratório
+  'Auxiliar de laboratório', 'Laboratorista I', 'Laboratorista II', 'Laboratorista III', 'Técnico_Químico',
+  
+  // Carregamento
+  'Auxiliar de Carregamento', 'Carregador I', 'Carregador II', 'Carregador III', 
+  
+  // Manutenção / Automação
+  'Mecânico', 'Eletricista', 'Instrumentista', 'Tec. de Automação',
+  
+  // Administrativo / Admin
+  'ADMIN'
 ] as const;
 
 export type TeamPosition = typeof TEAM_POSITIONS[number];
