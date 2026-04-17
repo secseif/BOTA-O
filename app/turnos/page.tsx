@@ -15,20 +15,14 @@ const ROLE_RANK: Record<string, number> = {
   'SUPERVISOR': 3,
   'COORDENADOR': 4,
   'LIDER': 5,
-  'ADMIN': 6,
-  'TECNICO QUIMICO': 7,
-  'LABORATORISTA III': 8,
-  'LABORATORISTA II': 9,
-  'LABORATORISTA I': 10,
-  'OPERADOR III': 11,
-  'OPERADOR II': 12,
-  'OPERADOR I': 13,
-  'OPERADOR': 14,
-  'AUXILIAR LABORATORIO': 15,
-  'AUXILIAR': 16
+  'OPERADOR III': 6,
+  'OPERADOR II': 7,
+  'OPERADOR I': 8,
+  'OPERADOR': 9,
+  'AUXILIAR': 10
 };
 
-// Detecção precisa de cargo para evitar conflitos
+// Detecção precisa de cargo para evitar conflitos (ex: Auxiliar de Operação)
 const getRankKey = (role: any) => {
   const r = (String(role || '')).toUpperCase().replace(/_/g, ' ');
   if (r.includes('DIRETOR')) return 'DIRETOR';
@@ -36,16 +30,7 @@ const getRankKey = (role: any) => {
   if (r.includes('SUPERVISOR')) return 'SUPERVISOR';
   if (r.includes('COORDENADOR') || r.includes('COORDENACAO')) return 'COORDENADOR';
   if (r.includes('LIDER') || r.includes('LÍDER')) return 'LIDER';
-  if (r.includes('ADMIN')) return 'ADMIN';
-  
-  // Laboratório
-  if (r.includes('TECNICO QUIMICO') || r.includes('TÉCNICO QUÍMICO')) return 'TECNICO QUIMICO';
-  if (r.includes('LABORATORISTA III')) return 'LABORATORISTA III';
-  if (r.includes('LABORATORISTA II')) return 'LABORATORISTA II';
-  if (r.includes('LABORATORISTA I')) return 'LABORATORISTA I';
-  if (r.includes('AUXILIAR') && r.includes('LAB')) return 'AUXILIAR LABORATORIO';
-
-  // Produção
+  // Ordem de verificação do mais específico para o menos específico
   if (r.includes('OPERADOR III')) return 'OPERADOR III';
   if (r.includes('OPERADOR II')) return 'OPERADOR II';
   if (r.includes('OPERADOR I')) return 'OPERADOR I';
@@ -194,17 +179,11 @@ export default function TurnosPage() {
   const getShiftHierarchy = (shift: string | null, sectorFilter: string) => {
     if (!shift) return { levels: [], count: 0 };
     
-    const members = team.filter(m => {
-      if (!m || m.shift !== shift) return false;
-      const mSector = (m.setor?.toLowerCase() || '');
-      
-      // Se for turno ADM, além da produção, incluímos o setor de 'carregamento'
-      if (shift === 'ADM' && sectorFilter === 'produção') {
-        return mSector.includes('produção') || mSector.includes('carregamento');
-      }
-      
-      return mSector.includes(sectorFilter.toLowerCase());
-    });
+    const members = team.filter(m => 
+      m && 
+      m.shift === shift && 
+      (m.setor?.toLowerCase() || '').includes(sectorFilter.toLowerCase())
+    );
     if (members.length === 0) return { levels: [], count: 0 };
 
     const rankGroups: Record<number, TeamMember[]> = {};
@@ -260,19 +239,13 @@ export default function TurnosPage() {
     
     // Identificar qual setor estamos editando com base nos IDs dos turnos
     const isLab = expandedShift.startsWith('LAB_');
-    const isADM = expandedShift === 'ADM';
+    const targetSector = isLab ? 'laboratório' : 'produção';
     
-    return team.filter(m => {
-      if (m.shift === expandedShift) return false;
-      
-      const mSector = (m.setor?.toLowerCase() || '');
-      if (isLab) return mSector.includes('laboratório');
-      if (isADM) return mSector.includes('produção') || mSector.includes('carregamento');
-      
-      return mSector.includes('produção');
-    }).filter(m => 
-      (m.name || '').toLowerCase().includes(searchQuery.toLowerCase()) || 
-      (m.role || '').toLowerCase().includes(searchQuery.toLowerCase())
+    return team.filter(m => 
+      m.shift !== expandedShift && 
+      (m.setor?.toLowerCase() || '').includes(targetSector) &&
+      ((m.name || '').toLowerCase().includes(searchQuery.toLowerCase()) || 
+       (m.role || '').toLowerCase().includes(searchQuery.toLowerCase()))
     );
   }, [team, searchQuery, expandedShift]);
 
