@@ -41,7 +41,7 @@ export default function ActionPlansPage() {
   const [editingPlan, setEditingPlan] = useState<any | null>(null);
   const [team, setTeam] = useState<any[]>([]);
   const [responsibles, setResponsibles] = useState<any[]>([]);
-  const [selectedCollaborators, setSelectedCollaborators] = useState<string[]>([]);
+  const [selectedParticipants, setSelectedParticipants] = useState<string[]>([]);
   const [attachments, setAttachments] = useState<File[]>([]);
   const [statusMenuOpen, setStatusMenuOpen] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -76,28 +76,24 @@ export default function ActionPlansPage() {
 
   const [formData, setFormData] = useState<any>({
     what: '', why: '', where: '', when: '', who: '', how: '',
-    category: 'Geral', priority: 'media', status: 'ABERTA', collaborators: [],
-    difficulty: 'media', risk: 'adequacao', budget: '', reminder: 'NENHUM'
+    category: 'Geral', priority: 'media', status: 'ABERTA', participants: [],
+    difficulty: 'media', risk: 'adequacao'
   });
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
     try {
-      console.log('Loading data for plans page...');
       const [plansData, teamData, responsiblesData] = await Promise.all([
         getActionPlans(),
         getAllTeamMembers(),
         getResponsibles()
       ]);
       
-      console.log('Plans fetched:', plansData?.length || 0);
-      console.log('First plan sample:', plansData?.[0] ? { id: plansData[0].id, what: plansData[0].what, whoId: plansData[0].whoId, whoName: plansData[0].who?.name } : 'no plans');
-
       setPlans(plansData);
       setTeam(teamData);
       setResponsibles(responsiblesData);
     } catch (error) {
-      console.error('CRITICAL ERROR LOADING DATA:', error);
+      console.error('Error loading data:', error);
     } finally {
       setIsLoading(false);
     }
@@ -118,7 +114,7 @@ export default function ActionPlansPage() {
   };
 
   const toggleParticipant = (id: string) => {
-    setSelectedCollaborators(prev => 
+    setSelectedParticipants(prev => 
       prev.includes(id) ? prev.filter(p => p !== id) : [...prev, id]
     );
   };
@@ -129,12 +125,12 @@ export default function ActionPlansPage() {
         if (editingPlan) {
           await updateActionPlan(editingPlan.id, {
             ...formData,
-            collaborators: selectedCollaborators
+            participants: selectedParticipants
           });
         } else {
           await createActionPlan({
             ...formData,
-            collaborators: selectedCollaborators
+            participants: selectedParticipants
           });
         }
         await loadData();
@@ -149,23 +145,19 @@ export default function ActionPlansPage() {
     setEditingPlan(null);
     setFormData({
       what: '', why: '', where: '', when: '', who: '', how: '',
-      category: 'Geral', priority: 'media', status: 'ABERTA', collaborators: [],
-      difficulty: 'media', risk: 'adequacao', budget: '', reminder: 'NENHUM'
+      category: 'Geral', priority: 'media', status: 'ABERTA', participants: [],
+      difficulty: 'media', risk: 'adequacao'
     });
-    setSelectedCollaborators([]);
+    setSelectedParticipants([]);
     setAttachments([]);
     setIsModalOpen(true);
   };
 
   const openEditModal = (plan: any) => {
     setEditingPlan(plan);
-    setFormData({
-      ...plan,
-      whoId: plan.whoId || plan.who?.id || '',
-      collaborators: plan.collaborators || []
-    });
-    setSelectedCollaborators(plan.collaborators || []);
-    setAttachments([]);
+    setFormData(plan);
+    setSelectedParticipants(plan.participants || []);
+    setAttachments([]); // In a real app, we'd load existing attachments
     setIsModalOpen(true);
   };
 
@@ -188,9 +180,8 @@ export default function ActionPlansPage() {
   };
 
   const filteredPlans = (plans || []).filter(p => {
-    const responsibleName = p.who?.name || '';
     const matchesSearch = (p.what?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
-                         responsibleName.toLowerCase().includes(searchTerm.toLowerCase());
+                         (p.who?.name?.toLowerCase() || '').includes(searchTerm.toLowerCase());
     
     if (!matchesSearch) return false;
 
@@ -229,6 +220,7 @@ export default function ActionPlansPage() {
       if (isAAtrasado && !isBAtrasado) return -1;
       if (!isAAtrasado && isBAtrasado) return 1;
       
+      // If both same category, newest creation first
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     }
 
@@ -367,7 +359,8 @@ export default function ActionPlansPage() {
           ))}
         </select>
       </div>
-            <div className="bg-surface-container-low rounded-2xl overflow-hidden shadow-xl border border-outline-variant/10">
+
+      <div className="bg-surface-container-low rounded-2xl overflow-hidden shadow-xl border border-outline-variant/10">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
@@ -378,14 +371,13 @@ export default function ActionPlansPage() {
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70 text-center">Prioridade</th>
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70 text-center">Prazo</th>
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70 text-center">Status</th>
-                <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70 text-center">Orçamento</th>
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70 text-right">Ações</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant/5">
               {isLoading ? (
                 <tr>
-                  <td colSpan={8} className="px-6 py-20 text-center">
+                  <td colSpan={6} className="px-6 py-20 text-center">
                     <div className="flex flex-col items-center gap-3">
                       <Loader2 className="w-10 h-10 text-primary animate-spin" />
                       <p className="text-on-surface-variant font-medium">Carregando planos do banco de dados...</p>
@@ -394,15 +386,13 @@ export default function ActionPlansPage() {
                 </tr>
               ) : filteredPlans.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-6 py-20 text-center">
+                  <td colSpan={6} className="px-6 py-20 text-center">
                     <p className="text-on-surface-variant font-medium">Nenhum plano de ação encontrado.</p>
                   </td>
                 </tr>
               ) : (
                 filteredPlans.map((plan) => {
                   const isAtrasada = plan.status !== 'CONCLUIDA' && plan.when && new Date(plan.when) < new Date();
-                  const responsibleName = plan.who?.name || 'Não atribuído';
-                  const responsibleImage = plan.who?.image;
                   
                   return (
                     <tr 
@@ -426,36 +416,36 @@ export default function ActionPlansPage() {
                           )}
                         </div>
                       </td>
-                      <td className="px-6 py-5">
-                        <div className="flex items-center gap-2">
-                          <div className="relative w-7 h-7 rounded-full bg-surface-container-highest flex items-center justify-center text-[10px] font-bold text-primary overflow-hidden shrink-0">
-                            {responsibleImage ? (
-                              <Image 
-                                src={responsibleImage} 
-                                alt="" 
-                                width={28}
-                                height={28}
-                                className="w-full h-full object-cover" 
-                                referrerPolicy="no-referrer" 
-                              />
-                            ) : (
-                              <span>{responsibleName.charAt(0)}</span>
-                            )}
-                          </div>
-                          <span className="text-sm text-on-surface-variant">{responsibleName}</span>
+                    <td className="px-6 py-5">
+                      <div className="flex items-center gap-2">
+                        <div className="relative w-7 h-7 rounded-full bg-surface-container-highest flex items-center justify-center text-[10px] font-bold text-primary overflow-hidden shrink-0">
+                          {plan.who?.image ? (
+                            <Image 
+                              src={plan.who.image} 
+                              alt="" 
+                              width={28}
+                              height={28}
+                              className="w-full h-full object-cover" 
+                              referrerPolicy="no-referrer" 
+                            />
+                          ) : (
+                            plan.who?.name?.charAt(0) || '?'
+                          )}
                         </div>
-                      </td>
-                      <td className="px-6 py-5">
-                        <span className="text-sm font-mono text-on-surface-variant">
-                          {plan.when ? <FormattedDate date={plan.when} /> : '-'}
-                        </span>
-                      </td>
+                        <span className="text-sm text-on-surface-variant">{plan.who?.name || 'Não atribuído'}</span>
+                      </div>
+                    </td>
+                    <td className="px-6 py-5">
+                      <span className="text-sm font-mono text-on-surface-variant">
+                        {plan.when ? <FormattedDate date={plan.when} /> : '-'}
+                      </span>
+                    </td>
                       <td className="px-6 py-5 text-center">
                         <span className={cn(
                           "inline-flex px-2 py-1 rounded text-[10px] font-black uppercase tracking-tighter",
                           plan.priority === 'URGENTE' ? "bg-error-container/20 text-error" : "bg-primary-container/20 text-primary"
                         )}>
-                          {plan.priority === 'URGENTE' ? 'URGENTE' : plan.priority}
+                          {plan.priority}
                         </span>
                       </td>
                       <td className="px-6 py-5 text-center">
@@ -477,7 +467,7 @@ export default function ActionPlansPage() {
                             STATUS_CONFIG[plan.status]?.color || "bg-surface-container-highest text-primary"
                           )}
                         >
-                          {STATUS_CONFIG[plan.status]?.label || plan.status?.replace('_', ' ') || 'EM ANDAMENTO'}
+                          {STATUS_CONFIG[plan.status]?.label || plan.status.replace('_', ' ')}
                         </button>
 
                         {statusMenuOpen === plan.id && (
@@ -506,29 +496,24 @@ export default function ActionPlansPage() {
                           </>
                         )}
                       </td>
-                      <td className="px-6 py-5 text-center">
-                        <span className="text-sm font-mono text-on-surface-variant">
-                          {plan.budget || '-'}
-                        </span>
-                      </td>
-                      <td className="px-6 py-5 text-right" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center justify-end gap-2">
-                          <button 
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleDeletePlan(plan.id);
-                            }}
-                            disabled={isPending}
-                            className="text-on-surface-variant hover:text-error transition-colors p-2 rounded-lg hover:bg-error/10 disabled:opacity-50"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
+                    <td className="px-6 py-5 text-right" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center justify-end gap-2">
+                        <button 
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeletePlan(plan.id);
+                          }}
+                          disabled={isPending}
+                          className="text-on-surface-variant hover:text-error transition-colors p-2 rounded-lg hover:bg-error/10 disabled:opacity-50"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
             </tbody>
           </table>
         </div>
@@ -555,11 +540,11 @@ export default function ActionPlansPage() {
             <div className="p-4 rounded-xl bg-surface-container-highest/50 border border-outline-variant/10 flex flex-col gap-2">
               <div className="flex items-center gap-2 text-xs text-on-surface-variant">
                 <UserCircle className="w-3.5 h-3.5" />
-                <span>Aberto por: <span className="text-on-surface font-semibold">{editingPlan.leader?.name || 'Sistema'}</span></span>
+                <span>Aberto por: <span className="text-on-surface font-semibold">{(editingPlan as any).leader?.name || 'Sistema'}</span></span>
               </div>
               <div className="flex items-center gap-2 text-xs text-on-surface-variant">
                 <Calendar className="w-3.5 h-3.5" />
-                <span>Data de abertura: <span className="text-on-surface font-semibold">{new Date(editingPlan.createdAt).toLocaleDateString('pt-BR')} às {new Date(editingPlan.createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span></span>
+                <span>Data de abertura: <span className="text-on-surface font-semibold">{new Date((editingPlan as any).createdAt).toLocaleDateString('pt-BR')} às {new Date((editingPlan as any).createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span></span>
               </div>
             </div>
           )}
@@ -664,16 +649,16 @@ export default function ActionPlansPage() {
                   <label key={member.id} className="flex items-center gap-3 cursor-pointer hover:bg-white/5 p-3 rounded-lg transition-colors">
                     <div className={cn(
                       "w-5 h-5 rounded border flex items-center justify-center transition-all",
-                      selectedCollaborators.includes(member.id) 
+                      selectedParticipants.includes(member.id) 
                         ? "bg-primary border-primary" 
                         : "border-white/20 bg-transparent"
                     )}>
-                      {selectedCollaborators.includes(member.id) && <Check className="w-3 h-3 text-white" />}
+                      {selectedParticipants.includes(member.id) && <Plus className="w-3 h-3 text-white" />}
                     </div>
                     <input 
                       type="checkbox" 
                       className="hidden"
-                      checked={selectedCollaborators.includes(member.id)}
+                      checked={selectedParticipants.includes(member.id)}
                       onChange={() => toggleParticipant(member.id)}
                     />
                     <div className="flex flex-col">
@@ -683,32 +668,6 @@ export default function ActionPlansPage() {
                   </label>
                 ))
               )}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <label className="block text-sm font-semibold text-white/70 mb-2">Orçamento (Budget)</label>
-              <input 
-                type="text" 
-                className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none" 
-                placeholder="Ex: R$ 500,00" 
-                value={formData.budget || ''}
-                onChange={(e) => setFormData({...formData, budget: e.target.value})}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-semibold text-white/70 mb-2">Lembrete (Reminder)</label>
-              <select 
-                className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none appearance-none cursor-pointer"
-                value={formData.reminder || 'NENHUM'}
-                onChange={(e) => setFormData({...formData, reminder: e.target.value})}
-              >
-                <option value="NENHUM" className="bg-[#0f1115]">SEM LEMBRETE</option>
-                <option value="1_DAY" className="bg-[#0f1115]">1 DIA ANTES</option>
-                <option value="3_DAYS" className="bg-[#0f1115]">3 DIAS ANTES</option>
-                <option value="1_WEEK" className="bg-[#0f1115]">1 SEMANA ANTES</option>
-              </select>
             </div>
           </div>
 
@@ -748,7 +707,7 @@ export default function ActionPlansPage() {
               <input 
                 type="date" 
                 className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none [color-scheme:dark]" 
-                value={formData.when?.split('T')[0] || ''}
+                value={formData.when}
                 onChange={(e) => setFormData({...formData, when: e.target.value})}
               />
             </div>
