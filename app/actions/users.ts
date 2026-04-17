@@ -1,7 +1,7 @@
 'use server'
 
 import { prisma } from '@/lib/prisma'
-import { getSessionUser } from '@/lib/session'
+import { auth } from '@/lib/auth'
 
 const RESPONSIBLE_ROLES = [
   'GERENTE',
@@ -14,28 +14,22 @@ const RESPONSIBLE_ROLES = [
   'OPERADOR_I',
   'OPERADOR_II',
   'OPERADOR_III',
-  'AUXILIAR_OPERACAO',
-  'AUXILIAR_LABORATORIO',
-  'LABORATORISTA_I',
-  'LABORATORISTA_II',
-  'LABORATORISTA_III',
-  'TECNICO_QUIMICO',
-  'ADMIN'
+  'AUXILIAR_OPERACAO'
 ]
 
 export async function getResponsibles() {
-  const currentUser = await getSessionUser()
-  if (!currentUser) return []
+  const session = await auth()
+  if (!session?.user) return []
 
   try {
     let user = await prisma.user.findUnique({
-      where: { id: currentUser.id },
+      where: { id: session.user.id },
       select: { organizationId: true }
     })
 
-    if (!user && currentUser.email) {
+    if (!user && session.user.email) {
       user = await prisma.user.findUnique({
-        where: { email: currentUser.email },
+        where: { email: session.user.email },
         select: { organizationId: true }
       })
     }
@@ -72,11 +66,11 @@ export async function getResponsibles() {
 }
 
 export async function upsertTeamMember(data: any) {
-  const sessionUser = await getSessionUser()
-  if (!sessionUser) throw new Error('Unauthorized')
+  const session = await auth()
+  if (!session?.user) throw new Error('Unauthorized')
 
   const currentUser = await prisma.user.findUnique({
-    where: { id: sessionUser.id },
+    where: { id: session.user.id },
     select: { organizationId: true }
   })
 
@@ -97,14 +91,7 @@ export async function upsertTeamMember(data: any) {
     'Operador II': 'OPERADOR_II',
     'Operador III': 'OPERADOR_III',
     'Auxiliar de Operação': 'AUXILIAR_OPERACAO',
-    'Auxiliar Operação': 'AUXILIAR_OPERACAO',
-    'Auxiliar de Laboratório': 'AUXILIAR_LABORATORIO',
-    'Auxiliar Laboratório': 'AUXILIAR_LABORATORIO',
-    'Laboratorista I': 'LABORATORISTA_I',
-    'Laboratorista II': 'LABORATORISTA_II',
-    'Laboratorista III': 'LABORATORISTA_III',
-    'Técnico Químico': 'TECNICO_QUIMICO',
-    'Admin': 'ADMIN'
+    'Auxiliar Operação': 'AUXILIAR_OPERACAO'
   }
 
   // Robust mapping: check if the string contains keywords
@@ -125,24 +112,12 @@ export async function upsertTeamMember(data: any) {
     mappedRole = 'ANALISTA'
   } else if (roleUpper.includes('DIRETOR')) {
     mappedRole = 'DIRETOR'
-  } else if (roleUpper.includes('ADMIN')) {
-    mappedRole = 'ADMIN'
-  } else if (roleUpper.includes('LABORATORISTA III')) {
-    mappedRole = 'LABORATORISTA_III'
-  } else if (roleUpper.includes('LABORATORISTA II')) {
-    mappedRole = 'LABORATORISTA_II'
-  } else if (roleUpper.includes('LABORATORISTA I')) {
-    mappedRole = 'LABORATORISTA_I'
-  } else if (roleUpper.includes('QUIMICO') || roleUpper.includes('QUÍMICO')) {
-    mappedRole = 'TECNICO_QUIMICO'
   } else if (roleUpper.includes('OPERADOR III')) {
     mappedRole = 'OPERADOR_III'
   } else if (roleUpper.includes('OPERADOR II')) {
     mappedRole = 'OPERADOR_II'
   } else if (roleUpper.includes('OPERADOR I')) {
     mappedRole = 'OPERADOR_I'
-  } else if (roleUpper.includes('AUXILIAR') && roleUpper.includes('LAB')) {
-    mappedRole = 'AUXILIAR_LABORATORIO'
   } else if (roleUpper.includes('AUXILIAR')) {
     mappedRole = 'AUXILIAR_OPERACAO'
   } else if (roleUpper.includes('OPERADOR')) {
@@ -229,8 +204,8 @@ export async function upsertTeamMember(data: any) {
 }
 
 export async function deleteTeamMember(id: string) {
-  const sessionUser = await getSessionUser()
-  if (!sessionUser) throw new Error('Unauthorized')
+  const session = await auth()
+  if (!session?.user) throw new Error('Unauthorized')
 
   return await prisma.user.delete({
     where: { id }
@@ -238,18 +213,18 @@ export async function deleteTeamMember(id: string) {
 }
 
 export async function getAllTeamMembers() {
-  const currentUserFromSession = await getSessionUser()
-  if (!currentUserFromSession) return []
+  const session = await auth()
+  if (!session?.user) return []
 
   try {
     let user = await prisma.user.findUnique({
-      where: { id: currentUserFromSession.id },
+      where: { id: session.user.id },
       select: { organizationId: true }
     })
 
-    if (!user && currentUserFromSession.email) {
+    if (!user && session.user.email) {
       user = await prisma.user.findUnique({
-        where: { email: currentUserFromSession.email },
+        where: { email: session.user.email },
         select: { organizationId: true }
       })
     }
@@ -285,11 +260,11 @@ export async function getAllTeamMembers() {
 }
 
 export async function updateUserImage(imageUrl: string) {
-  const sessionUser = await getSessionUser()
-  if (!sessionUser?.id) throw new Error('Unauthorized')
+  const session = await auth()
+  if (!session?.user?.id) throw new Error('Unauthorized')
 
   return await prisma.user.update({
-    where: { id: sessionUser.id },
+    where: { id: session.user.id },
     data: { image: imageUrl }
   })
 }
