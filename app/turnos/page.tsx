@@ -43,22 +43,17 @@ interface OrganogramNodeProps {
   member: TeamMember;
   onRemove?: (id: string) => void;
   isCompact?: boolean;
-  elevationIndex?: number; // 0 é o mais antigo (mais elevado)
 }
 
-function OrganogramNode({ member, onRemove, isCompact, elevationIndex = 0 }: OrganogramNodeProps) {
+function OrganogramNode({ member, onRemove, isCompact }: OrganogramNodeProps) {
   if (!member) return null;
   
   const rankKey = getRankKey(member.role);
-  const isSenior = elevationIndex === 0;
   
-  // Elevação visual: o mais antigo (index 0) sobe um pouco
-  const elevationOffset = isSenior ? (isCompact ? -10 : -30) : 0;
-
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.95 }}
-      animate={{ opacity: 1, scale: 1, y: elevationOffset }}
+      animate={{ opacity: 1, scale: 1 }}
       className={cn(
         "relative flex border rounded-2xl transition-all duration-300 group shadow-2xl",
         "bg-[#1a1c20] border-white/5 z-10",
@@ -70,16 +65,8 @@ function OrganogramNode({ member, onRemove, isCompact, elevationIndex = 0 }: Org
         "absolute -top-2.5 left-4 px-3 py-1 rounded-full text-[8px] font-black text-white uppercase tracking-widest shadow-lg border border-white/10 flex items-center gap-2",
         "bg-zinc-800"
       )}>
-        {isSenior && <span className="text-[7px] bg-blue-600 px-1.5 rounded-sm">SÊNIOR</span>}
         {rankKey}
       </div>
-
-      {/* Ícone de Senioridade */}
-      {isSenior && !isCompact && (
-        <div className="absolute -top-3 -right-2 bg-blue-600 text-white p-1.5 rounded-full shadow-lg z-20 border-2 border-[#1a1c20]">
-          <Award className="w-3 h-3" />
-        </div>
-      )}
 
       {!isCompact && onRemove && (
         <button
@@ -189,10 +176,14 @@ export default function TurnosPage() {
     return () => { mounted = false; };
   }, []);
 
-  const getShiftHierarchy = (shift: string | null) => {
+  const getShiftHierarchy = (shift: string | null, sectorFilter: string) => {
     if (!shift) return { levels: [], count: 0 };
     
-    const members = team.filter(m => m && m.shift === shift);
+    const members = team.filter(m => 
+      m && 
+      m.shift === shift && 
+      (m.setor?.toLowerCase() || '').includes(sectorFilter.toLowerCase())
+    );
     if (members.length === 0) return { levels: [], count: 0 };
 
     const rankGroups: Record<number, TeamMember[]> = {};
@@ -204,16 +195,11 @@ export default function TurnosPage() {
       rankGroups[rank].push(m);
     });
 
-    // Ordenar cada nível por senioridade (mais antigo primeiro)
+    // Ordenar cada nível alfabeticamente (sem senioridade)
     Object.keys(rankGroups).forEach(rankStr => {
       const r = Number(rankStr);
       if (!isNaN(r)) {
-        rankGroups[r].sort((a, b) => {
-          const timeA = parseAdmissionDate(a.admissionDate) ?? 9999999999999;
-          const timeB = parseAdmissionDate(b.admissionDate) ?? 9999999999999;
-          if (timeA !== timeB) return timeA - timeB;
-          return (a.name || '').localeCompare(b.name || '');
-        });
+        rankGroups[r].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
       }
     });
 
@@ -249,19 +235,37 @@ export default function TurnosPage() {
   };
 
   const availableMembers = useMemo(() => {
+    if (!expandedShift) return [];
+    
+    // Identificar qual setor estamos editando com base nos IDs dos turnos
+    const isLab = expandedShift.startsWith('LAB_');
+    const targetSector = isLab ? 'laboratório' : 'produção';
+    
     return team.filter(m => 
       m.shift !== expandedShift && 
+      (m.setor?.toLowerCase() || '').includes(targetSector) &&
       ((m.name || '').toLowerCase().includes(searchQuery.toLowerCase()) || 
        (m.role || '').toLowerCase().includes(searchQuery.toLowerCase()))
     );
   }, [team, searchQuery, expandedShift]);
 
-  const shifts = [
+  const productionShifts = [
     { id: 'ADM', title: 'Administrativo' },
     { id: 'A', title: 'Turno A' },
     { id: 'B', title: 'Turno B' },
     { id: 'C', title: 'Turno C' }
   ];
+
+  const labShifts = [
+    { id: 'LAB_A', title: 'Turno A' },
+    { id: 'LAB_B', title: 'Turno B' },
+    { id: 'LAB_C', title: 'Turno C' }
+  ];
+
+  const getShiftTitle = (id: string) => {
+    const all = [...productionShifts, ...labShifts];
+    return all.find(s => s.id === id)?.title || id;
+  };
 
   if (loading) {
     return (
@@ -276,57 +280,128 @@ export default function TurnosPage() {
   return (
     <MainLayout>
       <div className="space-y-8 pb-12">
-        <header>
-          <h1 className="text-4xl font-black text-white tracking-tighter uppercase italic">
-            Controle de <span className="text-blue-500">Turnos</span>
-          </h1>
-          <p className="text-white/40 font-bold text-xs uppercase tracking-[0.2em] mt-2">Hierarquia Operacional & Senioridade</p>
+        <header className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+          <div>
+            <h1 className="text-4xl font-black text-white tracking-tighter uppercase italic">
+              Produção
+            </h1>
+            <p className="text-white/40 font-bold text-xs uppercase tracking-[0.2em] mt-1">Mapeamento de Turnos</p>
+          </div>
+          
+          <div className="bg-[#1a1c20] p-1.5 rounded-2xl border border-white/5 flex gap-1">
+            <div className="px-4 py-2 bg-blue-600 rounded-xl">
+              <span className="text-[10px] font-black text-white uppercase tracking-widest">Produção</span>
+            </div>
+          </div>
         </header>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {shifts.map((shift) => {
-            const { levels, count } = getShiftHierarchy(shift.id);
-            return (
-              <motion.div
-                key={shift.id}
-                onClick={() => setExpandedShift(shift.id)}
-                className="bg-[#0f1115] border border-white/5 rounded-[2.5rem] p-8 h-[420px] flex flex-col cursor-pointer group hover:border-blue-600/40 transition-all relative shadow-2xl"
-              >
-                <div className="flex items-center justify-between mb-8">
-                  <div className="flex items-center gap-4">
-                    <div className="w-10 h-10 bg-blue-600/10 rounded-xl flex items-center justify-center">
-                      <Clock className="w-5 h-5 text-blue-500" />
-                    </div>
-                    <h3 className="text-xl font-black text-white uppercase tracking-tight">{shift.title}</h3>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span className="text-[10px] font-black text-blue-500 bg-blue-600/10 px-3 py-1.5 rounded-full uppercase tracking-widest">
-                      {count} Integrantes
-                    </span>
-                    <Maximize2 className="w-5 h-5 text-white/20 group-hover:text-blue-500 transition-colors" />
-                  </div>
-                </div>
-
-                <div className="flex-1 flex flex-col items-center justify-start gap-8 scale-[0.6] origin-top pt-16 pointer-events-none">
-                  {levels.map((level, idx) => (
-                    <div key={level.rank} className="flex flex-col items-center w-full">
-                      {idx > 0 && <div className="w-px h-8 bg-white/10 mb-2" />}
-                      <div className="flex flex-wrap justify-center gap-4">
-                        {level.members.map((m, mIdx) => (
-                          <OrganogramNode 
-                            key={m.id} 
-                            member={m} 
-                            isCompact 
-                            elevationIndex={mIdx === 0 ? 0 : 1}
-                          />
-                        ))}
+        <div className="flex flex-col xl:flex-row gap-8">
+          {/* Main Production Section */}
+          <div className="flex-1 space-y-8">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+              {productionShifts.map((shift) => {
+                const { levels, count } = getShiftHierarchy(shift.id, 'produção');
+                return (
+                  <motion.div
+                    key={shift.id}
+                    onClick={() => setExpandedShift(shift.id)}
+                    className="bg-[#0f1115] border border-white/5 rounded-[2.5rem] p-8 h-[420px] flex flex-col cursor-pointer group hover:border-blue-600/40 transition-all relative shadow-2xl"
+                  >
+                    <div className="flex items-center justify-between mb-8">
+                      <div className="flex items-center gap-4">
+                        <div className="w-10 h-10 bg-blue-600/10 rounded-xl flex items-center justify-center">
+                          <Clock className="w-5 h-5 text-blue-500" />
+                        </div>
+                        <h3 className="text-xl font-black text-white uppercase tracking-tight">{shift.title}</h3>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="text-[10px] font-black text-blue-500 bg-blue-600/10 px-3 py-1.5 rounded-full uppercase tracking-widest">
+                          {count} Integrantes
+                        </span>
+                        <Maximize2 className="w-5 h-5 text-white/20 group-hover:text-blue-500 transition-colors" />
                       </div>
                     </div>
-                  ))}
+
+                    <div className="flex-1 flex flex-col items-center justify-start gap-8 scale-[0.6] origin-top pt-16 pointer-events-none">
+                      {levels.map((level) => (
+                        <div key={level.rank} className="flex flex-col items-center w-full">
+                          <div className="flex flex-wrap justify-center gap-4">
+                            {level.members.map((m) => (
+                              <OrganogramNode 
+                                key={m.id} 
+                                member={m} 
+                                isCompact 
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Right Sidebar for Laboratory */}
+          <div className="w-full xl:w-96 space-y-6">
+            <div className="bg-[#1a1c20] border border-white/5 rounded-[2.5rem] p-6 shadow-2xl">
+              <div className="flex items-center gap-3 mb-6">
+                <div className="w-8 h-8 bg-purple-600/10 rounded-lg flex items-center justify-center">
+                  <ShieldCheck className="w-4 h-4 text-purple-500" />
                 </div>
-              </motion.div>
-            );
-          })}
+                <h2 className="text-lg font-black text-white uppercase tracking-tight italic">
+                  Turnos <span className="text-purple-500">Laboratório</span>
+                </h2>
+              </div>
+              
+              <div className="space-y-4">
+                {labShifts.map((shift) => {
+                  const { levels, count } = getShiftHierarchy(shift.id, 'laboratório');
+                  return (
+                    <motion.div
+                      key={shift.id}
+                      onClick={() => setExpandedShift(shift.id)}
+                      className="bg-black/40 border border-white/5 rounded-2xl p-4 cursor-pointer hover:border-purple-600/40 transition-all group"
+                    >
+                      <div className="flex items-center justify-between mb-4">
+                        <span className="text-xs font-black text-white uppercase tracking-widest">{shift.title}</span>
+                        <span className="text-[9px] font-black text-purple-500 bg-purple-600/10 px-2 py-1 rounded-full uppercase">
+                          {count} Membros
+                        </span>
+                      </div>
+                      
+                      <div className="flex -space-x-2 overflow-hidden">
+                        {levels.flatMap(l => l.members).slice(0, 5).map(m => (
+                          <div key={m.id} className="w-8 h-8 rounded-lg bg-zinc-800 border-2 border-[#1a1c20] flex items-center justify-center text-[10px] font-black text-purple-500 overflow-hidden">
+                            {m.image ? (
+                              <Image src={m.image} alt="" width={32} height={32} className="object-cover" referrerPolicy="no-referrer" />
+                            ) : (
+                              m.name?.charAt(0)
+                            )}
+                          </div>
+                        ))}
+                        {count > 5 && (
+                          <div className="w-8 h-8 rounded-lg bg-zinc-800 border-2 border-[#1a1c20] flex items-center justify-center text-[8px] font-black text-white/40">
+                            +{count - 4}
+                          </div>
+                        )}
+                        {count === 0 && (
+                          <span className="text-[10px] text-white/20 font-bold uppercase tracking-widest">Vazio</span>
+                        )}
+                      </div>
+                    </motion.div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="bg-blue-600/5 border border-blue-600/10 rounded-[2.5rem] p-8">
+              <p className="text-[10px] text-blue-500/60 font-black uppercase tracking-[0.2em] leading-relaxed">
+                As escalas são filtradas automaticamente por setor. Membros de produção não aparecem no laboratório e vice-versa.
+              </p>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -350,7 +425,7 @@ export default function TurnosPage() {
                 </button>
                 <div>
                   <h2 className="text-4xl font-black text-white uppercase italic tracking-tighter">
-                    {shifts.find(s => s.id === expandedShift)?.title}
+                    {getShiftTitle(expandedShift)}
                   </h2>
                   <p className="text-blue-500 font-black text-xs uppercase tracking-[0.3em] mt-1">Estrutura de Raízes Operacionais</p>
                 </div>
@@ -367,7 +442,7 @@ export default function TurnosPage() {
 
             <div className="flex-1 overflow-auto custom-scrollbar flex flex-col items-center p-20 bg-black/20 rounded-[4rem] border border-white/5 shadow-inner">
               <div className="min-w-max flex flex-col items-center gap-24 relative">
-                {getShiftHierarchy(expandedShift).levels.map((level, idx, allLevels) => (
+                {getShiftHierarchy(expandedShift, expandedShift.startsWith('LAB_') ? 'laboratório' : 'produção').levels.map((level, idx, allLevels) => (
                   <div key={level.rank} className="flex flex-col items-center relative w-full">
                     {/* Linha Vertical para o próximo nível */}
                     {idx < allLevels.length - 1 && (
@@ -380,7 +455,7 @@ export default function TurnosPage() {
                     )}
 
                     <div className="flex flex-wrap justify-center gap-16">
-                      {level.members.map((m, mIdx) => (
+                      {level.members.map((m) => (
                         <div key={m.id} className="relative flex flex-col items-center">
                           {/* Linha conectando ao nível superior */}
                           {idx > 0 && (
@@ -390,7 +465,6 @@ export default function TurnosPage() {
                           <OrganogramNode 
                             member={m} 
                             onRemove={handleRemoveMember}
-                            elevationIndex={mIdx === 0 ? 0 : 1}
                           />
                         </div>
                       ))}
