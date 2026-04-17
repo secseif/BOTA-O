@@ -46,6 +46,9 @@ export default function ActionPlansPage() {
   const [statusMenuOpen, setStatusMenuOpen] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('TODOS');
+  const [filterPriority, setFilterPriority] = useState<string>('TODOS');
+  const [filterResponsible, setFilterResponsible] = useState<string>('TODOS');
+  const [filterDate, setFilterDate] = useState<string>('');
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
 
   const STATUS_CONFIG: Record<string, { label: string, color: string }> = {
@@ -182,14 +185,29 @@ export default function ActionPlansPage() {
     
     if (!matchesSearch) return false;
 
-    if (filterStatus === 'TODOS' || filterStatus === 'DATA_CRIACAO') return true;
-    
-    if (filterStatus === 'ATRASADA') {
-      const isLogicallyAtrasada = p.status !== 'CONCLUIDA' && p.when && new Date(p.when) < new Date();
-      return p.status === 'ATRASADA' || isLogicallyAtrasada || p.status === 'EM_ANDAMENTO' || p.status === 'ABERTA';
+    // Status filter
+    if (filterStatus !== 'TODOS' && filterStatus !== 'DATA_CRIACAO') {
+      if (filterStatus === 'ATRASADA') {
+        const isLogicallyAtrasada = p.status !== 'CONCLUIDA' && p.when && new Date(p.when) < new Date();
+        if (!(p.status === 'ATRASADA' || isLogicallyAtrasada || p.status === 'EM_ANDAMENTO' || p.status === 'ABERTA')) return false;
+      } else if (p.status !== filterStatus) {
+        return false;
+      }
     }
 
-    return p.status === filterStatus;
+    // Priority filter
+    if (filterPriority !== 'TODOS' && p.priority !== filterPriority) return false;
+
+    // Responsible filter
+    if (filterResponsible !== 'TODOS' && p.whoId !== filterResponsible) return false;
+
+    // Date filter
+    if (filterDate) {
+      const planDate = p.when ? new Date(p.when).toISOString().split('T')[0] : '';
+      if (planDate !== filterDate) return false;
+    }
+
+    return true;
   }).sort((a, b) => {
     if (filterStatus === 'DATA_CRIACAO' || filterStatus === 'TODOS') {
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
@@ -232,7 +250,7 @@ export default function ActionPlansPage() {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 mb-6">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 mb-4">
         <div className="md:col-span-8 relative">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-outline" />
           <input 
@@ -246,7 +264,7 @@ export default function ActionPlansPage() {
         <div className="md:col-span-4 relative">
           <button 
             onClick={() => setFilterMenuOpen(!filterMenuOpen)}
-            className="w-full h-full bg-surface-container-low hover:bg-surface-container border border-outline-variant/15 rounded-xl flex items-center justify-center gap-3 text-on-surface-variant font-medium transition-colors"
+            className="w-full h-full bg-surface-container-low hover:bg-surface-container border border-outline-variant/15 rounded-xl flex items-center justify-center gap-3 text-on-surface-variant font-medium transition-colors p-4"
           >
             <Filter className="w-5 h-5 text-primary" />
             <span className="truncate">
@@ -302,6 +320,44 @@ export default function ActionPlansPage() {
             </>
           )}
         </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+        <div className="relative">
+          <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-primary" />
+          <input 
+            type="date" 
+            value={filterDate}
+            onChange={(e) => setFilterDate(e.target.value)}
+            className="w-full bg-surface-container-low border border-white/5 rounded-xl py-2.5 pl-11 pr-4 text-xs font-semibold text-on-surface [color-scheme:dark] outline-none focus:ring-1 focus:ring-primary/30"
+          />
+          {filterDate && (
+            <button onClick={() => setFilterDate('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-white"><X className="w-3 h-3" /></button>
+          )}
+        </div>
+
+        <select 
+          value={filterPriority}
+          onChange={(e) => setFilterPriority(e.target.value)}
+          className="w-full bg-surface-container-low border border-white/5 rounded-xl py-2.5 px-4 text-xs font-semibold text-on-surface outline-none appearance-none cursor-pointer focus:ring-1 focus:ring-primary/30"
+        >
+          <option value="TODOS">Todas as Prioridades</option>
+          <option value="URGENTE">Urgente</option>
+          <option value="alta">Alta</option>
+          <option value="media">Média</option>
+          <option value="baixa">Baixa</option>
+        </select>
+
+        <select 
+          value={filterResponsible}
+          onChange={(e) => setFilterResponsible(e.target.value)}
+          className="w-full bg-surface-container-low border border-white/5 rounded-xl py-2.5 px-4 text-xs font-semibold text-on-surface outline-none appearance-none cursor-pointer focus:ring-1 focus:ring-primary/30"
+        >
+          <option value="TODOS">Todos os Responsáveis</option>
+          {responsibles.map(r => (
+            <option key={r.id} value={r.id}>{r.name}</option>
+          ))}
+        </select>
       </div>
 
       <div className="bg-surface-container-low rounded-2xl overflow-hidden shadow-xl border border-outline-variant/10">
