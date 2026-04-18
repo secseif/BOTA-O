@@ -187,7 +187,10 @@ export default function TurnosPage() {
     const members = team.filter(m => 
       m && 
       m.shift === shift && 
-      (m.setor?.toLowerCase() || '').includes(sectorFilter.toLowerCase())
+      (
+        !m.setor || // Se não tem setor definido, confia na escala do turno
+        (m.setor?.toLowerCase() || '').includes(sectorFilter.toLowerCase())
+      )
     );
     if (members.length === 0) return { levels: [], count: 0 };
 
@@ -248,7 +251,10 @@ export default function TurnosPage() {
     
     return team.filter(m => 
       m.shift !== expandedShift && 
-      (m.setor?.toLowerCase() || '').includes(targetSector) &&
+      (
+        !m.setor || // Candidatos sem setor definido aparecem como opção
+        (m.setor?.toLowerCase() || '').includes(targetSector)
+      ) &&
       ((m.name || '').toLowerCase().includes(searchQuery.toLowerCase()) || 
        (m.role || '').toLowerCase().includes(searchQuery.toLowerCase()))
     );
