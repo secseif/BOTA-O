@@ -77,7 +77,7 @@ export default function ActionPlansPage() {
   const [formData, setFormData] = useState<any>({
     what: '', why: '', where: '', when: '', who: '', how: '',
     category: 'Geral', priority: 'media', status: 'ABERTA', participants: [],
-    difficulty: 'media', risk: 'adequacao'
+    difficulty: 'media', risk: 'adequacao', budget: '', reminder: 'NENHUM'
   });
 
   const loadData = useCallback(async () => {
@@ -146,7 +146,7 @@ export default function ActionPlansPage() {
     setFormData({
       what: '', why: '', where: '', when: '', who: '', how: '',
       category: 'Geral', priority: 'media', status: 'ABERTA', participants: [],
-      difficulty: 'media', risk: 'adequacao'
+      difficulty: 'media', risk: 'adequacao', budget: '', reminder: 'NENHUM'
     });
     setSelectedParticipants([]);
     setAttachments([]);
@@ -371,13 +371,14 @@ export default function ActionPlansPage() {
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70 text-center">Prioridade</th>
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70 text-center">Prazo</th>
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70 text-center">Status</th>
+                <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70 text-center">Orçamento</th>
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70 text-right">Ações</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant/5">
               {isLoading ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-20 text-center">
+                  <td colSpan={8} className="px-6 py-20 text-center">
                     <div className="flex flex-col items-center gap-3">
                       <Loader2 className="w-10 h-10 text-primary animate-spin" />
                       <p className="text-on-surface-variant font-medium">Carregando planos do banco de dados...</p>
@@ -386,7 +387,7 @@ export default function ActionPlansPage() {
                 </tr>
               ) : filteredPlans.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-20 text-center">
+                  <td colSpan={8} className="px-6 py-20 text-center">
                     <p className="text-on-surface-variant font-medium">Nenhum plano de ação encontrado.</p>
                   </td>
                 </tr>
@@ -495,6 +496,11 @@ export default function ActionPlansPage() {
                             </div>
                           </>
                         )}
+                      </td>
+                      <td className="px-6 py-5 text-center">
+                        <span className="text-sm font-mono text-on-surface-variant">
+                          {plan.budget || '-'}
+                        </span>
                       </td>
                     <td className="px-6 py-5 text-right" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center justify-end gap-2">
@@ -668,6 +674,32 @@ export default function ActionPlansPage() {
                   </label>
                 ))
               )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <label className="block text-sm font-semibold text-white/70 mb-2">Orçamento (Budget)</label>
+              <input 
+                type="text" 
+                className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none" 
+                placeholder="Ex: R$ 500,00" 
+                value={formData.budget || ''}
+                onChange={(e) => setFormData({...formData, budget: e.target.value})}
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-white/70 mb-2">Lembrete (Reminder)</label>
+              <select 
+                className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none appearance-none cursor-pointer"
+                value={formData.reminder || 'NENHUM'}
+                onChange={(e) => setFormData({...formData, reminder: e.target.value})}
+              >
+                <option value="NENHUM" className="bg-[#0f1115]">SEM LEMBRETE</option>
+                <option value="1_DAY" className="bg-[#0f1115]">1 DIA ANTES</option>
+                <option value="3_DAYS" className="bg-[#0f1115]">3 DIAS ANTES</option>
+                <option value="1_WEEK" className="bg-[#0f1115]">1 SEMANA ANTES</option>
+              </select>
             </div>
           </div>
 
