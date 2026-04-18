@@ -4,7 +4,6 @@ import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 
 const RESPONSIBLE_ROLES = [
-  'ADMIN',
   'GERENTE',
   'SUPERVISOR',
   'COORDENADOR',
