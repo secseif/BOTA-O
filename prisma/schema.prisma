@@ -105,6 +105,7 @@ model User {
   whatsapp      String?
   isPhoneVerified Boolean @default(false)
   telegramChatId String?  @unique
+  telegram_id    String?  @unique
   role          Role      @default(OPERADOR_I)
   age           Int?
   birthDate     DateTime?
@@ -196,6 +197,8 @@ model ActionPlan {
   difficulty  String?   @default("media")
   priority    String?   @default("media")
   risk        String?   @default("adequacao")
+  budget      String?
+  reminder    String?   @default("NENHUM")
 
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
