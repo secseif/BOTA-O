@@ -15,11 +15,14 @@ const ROLE_RANK: Record<string, number> = {
   'SUPERVISOR': 3,
   'COORDENADOR': 4,
   'LIDER': 5,
-  'OPERADOR III': 6,
-  'OPERADOR II': 7,
-  'OPERADOR I': 8,
-  'OPERADOR': 9,
-  'AUXILIAR': 10
+  'ANALISTA': 6,
+  'OPERADOR III': 7,
+  'OPERADOR II': 8,
+  'OPERADOR I': 9,
+  'OPERADOR': 10,
+  'TECNICO': 11,
+  'LABORATORISTA': 12,
+  'AUXILIAR': 13
 };
 
 // Detecção precisa de cargo para evitar conflitos (ex: Auxiliar de Operação)
@@ -30,11 +33,13 @@ const getRankKey = (role: any) => {
   if (r.includes('SUPERVISOR')) return 'SUPERVISOR';
   if (r.includes('COORDENADOR') || r.includes('COORDENACAO')) return 'COORDENADOR';
   if (r.includes('LIDER') || r.includes('LÍDER')) return 'LIDER';
-  // Ordem de verificação do mais específico para o menos específico
+  if (r.includes('ANALISTA')) return 'ANALISTA';
   if (r.includes('OPERADOR III')) return 'OPERADOR III';
   if (r.includes('OPERADOR II')) return 'OPERADOR II';
   if (r.includes('OPERADOR I')) return 'OPERADOR I';
   if (r.includes('OPERADOR')) return 'OPERADOR';
+  if (r.includes('TECNICO') || r.includes('TÉCNICO')) return 'TECNICO';
+  if (r.includes('LABORATORISTA')) return 'LABORATORISTA';
   if (r.includes('AUXILIAR')) return 'AUXILIAR';
   return 'AUXILIAR';
 };
