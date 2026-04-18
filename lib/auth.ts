@@ -109,6 +109,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             email: user.email,
             name: user.name,
             role: user.role,
+            organizationId: user.organizationId,
           };
         } catch (error: any) {
           console.error("Auth authorize error:", error);
@@ -130,6 +131,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (user) {
         token.id = user.id;
         token.role = user.role;
+        token.organizationId = (user as any).organizationId;
       }
       return token;
     },
@@ -137,6 +139,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (session.user) {
         session.user.id = token.id as string;
         session.user.role = token.role as string;
+        session.user.organizationId = token.organizationId as string;
       }
       return session;
     },
