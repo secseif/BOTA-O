@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 
 const RESPONSIBLE_ROLES = [
+  'ADMIN',
   'GERENTE',
   'SUPERVISOR',
   'COORDENADOR',
@@ -14,7 +15,12 @@ const RESPONSIBLE_ROLES = [
   'OPERADOR_I',
   'OPERADOR_II',
   'OPERADOR_III',
-  'AUXILIAR_OPERACAO'
+  'AUXILIAR_OPERACAO',
+  'AUXILIAR_LABORATORIO',
+  'LABORATORISTA_I',
+  'LABORATORISTA_II',
+  'LABORATORISTA_III',
+  'TECNICO_QUIMICO'
 ]
 
 export async function getResponsibles() {
@@ -80,6 +86,8 @@ export async function upsertTeamMember(data: any) {
   
   // Map frontend roles to Prisma Enum values
   const roleMapping: Record<string, any> = {
+    'Admin': 'ADMIN',
+    'Administrador': 'ADMIN',
     'Gerente': 'GERENTE',
     'Supervisor': 'SUPERVISOR',
     'Coordenador': 'COORDENADOR',
@@ -91,7 +99,14 @@ export async function upsertTeamMember(data: any) {
     'Operador II': 'OPERADOR_II',
     'Operador III': 'OPERADOR_III',
     'Auxiliar de Operação': 'AUXILIAR_OPERACAO',
-    'Auxiliar Operação': 'AUXILIAR_OPERACAO'
+    'Auxiliar Operação': 'AUXILIAR_OPERACAO',
+    'Auxiliar Laboratório': 'AUXILIAR_LABORATORIO',
+    'Auxiliar de Laboratório': 'AUXILIAR_LABORATORIO',
+    'Laboratorista I': 'LABORATORISTA_I',
+    'Laboratorista II': 'LABORATORISTA_II',
+    'Laboratorista III': 'LABORATORISTA_III',
+    'Técnico Químico': 'TECNICO_QUIMICO',
+    'Técnico de Lab': 'TECNICO_QUIMICO'
   }
 
   // Robust mapping: check if the string contains keywords
