@@ -25,29 +25,15 @@ const RESPONSIBLE_ROLES = [
 
 export async function getResponsibles() {
   const session = await auth()
-  if (!session?.user) return []
+  const organizationId = session?.user?.organizationId
+
+  if (!organizationId) return []
 
   try {
-    let user = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { organizationId: true }
-    })
-
-    if (!user && session.user.email) {
-      user = await prisma.user.findUnique({
-        where: { email: session.user.email },
-        select: { organizationId: true }
-      })
-    }
-
-    const orgFilter = user?.organizationId 
-      ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
-      : { organizationId: 'cmnenuh3z0000s6at7vf62i7b' }; // Fallback BJJA
-
     return await prisma.user.findMany({
       where: {
-        ...orgFilter,
-        role: { in: RESPONSIBLE_ROLES }
+        organizationId: organizationId,
+        role: { in: RESPONSIBLE_ROLES as any }
       },
       select: {
         id: true,
@@ -147,7 +133,7 @@ export async function upsertTeamMember(data: any) {
     email: rest.email || null,
     image: rest.image || null,
     role: mappedRole,
-    setor: rest.setor || 'Operação',
+    setor: rest.setor || 'produção',
     shift: rest.shift || 'A',
     whatsapp: rest.whatsapp || null,
     badgeNumber: rest.badgeNumber || null,
@@ -229,28 +215,14 @@ export async function deleteTeamMember(id: string) {
 
 export async function getAllTeamMembers() {
   const session = await auth()
-  if (!session?.user) return []
+  const organizationId = session?.user?.organizationId
+
+  if (!organizationId) return []
 
   try {
-    let user = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { organizationId: true }
-    })
-
-    if (!user && session.user.email) {
-      user = await prisma.user.findUnique({
-        where: { email: session.user.email },
-        select: { organizationId: true }
-      })
-    }
-
-    const orgFilter = user?.organizationId 
-      ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
-      : { organizationId: 'cmnenuh3z0000s6at7vf62i7b' }; // Fallback BJJA
-
     return await prisma.user.findMany({
       where: {
-        ...orgFilter
+        organizationId: organizationId
       },
       select: {
         id: true,
