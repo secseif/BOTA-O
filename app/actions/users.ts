@@ -30,10 +30,9 @@ export async function getResponsibles() {
   if (!organizationId) return []
 
   try {
-    return await prisma.user.findMany({
+    const users = await prisma.user.findMany({
       where: {
         organizationId: organizationId,
-        role: { in: RESPONSIBLE_ROLES as any }
       },
       select: {
         id: true,
@@ -51,6 +50,9 @@ export async function getResponsibles() {
       },
       orderBy: { name: 'asc' }
     })
+    
+    // Filter by roles in JS to ensure compatibility with Prisma Enum values
+    return users.filter(u => RESPONSIBLE_ROLES.includes(u.role as string))
   } catch (error) {
     console.error('Error fetching responsibles:', error)
     return []
