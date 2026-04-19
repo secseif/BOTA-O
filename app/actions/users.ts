@@ -2,6 +2,7 @@
 
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
+import { getCurrentOrgId } from '@/lib/utils-server'
 
 const RESPONSIBLE_ROLES = [
   'ADMIN',
@@ -24,8 +25,7 @@ const RESPONSIBLE_ROLES = [
 ]
 
 export async function getResponsibles() {
-  const session = await auth()
-  const organizationId = session?.user?.organizationId
+  const organizationId = await getCurrentOrgId()
 
   if (!organizationId) return []
 
@@ -59,14 +59,10 @@ export async function getResponsibles() {
 
 export async function upsertTeamMember(data: any) {
   const session = await auth()
-  if (!session?.user) throw new Error('Unauthorized')
+  if (!session?.user?.id) throw new Error('Unauthorized')
 
-  const currentUser = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { organizationId: true }
-  })
-
-  if (!currentUser?.organizationId) throw new Error('User not associated with an organization')
+  const organizationId = await getCurrentOrgId()
+  if (!organizationId) throw new Error('User not associated with an organization')
 
   const { id, ...rest } = data
   
@@ -141,9 +137,9 @@ export async function upsertTeamMember(data: any) {
   }
 
   // Use relation connectors for organization
-  if (currentUser.organizationId) {
+  if (organizationId) {
     userData.organization = {
-      connect: { id: currentUser.organizationId }
+      connect: { id: organizationId }
     }
   }
 
@@ -214,8 +210,7 @@ export async function deleteTeamMember(id: string) {
 }
 
 export async function getAllTeamMembers() {
-  const session = await auth()
-  const organizationId = session?.user?.organizationId
+  const organizationId = await getCurrentOrgId()
 
   if (!organizationId) return []
 
