@@ -4,19 +4,18 @@ import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import { startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear, subMonths } from 'date-fns'
 
+import { getCurrentOrgId } from '@/lib/utils-server'
+
 export async function getDashboardStats() {
   const session = await auth()
   if (!session?.user) return null
 
   try {
     const now = new Date()
-    const user = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { organizationId: true }
-    })
+    const organizationId = await getCurrentOrgId()
 
-    const orgFilter = user?.organizationId 
-      ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
+    const orgFilter = organizationId 
+      ? { OR: [{ organizationId: organizationId }, { organizationId: null }] }
       : {};
 
     const baseWhere = {
@@ -124,13 +123,10 @@ export async function getDashboardActions() {
 
   try {
     const now = new Date()
-    const user = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { organizationId: true }
-    })
+    const organizationId = await getCurrentOrgId()
 
-    const orgFilter = user?.organizationId 
-      ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
+    const orgFilter = organizationId 
+      ? { OR: [{ organizationId: organizationId }, { organizationId: null }] }
       : {};
 
     const actions = await prisma.actionPlan.findMany({
@@ -170,13 +166,10 @@ export async function getTeamStats() {
 
   try {
     const now = new Date()
-    const user = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { organizationId: true }
-    })
+    const organizationId = await getCurrentOrgId()
 
-    const orgFilter = user?.organizationId 
-      ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
+    const orgFilter = organizationId 
+      ? { OR: [{ organizationId: organizationId }, { organizationId: null }] }
       : {};
 
     const baseWhere = {
