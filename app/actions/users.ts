@@ -2,7 +2,6 @@
 
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
-import { getCurrentOrgId } from '@/lib/utils-server'
 
 const RESPONSIBLE_ROLES = [
   'ADMIN',
@@ -25,14 +24,16 @@ const RESPONSIBLE_ROLES = [
 ]
 
 export async function getResponsibles() {
-  const organizationId = await getCurrentOrgId()
+  const session = await auth()
+  const organizationId = session?.user?.organizationId
 
   if (!organizationId) return []
 
   try {
-    const users = await prisma.user.findMany({
+    return await prisma.user.findMany({
       where: {
         organizationId: organizationId,
+        role: { in: RESPONSIBLE_ROLES as any }
       },
       select: {
         id: true,
@@ -50,9 +51,6 @@ export async function getResponsibles() {
       },
       orderBy: { name: 'asc' }
     })
-    
-    // Filter by roles in JS to ensure compatibility with Prisma Enum values
-    return users.filter(u => RESPONSIBLE_ROLES.includes(u.role as string))
   } catch (error) {
     console.error('Error fetching responsibles:', error)
     return []
@@ -61,10 +59,14 @@ export async function getResponsibles() {
 
 export async function upsertTeamMember(data: any) {
   const session = await auth()
-  if (!session?.user?.id) throw new Error('Unauthorized')
+  if (!session?.user) throw new Error('Unauthorized')
 
-  const organizationId = await getCurrentOrgId()
-  if (!organizationId) throw new Error('User not associated with an organization')
+  const currentUser = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { organizationId: true }
+  })
+
+  if (!currentUser?.organizationId) throw new Error('User not associated with an organization')
 
   const { id, ...rest } = data
   
@@ -139,9 +141,9 @@ export async function upsertTeamMember(data: any) {
   }
 
   // Use relation connectors for organization
-  if (organizationId) {
+  if (currentUser.organizationId) {
     userData.organization = {
-      connect: { id: organizationId }
+      connect: { id: currentUser.organizationId }
     }
   }
 
@@ -212,7 +214,8 @@ export async function deleteTeamMember(id: string) {
 }
 
 export async function getAllTeamMembers() {
-  const organizationId = await getCurrentOrgId()
+  const session = await auth()
+  const organizationId = session?.user?.organizationId
 
   if (!organizationId) return []
 
