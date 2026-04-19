@@ -3,22 +3,19 @@
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import { revalidatePath } from 'next/cache'
+import { getCurrentOrgId } from '@/lib/utils-server'
 
 export async function getOrganizationUsers() {
   const session = await auth()
   if (!session?.user) return []
 
   try {
-    const currentUser = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { organizationId: true, setor: true }
-    })
-
-    if (!currentUser?.organizationId) return []
+    const organizationId = await getCurrentOrgId()
+    if (!organizationId) return []
 
     return await prisma.user.findMany({
       where: {
-        organizationId: currentUser.organizationId,
+        organizationId: organizationId,
         // Optional: filter by sector if requested, but usually managers see the whole org or their sector
         // setor: currentUser.setor 
       },
@@ -38,16 +35,12 @@ export async function getTeams() {
   if (!session?.user) return []
 
   try {
-    const currentUser = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { organizationId: true }
-    })
-
-    if (!currentUser?.organizationId) return []
+    const organizationId = await getCurrentOrgId()
+    if (!organizationId) return []
 
     return await prisma.team.findMany({
       where: {
-        organizationId: currentUser.organizationId,
+        organizationId: organizationId,
       },
       orderBy: { name: 'asc' }
     })
@@ -61,19 +54,15 @@ export async function createTeam(name: string, shift: string, setor?: string) {
   const session = await auth()
   if (!session?.user) throw new Error('Unauthorized')
 
-  const currentUser = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { organizationId: true }
-  })
-
-  if (!currentUser?.organizationId) throw new Error('User not associated with an organization')
+  const organizationId = await getCurrentOrgId()
+  if (!organizationId) throw new Error('User not associated with an organization')
 
   const team = await prisma.team.create({
     data: {
       name,
       shift,
       setor,
-      organizationId: currentUser.organizationId
+      organizationId: organizationId
     }
   })
 
@@ -97,15 +86,11 @@ export async function getTeamsWithMembers() {
   const session = await auth()
   if (!session?.user) return []
 
-  const currentUser = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { organizationId: true }
-  })
-
-  if (!currentUser?.organizationId) return []
+  const organizationId = await getCurrentOrgId()
+  if (!organizationId) return []
 
   return await prisma.team.findMany({
-    where: { organizationId: currentUser.organizationId },
+    where: { organizationId: organizationId },
     include: {
       members: true,
       actionPlans: {
