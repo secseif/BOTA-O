@@ -55,11 +55,11 @@ export default function ActionPlansPage() {
     ABERTA: { label: 'Aberta', color: 'bg-surface-container-highest text-primary' },
     EM_ANDAMENTO: { label: 'Em Andamento', color: 'bg-blue-500/20 text-blue-400' },
     CONCLUIDA: { label: 'Concluída', color: 'bg-tertiary-container/20 text-tertiary' },
-    ATRASADA: { label: 'Atrasada', color: 'bg-error-container/20 text-error' },
+   
     CANCELADA: { label: 'Cancelada', color: 'bg-error-container/20 text-error opacity-50' },
-    ADIADA: { label: 'Adiada', color: 'bg-yellow-500/20 text-yellow-400' },
-    AGUARDANDO_LIBERACAO: { label: 'Aguardando Liberação', color: 'bg-orange-500/20 text-orange-400' },
-    AGUARDANDO_OS: { label: 'Aguardando OS', color: 'bg-orange-500/20 text-orange-400' },
+  
+    // AGUARDANDO_LIBERACAO: { label: 'Aguardando Liberação', color: 'bg-orange-500/20 text-orange-400' },
+    // AGUARDANDO_OS: { label: 'Aguardando OS', color: 'bg-orange-500/20 text-orange-400' },
   };
 
   const handleStatusUpdate = (planId: string, newStatus: string) => {
