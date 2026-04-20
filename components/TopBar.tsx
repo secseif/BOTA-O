@@ -1,11 +1,11 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { Bell, HelpCircle, UserCircle, Search, Menu, LogOut, AlertCircle, Clock, ChevronRight, Camera, Loader2 } from 'lucide-react';
+import { Bell, HelpCircle, UserCircle, Search, Menu, LogOut, AlertCircle, Clock, ChevronRight, Loader2 } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { logout } from '@/app/actions/auth';
 import { getActionPlans } from '@/app/actions/plans';
-import { updateUserImage } from '@/app/actions/users';
+import { ProfileModal } from '@/components/ProfileModal';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -19,29 +19,8 @@ export function TopBar({ onMenuClick }: TopBarProps) {
   const { data: session, update } = useSession();
   const [overduePlans, setOverduePlans] = useState<any[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const notificationRef = useRef<HTMLDivElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setIsUploading(true);
-    try {
-      const reader = new FileReader();
-      reader.onloadend = async () => {
-        const base64String = reader.result as string;
-        await updateUserImage(base64String);
-        await update(); // Update session
-        setIsUploading(false);
-      };
-      reader.readAsDataURL(file);
-    } catch (error) {
-      console.error('Error uploading image:', error);
-      setIsUploading(false);
-    }
-  };
 
   const loadNotifications = async () => {
     try {
@@ -184,34 +163,19 @@ export function TopBar({ onMenuClick }: TopBarProps) {
           <HelpCircle className="w-5 h-5 text-on-surface-variant hover:text-on-surface cursor-pointer" />
           
           <div className="flex items-center gap-3 pl-4 border-l border-outline-variant/20">
-            <div className="text-right hidden sm:block">
+            <button 
+              onClick={() => setIsProfileModalOpen(true)}
+              className="text-right hidden sm:block hover:opacity-80 transition-opacity"
+            >
               <p className="text-xs font-bold text-on-surface">{session?.user?.name || 'Usuário'}</p>
               <p className="text-[10px] text-on-surface-variant">{(session?.user as any)?.role || 'Operador'}</p>
-            </div>
+            </button>
             
             <div className="relative group">
-              <input 
-                type="file" 
-                ref={fileInputRef}
-                onChange={handleImageUpload}
-                className="hidden"
-                accept="image/*"
-              />
               <button 
-                onClick={() => fileInputRef.current?.click()}
-                disabled={isUploading}
+                onClick={() => setIsProfileModalOpen(true)}
                 className="relative w-10 h-10 rounded-full overflow-hidden border-2 border-primary/20 hover:border-primary transition-all group/avatar flex items-center justify-center"
               >
-                {isUploading ? (
-                  <div className="absolute inset-0 bg-black/40 flex items-center justify-center z-10">
-                    <Loader2 className="w-5 h-5 text-white animate-spin" />
-                  </div>
-                ) : (
-                  <div className="absolute inset-0 bg-black/0 group-hover/avatar:bg-black/40 flex items-center justify-center transition-all opacity-0 group-hover/avatar:opacity-100 z-10">
-                    <Camera className="w-4 h-4 text-white" />
-                  </div>
-                )}
-                
                 {session?.user?.image ? (
                   <Image 
                     src={session.user.image} 
@@ -241,6 +205,7 @@ export function TopBar({ onMenuClick }: TopBarProps) {
           </div>
         </div>
       </div>
+      <ProfileModal isOpen={isProfileModalOpen} onClose={() => setIsProfileModalOpen(false)} />
     </header>
   );
 }
