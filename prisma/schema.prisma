@@ -44,7 +44,6 @@ enum PrioritySLA {
 enum Status {
   EM_ANDAMENTO
   CONCLUIDA
-  ATRASADA
   CANCELADA
 
   @@schema("public")
