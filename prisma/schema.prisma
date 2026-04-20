@@ -44,6 +44,7 @@ enum PrioritySLA {
 enum Status {
   EM_ANDAMENTO
   CONCLUIDA
+  ATRASADA
   CANCELADA
 
   @@schema("public")
@@ -115,6 +116,8 @@ model User {
   admissionDate DateTime?
   setor         String?
   shift         String?   // Turno A, B, C, ADM
+  badgeNumber   String?
+  isManagement  Boolean   @default(false)
   teamId        String?
   team          Team?     @relation(fields: [teamId], references: [id])
   organizationId String?
