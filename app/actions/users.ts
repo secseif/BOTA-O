@@ -276,7 +276,9 @@ export async function getProfile() {
       badgeNumber: true,
       setor: true,
       shift: true,
-      isManagement: true
+      isManagement: true,
+      points: true,
+      xp: true
     }
   })
 }
