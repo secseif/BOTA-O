@@ -255,3 +255,28 @@ export async function updateUserImage(imageUrl: string) {
     data: { image: imageUrl }
   })
 }
+
+export async function getProfile() {
+  const session = await auth()
+  if (!session?.user?.id) throw new Error('Unauthorized')
+
+  return await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: {
+      id: true,
+      name: true,
+      firstName: true,
+      lastName: true,
+      email: true,
+      image: true,
+      whatsapp: true,
+      telegramChatId: true,
+      role: true,
+      admissionDate: true,
+      badgeNumber: true,
+      setor: true,
+      shift: true,
+      isManagement: true
+    }
+  })
+}
