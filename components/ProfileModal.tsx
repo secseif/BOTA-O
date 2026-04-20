@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { Modal } from './Modal';
-import { UserCircle, Camera, Mail, Phone, Calendar, Hash, Send, ShieldCheck, Loader2, Trophy, Zap } from 'lucide-react';
+import { UserCircle, Camera, Mail, Phone, Calendar, Hash, Send, ShieldCheck, Loader2 } from 'lucide-react';
 import { getProfile, updateUserImage } from '@/app/actions/users';
 import { useSession } from 'next-auth/react';
 import Image from 'next/image';
@@ -117,7 +117,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
               </button>
             </div>
 
-            <div className="mt-6 text-center w-full max-w-xs mx-auto">
+            <div className="mt-6 text-center">
               <h4 className="text-2xl font-black text-white uppercase italic tracking-tight">
                 {profile?.name || 'Usuário'}
               </h4>
@@ -125,33 +125,6 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                 <ShieldCheck className="w-3.5 h-3.5 text-primary" />
                 <span className="text-[10px] font-black text-primary bg-primary/10 px-3 py-1 rounded-full uppercase tracking-[0.2em]">
                   {profile?.role || 'OPERADOR'}
-                </span>
-              </div>
-
-              {/* Barra de XP */}
-              <div className="mt-6 space-y-2">
-                <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-widest px-1">
-                  <div className="flex items-center gap-1.5 text-primary">
-                    <Zap className="w-3 h-3 fill-primary" />
-                    <span>Progresso de Nível</span>
-                  </div>
-                  <span className="text-white/40">{profile?.xp || 0}%</span>
-                </div>
-                <div className="h-2 w-full bg-white/5 rounded-full overflow-hidden border border-white/5 p-[1px]">
-                  <motion.div 
-                    initial={{ width: 0 }}
-                    animate={{ width: `${profile?.xp || 0}%` }}
-                    transition={{ duration: 1, ease: "easeOut" }}
-                    className="h-full bg-gradient-to-r from-primary/50 to-primary rounded-full shadow-[0_0_10px_rgba(59,130,246,0.5)]"
-                  />
-                </div>
-              </div>
-
-              {/* Pontuação em Destaque */}
-              <div className="mt-4 flex items-center justify-center gap-2 bg-surface-container-high/50 border border-white/5 px-4 py-2 rounded-2xl">
-                <Trophy className="w-4 h-4 text-yellow-500 fill-yellow-500/20" />
-                <span className="text-xs font-black text-white uppercase tracking-widest">
-                  {profile?.points || 0} <span className="text-white/40">Pontos</span>
                 </span>
               </div>
             </div>
