@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { Modal } from './Modal';
-import { UserCircle, Camera, Mail, Phone, Calendar, Hash, Send, ShieldCheck, Loader2, Trophy, Zap } from 'lucide-react';
+import { UserCircle, Camera, Mail, Phone, Calendar, Hash, Send, ShieldCheck, Loader2, Trophy, Zap, Edit2 } from 'lucide-react';
 import { getProfile, updateUserImage } from '@/app/actions/users';
 import { useSession } from 'next-auth/react';
 import Image from 'next/image';
