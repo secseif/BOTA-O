@@ -5,6 +5,17 @@ import { auth } from '@/lib/auth'
 import { revalidatePath } from 'next/cache'
 import { Frequency } from '@prisma/client'
 import { z } from 'zod'
+import { getLoggedBadgeUser } from './auth'
+
+async function getCurrentUser() {
+  const session = await auth()
+  if (session?.user?.id) return { id: session.user.id, organizationId: session.user.organizationId, email: session.user.email }
+
+  const badgeUser = await getLoggedBadgeUser()
+  if (badgeUser) return { id: badgeUser.id, organizationId: badgeUser.organizationId, email: null }
+
+  return null
+}
 
 // Schema de validação Zod para maior segurança e integridade
 const RoutineSchema = z.object({
@@ -21,18 +32,18 @@ const RoutineSchema = z.object({
 })
 
 export async function getRoutines() {
-  const session = await auth()
-  if (!session?.user) return []
+  const userSession = await getCurrentUser()
+  if (!userSession) return []
 
   try {
     let user = await prisma.user.findUnique({
-      where: { id: session.user.id },
+      where: { id: userSession.id },
       select: { organizationId: true }
     })
 
-    if (!user && session.user.email) {
+    if (!user && userSession.email) {
       user = await prisma.user.findUnique({
-        where: { email: session.user.email },
+        where: { email: userSession.email },
         select: { organizationId: true }
       })
     }
@@ -66,14 +77,9 @@ export async function upsertRoutine(data: any) {
   console.log('Dados recebidos:', JSON.stringify(data))
   
   try {
-    // Tentar obter sessão, mas não travar se falhar (apenas para teste)
-    let session;
-    try {
-      session = await auth()
-      console.log('Sessão:', session?.user?.id || 'Sem usuário')
-    } catch (e) {
-      console.warn('Erro ao obter sessão:', e)
-    }
+    // Tentar obter sessão
+    const userSession = await getCurrentUser()
+    console.log('Sessão:', userSession?.id || 'Sem usuário')
 
     // 0. Limpeza de dados
     const title = (data.title || '').trim()
@@ -90,9 +96,9 @@ export async function upsertRoutine(data: any) {
 
     // 2. Organização (Forçar BJJA se não encontrar)
     let organizationId = 'cmnenuh3z0000s6at7vf62i7b'
-    if (session?.user?.id) {
+    if (userSession?.id) {
       try {
-        const u = await prisma.user.findUnique({ where: { id: session.user.id }, select: { organizationId: true } })
+        const u = await prisma.user.findUnique({ where: { id: userSession.id }, select: { organizationId: true } })
         if (u?.organizationId) organizationId = u.organizationId
       } catch (e) {}
     }
@@ -167,8 +173,8 @@ export async function upsertRoutine(data: any) {
 }
 
 export async function deleteRoutine(id: string) {
-  const session = await auth()
-  if (!session?.user) throw new Error('Unauthorized')
+  const userSession = await getCurrentUser()
+  if (!userSession) throw new Error('Unauthorized')
 
   try {
     await prisma.$transaction(async (tx) => {
