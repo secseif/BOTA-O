@@ -3,14 +3,25 @@
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import { revalidatePath } from 'next/cache'
+import { getLoggedBadgeUser } from './auth'
+
+async function getCurrentUser() {
+  const session = await auth()
+  if (session?.user?.id) return { id: session.user.id, organizationId: session.user.organizationId }
+
+  const badgeUser = await getLoggedBadgeUser()
+  if (badgeUser) return { id: badgeUser.id, organizationId: badgeUser.organizationId }
+
+  return null
+}
 
 export async function getOrganizationUsers() {
-  const session = await auth()
-  if (!session?.user) return []
+  const userSession = await getCurrentUser()
+  if (!userSession) return []
 
   try {
     const currentUser = await prisma.user.findUnique({
-      where: { id: session.user.id },
+      where: { id: userSession.id },
       select: { organizationId: true, setor: true }
     })
 
@@ -34,12 +45,12 @@ export async function getOrganizationUsers() {
 }
 
 export async function getTeams() {
-  const session = await auth()
-  if (!session?.user) return []
+  const userSession = await getCurrentUser()
+  if (!userSession) return []
 
   try {
     const currentUser = await prisma.user.findUnique({
-      where: { id: session.user.id },
+      where: { id: userSession.id },
       select: { organizationId: true }
     })
 
@@ -58,11 +69,11 @@ export async function getTeams() {
 }
 
 export async function createTeam(name: string, shift: string, setor?: string) {
-  const session = await auth()
-  if (!session?.user) throw new Error('Unauthorized')
+  const userSession = await getCurrentUser()
+  if (!userSession) throw new Error('Unauthorized')
 
   const currentUser = await prisma.user.findUnique({
-    where: { id: session.user.id },
+    where: { id: userSession.id },
     select: { organizationId: true }
   })
 
@@ -82,8 +93,8 @@ export async function createTeam(name: string, shift: string, setor?: string) {
 }
 
 export async function assignUserToTeam(userId: string, teamId: string | null) {
-  const session = await auth()
-  if (!session?.user) throw new Error('Unauthorized')
+  const userSession = await getCurrentUser()
+  if (!userSession) throw new Error('Unauthorized')
 
   await prisma.user.update({
     where: { id: userId },
@@ -94,11 +105,11 @@ export async function assignUserToTeam(userId: string, teamId: string | null) {
 }
 
 export async function getTeamsWithMembers() {
-  const session = await auth()
-  if (!session?.user) return []
+  const userSession = await getCurrentUser()
+  if (!userSession) return []
 
   const currentUser = await prisma.user.findUnique({
-    where: { id: session.user.id },
+    where: { id: userSession.id },
     select: { organizationId: true }
   })
 
