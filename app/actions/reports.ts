@@ -1,4 +1,3 @@
-
 'use server'
 
 import { prisma } from '@/lib/prisma'
@@ -17,17 +16,14 @@ export async function getPerformanceReport(month?: number, year?: number) {
   const endDate = new Date(targetYear, targetMonth, 0, 23, 59, 59)
 
   try {
-    // 1. Dados dos Colaboradores (Rank de Gamificação)
-    // Usando any temporariamente para evitar erros de tipo do Prisma se o schema estiver em transição
-    const collaboratorsRaw = await (prisma.user.findMany({
+    // 1. Buscar colaboradores com fallback para pontos/xp
+    const collaboratorsRaw = await prisma.user.findMany({
       where: { organizationId },
       select: {
         id: true,
         name: true,
         role: true,
         setor: true,
-        points: true,
-        xp: true,
         _count: {
           select: {
             actionPlans: {
@@ -38,9 +34,38 @@ export async function getPerformanceReport(month?: number, year?: number) {
             }
           }
         }
-      },
-      orderBy: { points: 'desc' }
-    }) as any);
+      }
+    })
+
+    // Buscar pontos e XP separadamente (com fallback)
+    let pointsMap = new Map()
+    try {
+      // @ts-ignore - Tentar buscar campos que podem não existir ainda
+      const usersWithPoints = await prisma.user.findMany({
+        where: { organizationId },
+        select: { id: true, points: true, xp: true }
+      })
+      usersWithPoints.forEach((u: any) => {
+        pointsMap.set(u.id, { points: u.points || 0, xp: u.xp || 0 })
+      })
+    } catch (error) {
+      console.log('Campos points/xp não encontrados, usando valores padrão (0)')
+      // Se os campos não existem, todos os usuários terão 0 pontos
+      collaboratorsRaw.forEach(c => {
+        pointsMap.set(c.id, { points: 0, xp: 0 })
+      })
+    }
+
+    // Mapear colaboradores com valores seguros
+    const collaborators = collaboratorsRaw.map(c => ({
+      id: c.id,
+      name: c.name,
+      role: c.role,
+      setor: c.setor,
+      points: pointsMap.get(c.id)?.points ?? 0,
+      xp: pointsMap.get(c.id)?.xp ?? 0,
+      completedThisMonth: c._count?.actionPlans || 0
+    }))
 
     // 2. Estatísticas de Ações (5W1H)
     const actions = await prisma.actionPlan.findMany({
@@ -51,7 +76,7 @@ export async function getPerformanceReport(month?: number, year?: number) {
       include: {
         who: { select: { name: true } }
       }
-    });
+    })
 
     const totalActions = actions.length
     const completedActions = actions.filter(a => a.status === 'CONCLUIDA').length
@@ -59,32 +84,25 @@ export async function getPerformanceReport(month?: number, year?: number) {
     const inProgressActions = actions.filter(a => a.status === 'EM_ANDAMENTO').length
 
     // 3. Eficiência por Setor
-    const sectors = [...new Set(collaboratorsRaw.map((c: any) => c.setor).filter(Boolean))] as string[]
+    const sectors = [...new Set(collaborators.map(c => c.setor).filter(Boolean))] as string[]
     const sectorStats = sectors.map(sector => {
-      const sectorUsers = collaboratorsRaw.filter((c: any) => c.setor === sector)
-      const sectorPoints = sectorUsers.reduce((acc: number, curr: any) => acc + (curr.points || 0), 0)
-      const sectorCompleted = sectorUsers.reduce((acc: number, curr: any) => acc + (curr._count?.actionPlans || 0), 0)
+      const sectorUsers = collaborators.filter(c => c.setor === sector)
+      const sectorPoints = sectorUsers.reduce((acc, curr) => acc + (curr.points || 0), 0)
+      const sectorCompleted = sectorUsers.reduce((acc, curr) => acc + (curr.completedThisMonth || 0), 0)
       
       return {
-        sector,
+        sector: sector || 'Sem Setor',
         points: sectorPoints,
         completedCount: sectorCompleted,
-        userCount: sectorUsers.length
+        userCount: sectorUsers.length,
+        avgPointsPerUser: sectorUsers.length > 0 ? Math.round(sectorPoints / sectorUsers.length) : 0
       }
     })
 
     return {
       month: targetMonth,
       year: targetYear,
-      collaborators: collaboratorsRaw.map((c: any) => ({
-        id: c.id,
-        name: c.name,
-        role: c.role,
-        setor: c.setor,
-        points: c.points,
-        xp: c.xp,
-        completedThisMonth: c._count?.actionPlans || 0
-      })),
+      collaborators: collaborators.sort((a, b) => (b.points || 0) - (a.points || 0)),
       stats: {
         totalActions,
         completedActions,
@@ -96,6 +114,19 @@ export async function getPerformanceReport(month?: number, year?: number) {
     }
   } catch (error) {
     console.error('Error generating report data:', error)
-    throw error
+    // Retornar estrutura vazia para não quebrar a UI
+    return {
+      month: targetMonth,
+      year: targetYear,
+      collaborators: [],
+      stats: {
+        totalActions: 0,
+        completedActions: 0,
+        overdueActions: 0,
+        inProgressActions: 0,
+        completionRate: 0
+      },
+      sectorStats: []
+    }
   }
 }
