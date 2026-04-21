@@ -3,15 +3,26 @@
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import { startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear, subMonths } from 'date-fns'
+import { getLoggedBadgeUser } from './auth'
+
+async function getCurrentUser() {
+  const session = await auth()
+  if (session?.user?.id) return { id: session.user.id, organizationId: session.user.organizationId }
+
+  const badgeUser = await getLoggedBadgeUser()
+  if (badgeUser) return { id: badgeUser.id, organizationId: badgeUser.organizationId }
+
+  return null
+}
 
 export async function getDashboardStats() {
-  const session = await auth()
-  if (!session?.user) return null
+  const userSession = await getCurrentUser()
+  if (!userSession) return null
 
   try {
     const now = new Date()
     const user = await prisma.user.findUnique({
-      where: { id: session.user.id },
+      where: { id: userSession.id },
       select: { organizationId: true }
     })
 
@@ -119,13 +130,13 @@ export async function getDashboardStats() {
 }
 
 export async function getDashboardActions() {
-  const session = await auth()
-  if (!session?.user) return []
+  const userSession = await getCurrentUser()
+  if (!userSession) return []
 
   try {
     const now = new Date()
     const user = await prisma.user.findUnique({
-      where: { id: session.user.id },
+      where: { id: userSession.id },
       select: { organizationId: true }
     })
 
@@ -165,13 +176,13 @@ export async function getDashboardActions() {
 }
 
 export async function getTeamStats() {
-  const session = await auth()
-  if (!session?.user) return []
+  const userSession = await getCurrentUser()
+  if (!userSession) return []
 
   try {
     const now = new Date()
     const user = await prisma.user.findUnique({
-      where: { id: session.user.id },
+      where: { id: userSession.id },
       select: { organizationId: true }
     })
 
