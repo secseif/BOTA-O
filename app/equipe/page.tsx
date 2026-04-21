@@ -305,21 +305,34 @@ export default function TeamPage() {
   const unassignedUsers = team.filter(m => !m.teamId);
 
   const filteredUnassigned = unassignedUsers.filter(m => {
-    const matchesSearch = (m.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (m.role && m.role.toLowerCase().includes(searchTerm.toLowerCase())) ||
-      (m.setor && m.setor.toLowerCase().includes(searchTerm.toLowerCase()));
+    const mName = (m.name || '').toLowerCase();
+    const mRole = (m.role || '').toLowerCase();
+    const mSetor = (m.setor || '').toLowerCase();
+    const sTerm = searchTerm.toLowerCase();
+
+    const matchesSearch = mName.includes(sTerm) || mRole.includes(sTerm) || mSetor.includes(sTerm);
     
-    const matchesSector = activeSector === 'Todos' || m.setor === activeSector;
+    const matchesSector = activeSector === 'Todos' || mSetor === activeSector.toLowerCase();
     
     // Filter by shift if selected
-    const matchesShift = selectedShift && m.shift === selectedShift.name.replace('Turno ', '');
+    const shiftNameNormal = selectedShift?.name?.replace('Turno ', '') || '';
+    const matchesShift = selectedShift && (
+      m.shift === shiftNameNormal || 
+      m.shift === `LAB_${shiftNameNormal}`
+    );
     
     return matchesSearch && matchesSector && matchesShift;
   });
 
   const filteredTeams = teams.filter(t => {
-    const matchesSector = activeSector === 'Todos' || t.setor === activeSector;
-    const matchesShift = selectedShift && t.shift === selectedShift.name.replace('Turno ', '');
+    const tSetor = (t.setor || '').toLowerCase();
+    const matchesSector = activeSector === 'Todos' || tSetor === activeSector.toLowerCase();
+    
+    const shiftNameNormal = selectedShift?.name?.replace('Turno ', '') || '';
+    const matchesShift = selectedShift && (
+      t.shift === shiftNameNormal || 
+      t.shift === `LAB_${shiftNameNormal}`
+    );
     return matchesSector && matchesShift;
   });
 
@@ -513,7 +526,11 @@ export default function TeamPage() {
                 
                 // Restriction: If user is not global management, they only see their own shift
                 const isGlobal = isGlobalManagement(badgeUser);
-                const matchesShift = isGlobal || !badgeUser?.shift || u.shift === badgeUser.shift;
+                const shiftNameNormal = badgeUser?.shift?.replace('Turno ', '') || '';
+                const matchesShift = isGlobal || !badgeUser?.shift || 
+                  u.shift === badgeUser.shift || 
+                  u.shift === shiftNameNormal ||
+                  u.shift === `LAB_${shiftNameNormal}`;
                 
                 return matchesSearch && matchesSector && matchesShift;
               }).map((user) => (
