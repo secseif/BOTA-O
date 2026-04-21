@@ -24,20 +24,19 @@ export default function ReportsPage() {
   const [year, setYear] = useState(new Date().getFullYear())
 
   useEffect(() => {
+    const loadReport = async () => {
+      setIsLoading(true)
+      try {
+        const data = await getPerformanceReport(month, year)
+        setReportData(data)
+      } catch (error) {
+        console.error('Error loading report:', error)
+      } finally {
+        setIsLoading(false)
+      }
+    }
     loadReport()
   }, [month, year])
-
-  const loadReport = async () => {
-    setIsLoading(true)
-    try {
-      const data = await getPerformanceReport(month, year)
-      setReportData(data)
-    } catch (error) {
-      console.error('Error loading report:', error)
-    } finally {
-      setIsLoading(false)
-    }
-  }
 
   const exportToPDF = () => {
     if (!reportData) return
