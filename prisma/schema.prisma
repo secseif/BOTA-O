@@ -9,7 +9,6 @@ datasource db {
   directUrl = env("DIRECT_URL")
   schemas   = ["public", "auth"]
 }
-
 enum Role {
   ADMIN
   GERENTE
