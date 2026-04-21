@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { Bell, HelpCircle, UserCircle, Search, Menu, LogOut, AlertCircle, Clock, ChevronRight, Loader2 } from 'lucide-react';
+import { Bell, HelpCircle, UserCircle, Search, Menu, LogOut, AlertCircle, Clock, ChevronRight, Loader2, FileText } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { logout } from '@/app/actions/auth';
 import { getActionPlans } from '@/app/actions/plans';
@@ -77,7 +77,17 @@ export function TopBar({ onMenuClick }: TopBarProps) {
       </div>
       
       <div className="flex items-center gap-6">
-        <div className="relative group hidden lg:block">
+          <div className="hidden lg:flex items-center gap-6 pr-4 border-r border-outline-variant/20">
+            <Link 
+              href="/relatorios" 
+              className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant hover:text-primary transition-all flex items-center gap-2 group"
+            >
+              <FileText className="w-4 h-4 text-primary opacity-50 group-hover:opacity-100 transition-all" />
+              Relatórios
+            </Link>
+          </div>
+
+          <div className="relative group hidden lg:block">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-outline" />
           <input 
             type="text" 
