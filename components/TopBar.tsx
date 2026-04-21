@@ -41,13 +41,11 @@ export function TopBar({ onMenuClick }: TopBarProps) {
   };
 
   useEffect(() => {
-    // Initial load
     const initLoad = async () => {
       await loadNotifications();
     };
     initLoad();
 
-    // Refresh every 5 minutes
     const interval = setInterval(loadNotifications, 5 * 60 * 1000);
     return () => clearInterval(interval);
   }, []);
