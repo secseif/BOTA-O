@@ -9,7 +9,6 @@ import { cn } from '@/lib/utils'
 import { LayoutDashboard, CheckCircle2, TrendingUp, Users, Calendar, AlertCircle, Clock } from 'lucide-react'
 import { FormattedDate } from '@/components/FormattedDate'
 import Image from 'next/image'
-import Link from 'next/link'
 import { 
   BarChart, 
   Bar, 
@@ -64,22 +63,14 @@ export default function DashboardPage() {
 
   return (
     <MainLayout>
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
-          <div>
-            <h2 className="text-3xl font-black tracking-tighter text-on-surface leading-none mb-1 italic uppercase">
-              Visão <span className="text-blue-500">Geral</span>
-            </h2>
-            <p className="text-on-surface-variant text-[10px] max-w-2xl font-bold opacity-60 uppercase tracking-[0.2em]">Resumo executivo de performance e metas.</p>
-          </div>
-          
-          <Link 
-            href="/relatorios"
-            className="flex items-center gap-2 bg-blue-500 hover:bg-blue-600 text-white px-6 py-3 rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] transition-all active:scale-95 shadow-lg shadow-blue-500/20 group"
-          >
-            <TrendingUp className="w-4 h-4 group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
-            Relatórios Executivos
-          </Link>
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
+        <div>
+          <h2 className="text-3xl font-black tracking-tighter text-on-surface leading-none mb-1 italic uppercase">
+            Visão <span className="text-blue-500">Geral</span>
+          </h2>
+          <p className="text-on-surface-variant text-[10px] max-w-2xl font-bold opacity-60 uppercase tracking-[0.2em]">Resumo executivo de performance e metas.</p>
         </div>
+      </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
         {[
