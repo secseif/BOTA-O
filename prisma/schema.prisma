@@ -1,18 +1,16 @@
 generator client {
   provider = "prisma-client-js"
-  previewFeatures = ["multiSchema"]
 }
 
 datasource db {
   provider  = "postgresql"
   url       = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
-  schemas   = ["public", "auth"]
 }
 
 enum Role {
-  ADMIN
   GERENTE
+  ADMIN
   SUPERVISOR
   COORDENADOR
   COORDENACAO
@@ -20,16 +18,7 @@ enum Role {
   ANALISTA
   DIRETOR
   OPERADOR_I
-  OPERADOR_II
-  OPERADOR_III
   AUXILIAR_OPERACAO
-  AUXILIAR_LABORATORIO
-  LABORATORISTA_I
-  LABORATORISTA_II
-  LABORATORISTA_III
-  TECNICO_QUIMICO
-
-  @@schema("public")
 }
 
 enum PrioritySLA {
@@ -37,27 +26,24 @@ enum PrioritySLA {
   IMPORTANTE_7D
   MEDIO_15D
   VERIFICACAO_MAIOR_15D
-
-  @@schema("public")
 }
 
 enum Status {
   EM_ANDAMENTO
   CONCLUIDA
-  ATRASADA
   CANCELADA
-
-  @@schema("public")
-}
+ }
 
 enum Frequency {
   HOURLY
+  EVERY_2H
+  EVERY_3H
+  EVERY_4H
   DAILY
   WEEKLY
   MONTHLY
+  QUARTERLY
   YEARLY
-
-  @@schema("public")
 }
 
 model Shift {
@@ -66,8 +52,6 @@ model Shift {
   image     String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-
-  @@schema("public")
 }
 
 model Organization {
@@ -79,27 +63,25 @@ model Organization {
   users       User[]
   teams       Team[]
   actionPlans ActionPlan[]
-  routines    Routine[]
-
-  @@schema("public")
 }
 
 model Team {
   id             String       @id @default(cuid())
   name           String
   setor          String?
+  shift          String?      // Turno A, B, C, ADM
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id])
   members        User[]
   actionPlans    ActionPlan[]
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
-
-  @@schema("public")
 }
 
 model User {
   id            String    @id @default(cuid())
+  badgeNumber   String?   @unique // Número do Crachá
+  isManagement  Boolean   @default(false) // Se faz parte da gestão (Líder, Coordenador, etc)
   name          String?
   firstName     String?
   lastName      String?
@@ -116,8 +98,6 @@ model User {
   admissionDate DateTime?
   setor         String?
   shift         String?   // Turno A, B, C, ADM
-  badgeNumber   String?
-  isManagement  Boolean   @default(false)
   teamId        String?
   team          Team?     @relation(fields: [teamId], references: [id])
   organizationId String?
@@ -131,8 +111,6 @@ model User {
   ledPlans      ActionPlan[] @relation("Leader")
   routines      Routine[]
   achievements  Achievement[]
-
-  @@schema("public")
 }
 
 model Account {
@@ -152,7 +130,6 @@ model Account {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, providerAccountId])
-  @@schema("public")
 }
 
 model Session {
@@ -161,8 +138,6 @@ model Session {
   userId       String
   expires      DateTime
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@schema("public")
 }
 
 model VerificationToken {
@@ -171,7 +146,6 @@ model VerificationToken {
   expires    DateTime
 
   @@unique([identifier, token])
-  @@schema("public")
 }
 
 model ActionPlan {
@@ -183,7 +157,7 @@ model ActionPlan {
   how         String
   category    String?     @default("Geral")
   prioritySLA PrioritySLA @default(MEDIO_15D)
-  status      Status      @default(EM_ANDAMENTO)
+  status      Status      @default(ABERTA)
   
   whoId       String
   who         User        @relation("Responsible", fields: [whoId], references: [id])
@@ -207,29 +181,19 @@ model ActionPlan {
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
   completedAt DateTime?
-
-  @@schema("public")
 }
 
 model Routine {
   id            String      @id @default(cuid())
   title         String
-  description   String?     @db.Text
-  setor         String?
   frequency     Frequency   @default(DAILY)
-  interval      Int?        // For HOURLY, it could be every 2 hours, 4 hours, etc.
   responsibleId String
   responsible   User        @relation(fields: [responsibleId], references: [id])
   
-  organizationId String?
-  organization   Organization? @relation(fields: [organizationId], references: [id])
-
   items         ChecklistItem[]
   
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
-
-  @@schema("public")
 }
 
 model ChecklistItem {
@@ -241,8 +205,6 @@ model ChecklistItem {
   
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
-
-  @@schema("public")
 }
 
 model KPI {
@@ -255,8 +217,6 @@ model KPI {
   
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-
-  @@schema("public")
 }
 
 model Achievement {
@@ -269,22 +229,6 @@ model Achievement {
   
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-
-  @@schema("public")
-}
-
-model AuthUser {
-  id String @id
-  @@schema("auth")
-  @@map("users")
-  profiles Profile[]
-}
-
-model Profile {
-  id     String   @id
-  user   AuthUser @relation(fields: [id], references: [id])
-  @@schema("public")
-  @@map("profiles")
 }
 
 model Conversation {
@@ -297,6 +241,4 @@ model Conversation {
   
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
-
-  @@schema("public")
 }
