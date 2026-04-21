@@ -103,10 +103,43 @@ export async function updateActionPlan(id: string, data: any) {
     if (data.participants !== undefined) updateData.participants = data.participants
     if (data.attachments !== undefined) updateData.attachments = data.attachments
 
-    // Lógica de completedAt
+    // Lógica de completedAt e Recompensa (Gamificação)
     if (data.status !== undefined) {
       if (data.status === 'CONCLUIDA' && oldPlan.status !== 'CONCLUIDA') {
         updateData.completedAt = new Date()
+        
+        // Atribuir pontos ao executor
+        const pointsMapping: any = {
+          baixa: 10,
+          media: 25,
+          alta: 50
+        }
+        const xpMapping: any = {
+          baixa: 2,
+          media: 5,
+          alta: 10
+        }
+
+        const pointsToAdd = pointsMapping[oldPlan.difficulty || 'media'] || 25
+        const xpToAdd = xpMapping[oldPlan.difficulty || 'media'] || 5
+
+        await prisma.user.update({
+          where: { id: oldPlan.whoId },
+          data: {
+            points: { increment: pointsToAdd },
+            xp: { increment: xpToAdd }
+          }
+        })
+        
+        // Registrar conquista
+        await prisma.achievement.create({
+          data: {
+            userId: oldPlan.whoId,
+            type: 'ACTION_COMPLETED',
+            points: pointsToAdd
+          }
+        })
+
       } else if (data.status !== 'CONCLUIDA') {
         updateData.completedAt = null
       }
