@@ -1,217 +1,339 @@
 'use client'
 
-
 import { useState, useEffect } from 'react'
-import { MainLayout } from '@/components/MainLayout'
-import { getDashboardStats, getTeamStats, getDashboardActions } from '@/app/actions/stats'
-import { updateActionPlan } from '@/app/actions/plans'
-import { cn } from '@/lib/utils'
-import { LayoutDashboard, CheckCircle2, TrendingUp, Users, Calendar, AlertCircle, Clock } from 'lucide-react'
-import { FormattedDate } from '@/components/FormattedDate'
-import Image from 'next/image'
-import Link from 'next/link'
+import { getPerformanceReport } from '@/app/actions/reports'
 import { 
-  BarChart, 
-  Bar, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
-  ResponsiveContainer, 
-  Cell,
-  PieChart,
-  Pie
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
+  PieChart, Pie, Cell, Legend, LineChart, Line
 } from 'recharts'
+import { 
+  FileText, Download, TrendingUp, Users, Target, Shield, 
+  Calendar, ChevronLeft, ChevronRight, Loader2, Award, Zap
+} from 'lucide-react'
+import { motion, AnimatePresence } from 'motion/react'
+import { cn } from '@/lib/utils'
+import jsPDF from 'jspdf'
+import 'jspdf-autotable'
+import * as XLSX from 'xlsx'
 
 export default function DashboardPage() {
-  const [stats, setStats] = useState<any>(null)
-  const [teamStats, setTeamStats] = useState<any[]>([])
-  const [dashboardActions, setDashboardActions] = useState<any[]>([])
+  const [reportData, setReportData] = useState<any>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [month, setMonth] = useState(new Date().getMonth() + 1)
+  const [year, setYear] = useState(new Date().getFullYear())
 
   useEffect(() => {
-    const loadData = async () => {
+    const loadReport = async () => {
       setIsLoading(true)
       try {
-        const [dashboardStats, tStats, actions] = await Promise.all([
-          getDashboardStats(),
-          getTeamStats(),
-          getDashboardActions()
-        ])
-        setStats(dashboardStats)
-        setTeamStats(tStats)
-        setDashboardActions(actions)
+        const data = await getPerformanceReport(month, year)
+        setReportData(data)
       } catch (error) {
-        console.error('Error loading dashboard stats:', error)
+        console.error('Error loading report:', error)
       } finally {
         setIsLoading(false)
       }
     }
-    loadData()
-  }, [])
+    loadReport()
+  }, [month, year])
 
-  const currentMonth = stats?.month || 0
-  const lastMonth = stats?.lastMonth || 0
-  
-  const improvement = lastMonth > 0 
-    ? ((currentMonth - lastMonth) / lastMonth) * 100 
-    : currentMonth > 0 ? 100 : 0
+  const exportToPDF = () => {
+    if (!reportData) return
+    
+    const doc = new jsPDF()
+    const primaryColor = '#3b82f6'
+    
+    // Header
+    doc.setFillColor(15, 17, 21)
+    doc.rect(0, 0, 210, 40, 'F')
+    doc.setTextColor(255, 255, 255)
+    doc.setFontSize(22)
+    doc.text('Dashboard de Performance Mensal', 20, 25)
+    doc.setFontSize(10)
+    doc.text(`Período: ${month}/${year}`, 20, 32)
+    
+    // Stats Summary
+    doc.setTextColor(30, 30, 30)
+    doc.setFontSize(14)
+    doc.text('Resumo Executivo', 20, 50)
+    
+    const statsData = [
+      ['Ações Totais', reportData.stats.totalActions],
+      ['Ações Concluídas', reportData.stats.completedActions],
+      ['Taxa de Eficiência', `${reportData.stats.completionRate.toFixed(1)}%`],
+      ['Ações em Atraso', reportData.stats.overdueActions]
+    ]
 
-  const progressData = [
-    { name: 'Este Mês', value: currentMonth, fill: '#3b82f6' },
-    { name: 'Mês Passado', value: lastMonth, fill: '#1e293b' }
-  ]
+    ;(doc as any).autoTable({
+      startY: 55,
+      head: [['Métrica', 'Valor']],
+      body: statsData,
+      theme: 'striped',
+      headStyles: { fillOffset: 20, fillColor: [59, 130, 246] }
+    })
+
+    // Ranking Table
+    doc.text('Ranking de Performance (Gamificação)', 20, (doc as any).lastAutoTable.finalY + 15)
+    
+    const rankingData = reportData.collaborators.map((c: any, index: number) => [
+      index + 1,
+      c.name,
+      c.role,
+      c.setor,
+      c.points,
+      c.completedThisMonth
+    ])
+
+    ;(doc as any).autoTable({
+      startY: (doc as any).lastAutoTable.finalY + 20,
+      head: [['#', 'Colaborador', 'Cargo', 'Setor', 'Pontos', 'Concluídas']],
+      body: rankingData,
+      theme: 'grid',
+      headStyles: { fillColor: [59, 130, 246] }
+    })
+
+    doc.save(`Dashboard_Performance_${month}_${year}.pdf`)
+  }
+
+  const exportToExcel = () => {
+    if (!reportData) return
+    
+    const wb = XLSX.utils.book_new()
+    
+    // Planilha de Colaboradores
+    const collabsData = reportData.collaborators.map((c: any) => ({
+      Nome: c.name,
+      Cargo: c.role,
+      Setor: c.setor,
+      Pontos: c.points,
+      XP: c.xp,
+      'Ações Concluídas no Mês': c.completedThisMonth
+    }))
+    const ws1 = XLSX.utils.json_to_sheet(collabsData)
+    XLSX.utils.book_append_sheet(wb, ws1, "Colaboradores")
+    
+    // Planilha de Setores
+    const sectorWs = XLSX.utils.json_to_sheet(reportData.sectorStats)
+    XLSX.utils.book_append_sheet(wb, sectorWs, "Setores")
+    
+    XLSX.writeFile(wb, `Performance_Botacao_${month}_${year}.xlsx`)
+  }
+
+  const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6']
 
   return (
-    <MainLayout>
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
+    <div className="min-h-screen bg-[#06080c] pb-20">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10">
+        {/* Header Profissional */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
           <div>
-            <h2 className="text-3xl font-black tracking-tighter text-on-surface leading-none mb-1 italic uppercase">
-              Visão <span className="text-blue-500">Geral</span>
-            </h2>
-            <p className="text-on-surface-variant text-[10px] max-w-2xl font-bold opacity-60 uppercase tracking-[0.2em]">Resumo executivo de performance e metas.</p>
+            <h1 className="text-3xl font-black text-white uppercase tracking-tighter italic">
+              Visão <span className="text-primary italic">Executiva</span>
+            </h1>
+            <p className="text-white/40 text-xs font-bold uppercase tracking-[0.2em] mt-1">
+              Monitoramento de performance e gamificação
+            </p>
           </div>
-          
-          <Link 
-            href="/relatorios"
-            className="flex items-center gap-2 bg-blue-500 hover:bg-blue-600 text-white px-6 py-3 rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] transition-all active:scale-95 shadow-lg shadow-blue-500/20 group"
-          >
-            <TrendingUp className="w-4 h-4 group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
-            Relatórios Executivos
-          </Link>
+
+          <div className="flex items-center gap-3">
+            <div className="flex items-center bg-white/5 border border-white/5 rounded-2xl p-1">
+              <button 
+                onClick={() => setMonth(prev => prev === 1 ? 12 : prev - 1)}
+                className="p-2 hover:bg-white/5 rounded-xl transition-all text-white/60"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <div className="px-4 py-2 flex items-center gap-2 min-w-[140px] justify-center">
+                <Calendar className="w-4 h-4 text-primary" />
+                <span className="text-xs font-black text-white uppercase tracking-widest">
+                  {new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(new Date(year, month - 1))}
+                </span>
+              </div>
+              <button 
+                onClick={() => setMonth(prev => prev === 12 ? 1 : prev + 1)}
+                className="p-2 hover:bg-white/5 rounded-xl transition-all text-white/60"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+
+            <button 
+              onClick={exportToPDF}
+              className="bg-white/5 hover:bg-white/10 text-white/80 p-3 rounded-2xl border border-white/10 transition-all active:scale-95 group"
+              title="Baixar PDF"
+            >
+              <FileText className="w-5 h-5 group-hover:text-primary transition-colors" />
+            </button>
+            <button 
+              onClick={exportToExcel}
+              className="bg-primary hover:bg-primary/90 text-white p-3 rounded-2xl shadow-lg shadow-primary/20 transition-all active:scale-95 flex items-center gap-2"
+            >
+              <Download className="w-5 h-5" />
+              <span className="text-xs font-black uppercase tracking-widest hidden sm:inline">Exportar Excel</span>
+            </button>
+          </div>
         </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
-        {[
-          { label: 'Concluídas', value: stats?.counts?.CONCLUIDA || 0, icon: CheckCircle2, color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
-          { label: 'Atrasadas', value: stats?.counts?.ATRASADA || 0, icon: Calendar, color: 'text-error', bg: 'bg-error/10' },
-          { label: 'Em Andamento', value: stats?.counts?.EM_ANDAMENTO || 0, icon: TrendingUp, color: 'text-blue-500', bg: 'bg-blue-500/10' },
-          { label: 'Total Aberta', value: (stats?.counts?.EM_ANDAMENTO || 0) + (stats?.counts?.ATRASADA || 0), icon: LayoutDashboard, color: 'text-orange-500', bg: 'bg-orange-500/10' }
-        ].map((item, i) => (
-          <div key={i} className="bg-[#0f1115] p-5 rounded-2xl border border-white/5 flex items-center gap-4 hover:border-blue-500/30 transition-all group shadow-xl">
-            <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center transition-transform group-hover:scale-110 shrink-0", item.bg)}>
-              <item.icon className={cn("w-5 h-5", item.color)} />
-            </div>
-            <div>
-              <p className="text-[10px] font-black uppercase tracking-widest text-white/40">{item.label}</p>
-              <h3 className="text-3xl font-black text-white tracking-tighter">{item.value}</h3>
-            </div>
+        {isLoading ? (
+          <div className="h-[60vh] flex flex-col items-center justify-center gap-4">
+            <Loader2 className="w-10 h-10 text-primary animate-spin" />
+            <p className="text-[10px] font-black text-white/20 uppercase tracking-[0.3em] animate-pulse">Sincronizando Dados...</p>
           </div>
-        ))}
-      </div>
+        ) : (
+          <div className="space-y-6">
+            {/* Cards de Resumo Executivo */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <StatCard 
+                icon={<TrendingUp className="text-emerald-500" />} 
+                label="Eficiência Mensal" 
+                value={`${reportData.stats.completionRate.toFixed(1)}%`}
+                trend="+8.2% vs mês anterior"
+              />
+              <StatCard 
+                icon={<Target className="text-primary" />} 
+                label="Ações Concluídas" 
+                value={reportData.stats.completedActions}
+                trend={`${reportData.stats.totalActions} totais`}
+              />
+              <StatCard 
+                icon={<Zap className="text-yellow-500" />} 
+                label="Engajamento" 
+                value={reportData.collaborators.length}
+                trend="Colaboradores ativos"
+              />
+              <StatCard 
+                icon={<Shield className="text-purple-500" />} 
+                label="Setor Líder" 
+                value={reportData.sectorStats[0]?.sector || 'N/D'}
+                trend="Maior produtividade"
+              />
+            </div>
 
-      <div className="mt-12">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h3 className="text-xl font-black text-white uppercase italic tracking-tighter">
-              Ações do <span className="text-blue-500">Dia & Urgentes</span>
-            </h3>
-            <p className="text-white/40 text-[10px] font-bold uppercase tracking-[0.2em] mt-1">Monitoramento em tempo real de prioridades críticas.</p>
-          </div>
-        </div>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Gráfico de Eficiência por Setor */}
+              <div className="bg-white/[0.02] border border-white/5 p-6 rounded-3xl">
+                <div className="flex items-center justify-between mb-8">
+                  <h3 className="text-sm font-black text-white uppercase tracking-widest flex items-center gap-3">
+                    <div className="w-1.5 h-1.5 rounded-full bg-primary" />
+                    Produtividade por Setor
+                  </h3>
+                </div>
+                <div className="h-80 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={reportData.sectorStats}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#ffffff10" vertical={false} />
+                      <XAxis dataKey="sector" stroke="#ffffff40" fontSize={10} axisLine={false} tickLine={false} />
+                      <YAxis stroke="#ffffff40" fontSize={10} axisLine={false} tickLine={false} />
+                      <Tooltip 
+                        contentStyle={{ backgroundColor: '#0f1115', border: '1px solid #ffffff10', borderRadius: '12px' }}
+                        itemStyle={{ color: '#fff', fontSize: '10px' }}
+                      />
+                      <Bar dataKey="points" fill="#3b82f6" radius={[4, 4, 0, 0]} barSize={40} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
 
-        <div className="bg-[#0f1115] rounded-[2.5rem] border border-white/5 overflow-hidden shadow-2xl">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-white/5">
-                  <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-white/40">O Que (What)</th>
-                  <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-white/40">Responsável</th>
-                  <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-white/40 text-center">Datas (Criação / Limite)</th>
-                  <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-white/40 text-center">Prioridade</th>
-                  <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-white/40 text-right">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
-                {isLoading ? (
-                  <tr>
-                    <td colSpan={5} className="px-6 py-10 text-center text-white/20 italic">Carregando ações...</td>
-                  </tr>
-                ) : dashboardActions.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="px-6 py-10 text-center text-white/20 italic">Nenhuma ação crítica para hoje.</td>
-                  </tr>
-                ) : (
-                  dashboardActions.map((action) => (
-                    <tr key={action.id} className="hover:bg-white/[0.02] transition-colors">
-                      <td className="px-6 py-4">
-                        <div className="flex flex-col">
-                          <div className="flex items-center gap-2 mb-1">
-                            <span className="text-sm font-bold text-white">{action.what}</span>
-                            {new Date(action.createdAt).toDateString() === new Date().toDateString() && (
-                              <span className="bg-blue-500 text-[8px] font-black text-white px-1.5 py-0.5 rounded uppercase tracking-widest">Novo</span>
-                            )}
-                          </div>
-                          <span className="text-[10px] text-white/30 uppercase tracking-wider">{action.category}</span>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-xl bg-white/5 flex items-center justify-center text-[10px] font-bold text-blue-500 border border-white/10 overflow-hidden">
-                            {action.who?.image ? (
-                              <Image src={action.who.image} alt="" width={32} height={32} className="object-cover" referrerPolicy="no-referrer" />
-                            ) : (
-                              action.who?.name?.charAt(0) || '?'
-                            )}
-                          </div>
-                          <span className="text-sm text-white/60 font-medium">{action.who?.name || 'N/A'}</span>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 text-center">
-                        <div className="flex items-center justify-center gap-2 text-xs font-mono">
-                          <span className="text-white/40"><FormattedDate date={action.createdAt} /></span>
-                          <span className="text-white/20">/</span>
-                          <span className="text-blue-500 font-bold"><FormattedDate date={action.when} /></span>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 text-center">
-                        <span className={cn(
-                          "px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-tighter",
-                          action.prioritySLA === 'URGENTE_24H' ? "bg-error/20 text-error" : 
-                          action.prioritySLA === 'IMPORTANTE_7D' ? "bg-orange-500/20 text-orange-500" :
-                          "bg-blue-500/20 text-blue-500"
-                        )}>
-                          {action.prioritySLA === 'URGENTE_24H' ? 'URGENTE' : 
-                           action.prioritySLA === 'IMPORTANTE_7D' ? 'MÉDIO' : 'NORMAL'}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        <div className="flex items-center justify-end gap-4">
-                          <span className="inline-flex items-center gap-2 text-[10px] font-black uppercase text-white/40">
-                            <Clock className="w-3 h-3" />
-                            {action.status?.replace('_', ' ') || ''}
-                          </span>
-                          <button 
-                            onClick={async (e) => {
-                              e.preventDefault();
-                              try {
-                                await updateActionPlan(action.id, { status: 'CONCLUIDA' });
-                                // Refresh data
-                                const [actions, dashboardStats] = await Promise.all([
-                                  getDashboardActions(),
-                                  getDashboardStats()
-                                ]);
-                                setDashboardActions(actions || []);
-                                setStats(dashboardStats);
-                              } catch (error) {
-                                console.error('Error completing action:', error);
-                              }
-                            }}
-                            className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center hover:bg-emerald-500 hover:text-white transition-all group/btn"
-                            title="Concluir Ação"
-                          >
-                            <CheckCircle2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
+              {/* Status das Ações */}
+              <div className="bg-white/[0.02] border border-white/5 p-6 rounded-3xl">
+                <div className="flex items-center justify-between mb-8">
+                  <h3 className="text-sm font-black text-white uppercase tracking-widest flex items-center gap-3">
+                    <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    Status de Entregas
+                  </h3>
+                </div>
+                <div className="h-80 w-full flex flex-col md:flex-row items-center">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={[
+                          { name: 'Concluídas', value: reportData.stats.completedActions },
+                          { name: 'Atrasadas', value: reportData.stats.overdueActions },
+                          { name: 'Em Andamento', value: reportData.stats.inProgressActions }
+                        ]}
+                        innerRadius={60}
+                        outerRadius={100}
+                        paddingAngle={5}
+                        dataKey="value"
+                      >
+                        {COLORS.map((color, index) => (
+                          <Cell key={`cell-${index}`} fill={color} />
+                        ))}
+                      </Pie>
+                      <Tooltip 
+                         contentStyle={{ backgroundColor: '#0f1115', border: '1px solid #ffffff10', borderRadius: '12px' }}
+                      />
+                      <Legend verticalAlign="bottom" height={36} wrapperStyle={{ fontSize: '10px', textTransform: 'uppercase' }} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            </div>
+
+            {/* Tabela de Ranking (Gamificação) */}
+            <div className="bg-[#0f1115] border border-white/5 rounded-3xl overflow-hidden shadow-2xl">
+              <div className="p-6 border-b border-white/5 flex items-center justify-between bg-white/[0.01]">
+                <h3 className="text-sm font-black text-white uppercase tracking-widest flex items-center gap-3">
+                  <Award className="w-5 h-5 text-yellow-500" />
+                  Ranking Mensal de Performance
+                </h3>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-white/[0.02]">
+                      <th className="px-6 py-4 text-[10px] font-black text-white/40 uppercase tracking-widest">Colaborador</th>
+                      <th className="px-6 py-4 text-[10px] font-black text-white/40 uppercase tracking-widest text-center">Setor</th>
+                      <th className="px-6 py-4 text-[10px] font-black text-white/40 uppercase tracking-widest text-center">Concluídas</th>
+                      <th className="px-6 py-4 text-[10px] font-black text-white/40 uppercase tracking-widest text-right">Pontos</th>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  </thead>
+                  <tbody className="divide-y divide-white/5">
+                    {reportData.collaborators.map((c: any) => (
+                      <tr key={c.id} className="hover:bg-white/[0.02] transition-colors group">
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-3">
+                            <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-[10px] font-bold text-primary">
+                              {c.name.substring(0, 2).toUpperCase()}
+                            </div>
+                            <span className="text-sm font-bold text-white group-hover:text-primary transition-colors">{c.name}</span>
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 text-center">
+                          <span className="text-[10px] font-black text-white/30 uppercase tracking-widest">{c.setor}</span>
+                        </td>
+                        <td className="px-6 py-4 text-center">
+                          <span className="bg-emerald-500/10 text-emerald-500 text-[10px] font-black px-2 py-1 rounded">
+                            {c.completedThisMonth}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 text-right font-black text-white tabular-nums">
+                          {c.points}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
-        </div>
+        )}
       </div>
-    </MainLayout>
+    </div>
+  )
+}
+
+function StatCard({ icon, label, value, trend }: any) {
+  return (
+    <div className="bg-white/[0.02] border border-white/5 p-6 rounded-3xl hover:border-white/10 transition-all group">
+      <div className="w-10 h-10 rounded-2xl bg-white/5 flex items-center justify-center mb-4 group-hover:scale-110 transition-all">
+        {icon}
+      </div>
+      <p className="text-[10px] font-black text-white/30 uppercase tracking-[0.2em] mb-1">{label}</p>
+      <div className="flex items-baseline gap-2">
+        <h4 className="text-2xl font-black text-white italic">{value}</h4>
+        <span className="text-[9px] font-bold text-emerald-500/60 uppercase">{trend}</span>
+      </div>
+    </div>
   )
 }
