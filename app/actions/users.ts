@@ -2,17 +2,7 @@
 
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
-import { getLoggedBadgeUser } from './auth'
-
-async function getCurrentUser() {
-  const session = await auth()
-  if (session?.user?.id) return { id: session.user.id, organizationId: session.user.organizationId }
-
-  const badgeUser = await getLoggedBadgeUser()
-  if (badgeUser) return { id: badgeUser.id, organizationId: badgeUser.organizationId }
-
-  return null
-}
+import { getCurrentOrgId } from '@/lib/utils-server'
 
 const RESPONSIBLE_ROLES = [
   'ADMIN',
@@ -35,8 +25,7 @@ const RESPONSIBLE_ROLES = [
 ]
 
 export async function getResponsibles() {
-  const userSession = await getCurrentUser()
-  const organizationId = userSession?.organizationId
+  const organizationId = await getCurrentOrgId()
 
   if (!organizationId) return []
 
@@ -69,15 +58,12 @@ export async function getResponsibles() {
 }
 
 export async function upsertTeamMember(data: any) {
-  const userSession = await getCurrentUser()
-  if (!userSession) throw new Error('Unauthorized')
+  const session = await auth()
+  if (!session?.user) throw new Error('Unauthorized')
 
-  const currentUser = await prisma.user.findUnique({
-    where: { id: userSession.id },
-    select: { organizationId: true }
-  })
+  const organizationId = await getCurrentOrgId()
 
-  if (!currentUser?.organizationId) throw new Error('User not associated with an organization')
+  if (!organizationId) throw new Error('User not associated with an organization')
 
   const { id, ...rest } = data
   
@@ -152,9 +138,9 @@ export async function upsertTeamMember(data: any) {
   }
 
   // Use relation connectors for organization
-  if (currentUser.organizationId) {
+  if (organizationId) {
     userData.organization = {
-      connect: { id: currentUser.organizationId }
+      connect: { id: organizationId }
     }
   }
 
@@ -216,8 +202,8 @@ export async function upsertTeamMember(data: any) {
 }
 
 export async function deleteTeamMember(id: string) {
-  const userSession = await getCurrentUser()
-  if (!userSession) throw new Error('Unauthorized')
+  const session = await auth()
+  if (!session?.user) throw new Error('Unauthorized')
 
   return await prisma.user.delete({
     where: { id }
@@ -225,8 +211,7 @@ export async function deleteTeamMember(id: string) {
 }
 
 export async function getAllTeamMembers() {
-  const userSession = await getCurrentUser()
-  const organizationId = userSession?.organizationId
+  const organizationId = await getCurrentOrgId()
 
   if (!organizationId) return []
 
@@ -258,21 +243,21 @@ export async function getAllTeamMembers() {
 }
 
 export async function updateUserImage(imageUrl: string) {
-  const userSession = await getCurrentUser()
-  if (!userSession?.id) throw new Error('Unauthorized')
+  const session = await auth()
+  if (!session?.user?.id) throw new Error('Unauthorized')
 
   return await prisma.user.update({
-    where: { id: userSession.id },
+    where: { id: session.user.id },
     data: { image: imageUrl }
   })
 }
 
 export async function getProfile() {
-  const userSession = await getCurrentUser()
-  if (!userSession?.id) throw new Error('Unauthorized')
+  const session = await auth()
+  if (!session?.user?.id) throw new Error('Unauthorized')
 
   return await prisma.user.findUnique({
-    where: { id: userSession.id },
+    where: { id: session.user.id },
     select: {
       id: true,
       name: true,
@@ -287,9 +272,7 @@ export async function getProfile() {
       badgeNumber: true,
       setor: true,
       shift: true,
-      isManagement: true,
-      points: true,
-      xp: true
+      isManagement: true
     }
   })
 }
