@@ -339,7 +339,7 @@ export default function RoutinesPage() {
                   required
                 >
                   <option value="">Selecionar Responsável</option>
-                  {teamMembers.filter(m => (m.area?.toUpperCase() === 'BIO' || m.area?.toUpperCase() === 'TODOS')).map(m => (
+                  {teamMembers.filter(m => (!m.area || m.area.toUpperCase() === 'BIO' || m.area.toUpperCase() === 'TODOS')).map(m => (
                     <option key={m.id} value={m.id}>{m.name} ({m.role})</option>
                   ))}
                 </select>
