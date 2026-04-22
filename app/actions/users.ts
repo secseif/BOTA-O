@@ -2,17 +2,6 @@
 
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
-import { getLoggedBadgeUser } from './auth'
-
-async function getCurrentUser() {
-  const session = await auth()
-  if (session?.user?.id) return { id: session.user.id, organizationId: session.user.organizationId }
-
-  const badgeUser = await getLoggedBadgeUser()
-  if (badgeUser) return { id: badgeUser.id, organizationId: badgeUser.organizationId }
-
-  return null
-}
 
 const RESPONSIBLE_ROLES = [
   'ADMIN',
@@ -35,8 +24,8 @@ const RESPONSIBLE_ROLES = [
 ]
 
 export async function getResponsibles() {
-  const userSession = await getCurrentUser()
-  const organizationId = userSession?.organizationId
+  const session = await auth()
+  const organizationId = session?.user?.organizationId
 
   if (!organizationId) return []
 
@@ -54,6 +43,7 @@ export async function getResponsibles() {
         image: true,
         role: true,
         setor: true,
+        area: true,
         shift: true,
         team: true,
         badgeNumber: true,
@@ -69,11 +59,11 @@ export async function getResponsibles() {
 }
 
 export async function upsertTeamMember(data: any) {
-  const userSession = await getCurrentUser()
-  if (!userSession) throw new Error('Unauthorized')
+  const session = await auth()
+  if (!session?.user) throw new Error('Unauthorized')
 
   const currentUser = await prisma.user.findUnique({
-    where: { id: userSession.id },
+    where: { id: session.user.id },
     select: { organizationId: true }
   })
 
@@ -145,6 +135,7 @@ export async function upsertTeamMember(data: any) {
     image: rest.image || null,
     role: mappedRole,
     setor: rest.setor || 'produção',
+    area: rest.area || null,
     shift: rest.shift || 'A',
     whatsapp: rest.whatsapp || null,
     badgeNumber: rest.badgeNumber || null,
@@ -216,8 +207,8 @@ export async function upsertTeamMember(data: any) {
 }
 
 export async function deleteTeamMember(id: string) {
-  const userSession = await getCurrentUser()
-  if (!userSession) throw new Error('Unauthorized')
+  const session = await auth()
+  if (!session?.user) throw new Error('Unauthorized')
 
   return await prisma.user.delete({
     where: { id }
@@ -225,8 +216,8 @@ export async function deleteTeamMember(id: string) {
 }
 
 export async function getAllTeamMembers() {
-  const userSession = await getCurrentUser()
-  const organizationId = userSession?.organizationId
+  const session = await auth()
+  const organizationId = session?.user?.organizationId
 
   if (!organizationId) return []
 
@@ -243,6 +234,7 @@ export async function getAllTeamMembers() {
         image: true,
         role: true,
         setor: true,
+        area: true,
         shift: true,
         team: true,
         badgeNumber: true,
@@ -258,21 +250,38 @@ export async function getAllTeamMembers() {
 }
 
 export async function updateUserImage(imageUrl: string) {
-  const userSession = await getCurrentUser()
-  if (!userSession?.id) throw new Error('Unauthorized')
+  const session = await auth()
+  if (!session?.user?.id) throw new Error('Unauthorized')
 
   return await prisma.user.update({
-    where: { id: userSession.id },
+    where: { id: session.user.id },
     data: { image: imageUrl }
   })
 }
 
+export async function updateProfile(data: any) {
+  const session = await auth()
+  if (!session?.user?.id) throw new Error('Unauthorized')
+
+  return await prisma.user.update({
+    where: { id: session.user.id },
+    data: {
+      whatsapp: data.whatsapp,
+      admissionDate: data.admissionDate ? new Date(data.admissionDate) : undefined,
+      badgeNumber: data.badgeNumber,
+      setor: data.setor,
+      area: data.area,
+      shift: data.shift,
+    }
+  })
+}
+
 export async function getProfile() {
-  const userSession = await getCurrentUser()
-  if (!userSession?.id) throw new Error('Unauthorized')
+  const session = await auth()
+  if (!session?.user?.id) throw new Error('Unauthorized')
 
   return await prisma.user.findUnique({
-    where: { id: userSession.id },
+    where: { id: session.user.id },
     select: {
       id: true,
       name: true,
@@ -286,10 +295,9 @@ export async function getProfile() {
       admissionDate: true,
       badgeNumber: true,
       setor: true,
+      area: true,
       shift: true,
-      isManagement: true,
-      points: true,
-      xp: true
+      isManagement: true
     }
   })
 }
