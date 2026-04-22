@@ -626,8 +626,8 @@ export default function ActionPlansPage() {
                   {responsibles
                     .filter(m => {
                       if (responsibleAreaFilter === 'TODOS') return true;
-                      if (responsibleAreaFilter === 'BIO') return m.area?.toUpperCase() === 'BIO' || m.area?.toUpperCase() === 'TODOS';
-                      if (responsibleAreaFilter === 'INDUSTRIA') return m.area?.toUpperCase() === 'INDUSTRIA' || m.area?.toUpperCase() === 'TODOS';
+                      if (responsibleAreaFilter === 'BIO') return !m.area || m.area.toUpperCase() === 'BIO' || m.area.toUpperCase() === 'TODOS';
+                      if (responsibleAreaFilter === 'INDUSTRIA') return !m.area || m.area.toUpperCase() === 'INDUSTRIA' || m.area.toUpperCase() === 'TODOS';
                       return true;
                     })
                     .map(member => (
