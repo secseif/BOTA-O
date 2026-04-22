@@ -184,29 +184,14 @@ export default function TurnosPage() {
   const getShiftHierarchy = (shift: string | null, sectorFilter: string) => {
     if (!shift) return { levels: [], count: 0 };
     
-    // Identificar o código base do turno (ex: LAB_A -> A)
-    const baseShift = shift.startsWith('LAB_') ? shift.replace('LAB_', '') : shift;
-    
-    const members = team.filter(m => {
-      if (!m) return false;
-      
-      const mShift = m.shift || '';
-      const mSetor = (m.setor?.toLowerCase() || '');
-      const sFilter = sectorFilter.toLowerCase();
-      
-      // Regra 1: Correspondência literal (Cenários ideais)
-      if (mShift === shift) {
-        return !m.setor || mSetor.includes(sFilter);
-      }
-      
-      // Regra 2: Correspondência pelo código base + setor correto
-      // (Isso resolve quando o usuário é salvo apenas como "A" mas pertence ao Laboratório)
-      if (mShift === baseShift && mSetor.includes(sFilter)) {
-        return true;
-      }
-
-      return false;
-    });
+    const members = team.filter(m => 
+      m && 
+      m.shift === shift && 
+      (
+        !m.setor || // Se não tem setor definido, confia na escala do turno
+        (m.setor?.toLowerCase() || '').includes(sectorFilter.toLowerCase())
+      )
+    );
     if (members.length === 0) return { levels: [], count: 0 };
 
     const rankGroups: Record<number, TeamMember[]> = {};
@@ -266,10 +251,7 @@ export default function TurnosPage() {
     
     return team.filter(m => 
       m.shift !== expandedShift && 
-      (
-        !m.setor || // Candidatos sem setor definido aparecem como opção
-        (m.setor?.toLowerCase() || '').includes(targetSector)
-      ) &&
+      (m.area?.toUpperCase() === 'BIO' || m.area?.toUpperCase() === 'TODOS') &&
       ((m.name || '').toLowerCase().includes(searchQuery.toLowerCase()) || 
        (m.role || '').toLowerCase().includes(searchQuery.toLowerCase()))
     );
