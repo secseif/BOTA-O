@@ -19,6 +19,7 @@ export interface TeamMember {
   lastName?: string;
   role: string; // Cargo / Função
   setor?: string; // Setor
+  area?: string; // Área Estratégica (BIO, INDUSTRIA, TODOS)
   age?: number;
   whatsapp?: string;
   email?: string;
