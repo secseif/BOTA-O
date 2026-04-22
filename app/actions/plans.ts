@@ -3,31 +3,16 @@
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import { revalidatePath } from 'next/cache'
-import { getLoggedBadgeUser } from './auth'
-
-async function getCurrentUser() {
-  const session = await auth()
-  if (session?.user?.id) return { id: session.user.id, organizationId: session.user.organizationId }
-
-  const badgeUser = await getLoggedBadgeUser()
-  if (badgeUser) return { id: badgeUser.id, organizationId: badgeUser.organizationId }
-
-  return null
-}
+import { getCurrentOrgId } from '@/lib/utils-server'
 
 export async function getActionPlans() {
-  const userSession = await getCurrentUser()
-  if (!userSession) return []
+  const organizationId = await getCurrentOrgId()
+  if (!organizationId) return []
 
   try {
-    const user = await prisma.user.findUnique({
-      where: { id: userSession.id },
-      select: { organizationId: true }
-    })
-
     return await prisma.actionPlan.findMany({
       where: {
-        organizationId: user?.organizationId
+        organizationId: organizationId
       },
       orderBy: { createdAt: 'desc' },
       include: {
@@ -49,14 +34,11 @@ export async function getActionPlans() {
 }
 
 export async function createActionPlan(data: any) {
-  const userSession = await getCurrentUser()
-  if (!userSession) throw new Error('Não autorizado')
+  const session = await auth()
+  if (!session?.user) throw new Error('Não autorizado')
 
   try {
-    const user = await prisma.user.findUnique({
-      where: { id: userSession.id },
-      select: { organizationId: true }
-    })
+    const organizationId = await getCurrentOrgId()
 
     const plan = await prisma.actionPlan.create({
       data: {
@@ -71,12 +53,12 @@ export async function createActionPlan(data: any) {
         difficulty: data.difficulty || 'media',
         priority: data.priority || 'media',
         risk: data.risk || 'adequacao',
-        whoId: data.whoId || userSession.id!,
+        whoId: data.whoId || session.user.id!,
         teamId: data.teamId || null,
-        leaderId: userSession.id!,
+        leaderId: session.user.id!,
         participants: data.participants || [],
         attachments: data.attachments || [],
-        organizationId: user?.organizationId,
+        organizationId: organizationId,
         completedAt: data.status === 'CONCLUIDA' ? new Date() : null
       }
     })
@@ -90,8 +72,8 @@ export async function createActionPlan(data: any) {
 }
 
 export async function updateActionPlan(id: string, data: any) {
-  const userSession = await getCurrentUser()
-  if (!userSession) throw new Error('Não autorizado')
+  const session = await auth()
+  if (!session?.user) throw new Error('Não autorizado')
 
   try {
     const oldPlan = await prisma.actionPlan.findUnique({ where: { id } })
@@ -137,8 +119,8 @@ export async function updateActionPlan(id: string, data: any) {
 }
 
 export async function deleteActionPlan(id: string) {
-  const userSession = await getCurrentUser()
-  if (!userSession) throw new Error('Não autorizado')
+  const session = await auth()
+  if (!session?.user) throw new Error('Não autorizado')
 
   try {
     await prisma.actionPlan.delete({ where: { id } })
@@ -152,18 +134,13 @@ export async function deleteActionPlan(id: string) {
 }
 
 export async function getAvailableActions() {
-  const userSession = await getCurrentUser()
-  if (!userSession) return []
+  const organizationId = await getCurrentOrgId()
+  if (!organizationId) return []
 
   try {
-    const user = await prisma.user.findUnique({
-      where: { id: userSession.id },
-      select: { organizationId: true }
-    })
-
     return await prisma.actionPlan.findMany({
       where: {
-        organizationId: user?.organizationId,
+        organizationId: organizationId,
         OR: [
           { teamId: null },
           { teamId: "" }
@@ -185,8 +162,8 @@ export async function getAvailableActions() {
 }
 
 export async function assignActionToTeam(actionId: string, teamId: string | null) {
-  const userSession = await getCurrentUser()
-  if (!userSession) throw new Error('Não autorizado')
+  const session = await auth()
+  if (!session?.user) throw new Error('Não autorizado')
 
   try {
     await prisma.actionPlan.update({
