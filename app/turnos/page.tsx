@@ -251,7 +251,7 @@ export default function TurnosPage() {
     
     return team.filter(m => 
       m.shift !== expandedShift && 
-      (m.area?.toUpperCase() === 'BIO' || m.area?.toUpperCase() === 'TODOS') &&
+      (!m.area || m.area.toUpperCase() === 'BIO' || m.area.toUpperCase() === 'TODOS') &&
       ((m.name || '').toLowerCase().includes(searchQuery.toLowerCase()) || 
        (m.role || '').toLowerCase().includes(searchQuery.toLowerCase()))
     );
