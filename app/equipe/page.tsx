@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { MainLayout } from '@/components/MainLayout';
 import { Modal } from '@/components/Modal';
 import { 
@@ -25,7 +25,8 @@ import {
   Camera,
   Upload,
   ChevronLeft,
-  Lock
+  Lock,
+  ShieldCheck
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { TeamMember, Role, TEAM_POSITIONS } from '@/lib/data';
@@ -77,6 +78,7 @@ export default function TeamPage() {
     birthday: '',
     admissionDate: '',
     image: '',
+    area: '',
     shift: ''
   });
 
@@ -87,7 +89,7 @@ export default function TeamPage() {
     return globalRoles.includes(role);
   };
 
-  const loadData = useCallback(async () => {
+  const loadData = async () => {
     setIsLoading(true);
     try {
       // 1. Try to get badge user
@@ -144,11 +146,11 @@ export default function TeamPage() {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  };
 
   useEffect(() => {
     loadData();
-  }, [loadData]);
+  }, []);
 
   const openCreateModal = () => {
     setEditingMember(null);
@@ -166,6 +168,7 @@ export default function TeamPage() {
       birthday: '',
       admissionDate: '',
       image: '',
+      area: '',
       shift: selectedShift?.name.replace('Turno ', '') || 'A'
     });
     setIsModalOpen(true);
@@ -187,6 +190,7 @@ export default function TeamPage() {
       birthday: member.birthday || '',
       admissionDate: member.admissionDate || '',
       image: member.image || '',
+      area: member.area || '',
       shift: member.shift || 'A'
     });
     setIsModalOpen(true);
@@ -305,34 +309,21 @@ export default function TeamPage() {
   const unassignedUsers = team.filter(m => !m.teamId);
 
   const filteredUnassigned = unassignedUsers.filter(m => {
-    const mName = (m.name || '').toLowerCase();
-    const mRole = (m.role || '').toLowerCase();
-    const mSetor = (m.setor || '').toLowerCase();
-    const sTerm = searchTerm.toLowerCase();
-
-    const matchesSearch = mName.includes(sTerm) || mRole.includes(sTerm) || mSetor.includes(sTerm);
+    const matchesSearch = (m.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (m.role && m.role.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (m.setor && m.setor.toLowerCase().includes(searchTerm.toLowerCase()));
     
-    const matchesSector = activeSector === 'Todos' || mSetor === activeSector.toLowerCase();
+    const matchesSector = activeSector === 'Todos' || m.setor === activeSector;
     
     // Filter by shift if selected
-    const shiftNameNormal = selectedShift?.name?.replace('Turno ', '') || '';
-    const matchesShift = selectedShift && (
-      m.shift === shiftNameNormal || 
-      m.shift === `LAB_${shiftNameNormal}`
-    );
+    const matchesShift = selectedShift && m.shift === selectedShift.name.replace('Turno ', '');
     
     return matchesSearch && matchesSector && matchesShift;
   });
 
   const filteredTeams = teams.filter(t => {
-    const tSetor = (t.setor || '').toLowerCase();
-    const matchesSector = activeSector === 'Todos' || tSetor === activeSector.toLowerCase();
-    
-    const shiftNameNormal = selectedShift?.name?.replace('Turno ', '') || '';
-    const matchesShift = selectedShift && (
-      t.shift === shiftNameNormal || 
-      t.shift === `LAB_${shiftNameNormal}`
-    );
+    const matchesSector = activeSector === 'Todos' || t.setor === activeSector;
+    const matchesShift = selectedShift && t.shift === selectedShift.name.replace('Turno ', '');
     return matchesSector && matchesShift;
   });
 
@@ -526,11 +517,7 @@ export default function TeamPage() {
                 
                 // Restriction: If user is not global management, they only see their own shift
                 const isGlobal = isGlobalManagement(badgeUser);
-                const shiftNameNormal = badgeUser?.shift?.replace('Turno ', '') || '';
-                const matchesShift = isGlobal || !badgeUser?.shift || 
-                  u.shift === badgeUser.shift || 
-                  u.shift === shiftNameNormal ||
-                  u.shift === `LAB_${shiftNameNormal}`;
+                const matchesShift = isGlobal || !badgeUser?.shift || u.shift === badgeUser.shift;
                 
                 return matchesSearch && matchesSector && matchesShift;
               }).map((user) => (
@@ -586,6 +573,10 @@ export default function TeamPage() {
                     Turno: <span className={cn(user.shift ? "text-blue-500" : "text-error")}>
                       {user.shift ? `Turno ${user.shift}` : 'Não Atribuído'}
                     </span>
+                  </div>
+                  <div className="flex items-center gap-2 text-[10px] text-white/30 font-bold uppercase">
+                    <ShieldCheck className="w-3 h-3" />
+                    Área: <span className="text-primary">{user.area || 'N/D'}</span>
                   </div>
                   <div className="flex items-center gap-2 text-[10px] text-white/30 font-bold uppercase">
                     <Briefcase className="w-3 h-3" />
@@ -644,6 +635,10 @@ export default function TeamPage() {
                 <div className="bg-white/5 p-4 rounded-2xl border border-white/5">
                   <p className="text-[10px] font-black text-white/20 uppercase tracking-widest mb-1">Setor</p>
                   <p className="text-sm font-bold text-white">{selectedUser.setor || 'Não definido'}</p>
+                </div>
+                <div className="bg-white/5 p-4 rounded-2xl border border-white/5">
+                  <p className="text-[10px] font-black text-white/20 uppercase tracking-widest mb-1">Área Estratégica</p>
+                  <p className="text-sm font-bold text-primary">{selectedUser.area || 'Não definida'}</p>
                 </div>
                 <div className="bg-white/5 p-4 rounded-2xl border border-white/5">
                   <p className="text-[10px] font-black text-white/20 uppercase tracking-widest mb-1">Status do Turno</p>
@@ -1095,6 +1090,19 @@ export default function TeamPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
+              <label className="block text-sm font-semibold text-white/70 mb-2">Área Estratégica</label>
+              <select 
+                value={formData.area}
+                onChange={(e) => setFormData({...formData, area: e.target.value})}
+                className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-blue-600/40 outline-none appearance-none"
+              >
+                <option value="" className="bg-[#0f1115]">Selecionar Área</option>
+                <option value="BIO" className="bg-[#0f1115]">BIO</option>
+                <option value="INDUSTRIA" className="bg-[#0f1115]">INDÚSTRIA</option>
+                <option value="TODOS" className="bg-[#0f1115]">TODOS</option>
+              </select>
+            </div>
+            <div>
               <label className="block text-sm font-semibold text-white/70 mb-2">Turno</label>
               <select 
                 value={formData.shift}
@@ -1276,6 +1284,10 @@ function MemberCard({ member, openEditModal, handleDeleteMember }: {
         <div className="flex items-center gap-2 text-xs text-white/40">
           <Briefcase className="w-3.5 h-3.5" />
           <span className="font-semibold text-blue-500 uppercase tracking-wider">{member.role}</span>
+        </div>
+        <div className="flex items-center gap-2 text-xs text-white/40">
+          <ShieldCheck className="w-3.5 h-3.5" />
+          <span className="uppercase tracking-tighter text-primary font-black">{member.area || 'N/D'}</span>
         </div>
         <div className="flex items-center gap-2 text-xs text-white/40">
           <Tag className="w-3.5 h-3.5" />
