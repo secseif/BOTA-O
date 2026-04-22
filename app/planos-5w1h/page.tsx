@@ -52,14 +52,13 @@ export default function ActionPlansPage() {
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
 
   const STATUS_CONFIG: Record<string, { label: string, color: string }> = {
-    ABERTA: { label: 'Aberta', color: 'bg-surface-container-highest text-primary' },
+    // ABERTA: { label: 'Aberta', color: 'bg-surface-container-highest text-primary' },
     EM_ANDAMENTO: { label: 'Em Andamento', color: 'bg-blue-500/20 text-blue-400' },
     CONCLUIDA: { label: 'Concluída', color: 'bg-tertiary-container/20 text-tertiary' },
-    ATRASADA: { label: 'Atrasada', color: 'bg-error-container/20 text-error' },
     CANCELADA: { label: 'Cancelada', color: 'bg-error-container/20 text-error opacity-50' },
-    ADIADA: { label: 'Adiada', color: 'bg-yellow-500/20 text-yellow-400' },
-    AGUARDANDO_LIBERACAO: { label: 'Aguardando Liberação', color: 'bg-orange-500/20 text-orange-400' },
-    AGUARDANDO_OS: { label: 'Aguardando OS', color: 'bg-orange-500/20 text-orange-400' },
+  
+    // AGUARDANDO_LIBERACAO: { label: 'Aguardando Liberação', color: 'bg-orange-500/20 text-orange-400' },
+    // AGUARDANDO_OS: { label: 'Aguardando OS', color: 'bg-orange-500/20 text-orange-400' },
   };
 
   const handleStatusUpdate = (planId: string, newStatus: string) => {
@@ -79,8 +78,6 @@ export default function ActionPlansPage() {
     category: 'Geral', priority: 'media', status: 'ABERTA', participants: [],
     difficulty: 'media', risk: 'adequacao'
   });
-
-  const [responsibleAreaFilter, setResponsibleAreaFilter] = useState<'TODOS' | 'BIO' | 'INDUSTRIA'>('TODOS');
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
@@ -593,26 +590,7 @@ export default function ActionPlansPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="block text-sm font-semibold text-white/70">Responsável (Owner)</label>
-                <div className="flex bg-white/5 rounded-lg p-0.5 border border-white/10 scale-90 origin-right">
-                  {(['TODOS', 'BIO', 'INDUSTRIA'] as const).map((area) => (
-                    <button
-                      key={area}
-                      type="button"
-                      onClick={() => setResponsibleAreaFilter(area)}
-                      className={cn(
-                        "px-3 py-1 rounded-md text-[9px] font-black uppercase tracking-widest transition-all",
-                        responsibleAreaFilter === area 
-                          ? "bg-primary text-white shadow-lg" 
-                          : "text-white/40 hover:text-white/60"
-                      )}
-                    >
-                      {area}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <label className="block text-sm font-semibold text-white/70 mb-2">Responsável (Owner)</label>
               <div className="relative">
                 <select 
                   className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 pl-12 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none appearance-none cursor-pointer"
@@ -623,18 +601,11 @@ export default function ActionPlansPage() {
                   }}
                 >
                   <option value="" className="bg-[#0f1115]">Selecione o Responsável</option>
-                  {responsibles
-                    .filter(m => {
-                      if (responsibleAreaFilter === 'TODOS') return true;
-                      if (responsibleAreaFilter === 'BIO') return !m.area || m.area.toUpperCase() === 'BIO' || m.area.toUpperCase() === 'TODOS';
-                      if (responsibleAreaFilter === 'INDUSTRIA') return !m.area || m.area.toUpperCase() === 'INDUSTRIA' || m.area.toUpperCase() === 'TODOS';
-                      return true;
-                    })
-                    .map(member => (
-                      <option key={member.id} value={member.id} className="bg-[#0f1115]">
-                        {member.name} ({member.role}{member.setor ? ` de ${member.setor}` : ''})
-                      </option>
-                    ))}
+                  {responsibles.map(member => (
+                    <option key={member.id} value={member.id} className="bg-[#0f1115]">
+                      {member.name} ({member.role}{member.setor ? ` de ${member.setor}` : ''})
+                    </option>
+                  ))}
                 </select>
                 <div className="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none">
                   {formData.whoId && responsibles.find(m => m.id === formData.whoId)?.image && (
