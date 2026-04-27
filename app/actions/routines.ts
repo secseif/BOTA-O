@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache'
 import { Frequency } from '@prisma/client'
 import { z } from 'zod'
 import { getLoggedBadgeUser } from './auth'
+import { triggerPusherUpdate } from '@/lib/pusher-server'
 
 async function getCurrentUser() {
   const session = await auth()
@@ -154,6 +155,9 @@ export async function upsertRoutine(data: any) {
 
     console.log('Sucesso! ID:', result.id)
     
+    // Trigger real-time update
+    await triggerPusherUpdate('main-updates', 'routine-updated', { id: result.id, title: result.title })
+
     // Revalidação segura
     try {
       revalidatePath('/rotinas')
