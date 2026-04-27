@@ -186,6 +186,7 @@ export async function deleteRoutine(id: string) {
       await tx.checklistItem.deleteMany({
         where: { routineId: id }
       })
+
       
       await tx.routine.delete({
         where: { id }
