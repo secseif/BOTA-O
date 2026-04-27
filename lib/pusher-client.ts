@@ -13,7 +13,7 @@ export const getPusherClient = () => {
     return null;
   }
 
-  if (!pusherClient && typeof window !== 'undefined') {
+  if (!pusherClient) {
     pusherClient = new Pusher(key, {
       cluster: cluster,
     });
