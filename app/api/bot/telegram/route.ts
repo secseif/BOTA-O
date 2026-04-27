@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { triggerPusherUpdate } from '@/lib/pusher-server';
+import { getNextActionCode } from '@/lib/action-codes';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -164,6 +165,7 @@ export async function POST(req: Request) {
       await triggerPusherUpdate('main-updates', 'new-routine', { title: data.title });
       await sendMessage(botToken, chatId, `✅ *Rotina Criada!*\n\n📌 ${data.title}`);
     } else if (data.type === 'ACTION') {
+      const code = await getNextActionCode();
       const { error: aError } = await supabase.from('ActionPlan').insert({
         what: data.what,
         why: data.why || 'Não informado',
@@ -175,7 +177,8 @@ export async function POST(req: Request) {
         whoId: user.id,
         leaderId: user.id,
         organizationId: org.id,
-        status: 'EM_ANDAMENTO'
+        status: 'EM_ANDAMENTO',
+        code
       });
 
       if (aError) {
