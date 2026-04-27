@@ -493,6 +493,7 @@ export default function RoutinesPage() {
               onClick={() => setIsChecklistOpen(false)}
               className="px-8 py-4 rounded-2xl font-black text-xs text-white/40 uppercase tracking-widest hover:bg-white/5 transition-all"
             >
+              
               Fechar
             </button>
             <button className="px-10 py-4 rounded-2xl font-black text-xs bg-emerald-600 text-white shadow-xl shadow-emerald-600/20 hover:bg-emerald-500 hover:scale-[1.02] active:scale-[0.98] transition-all uppercase tracking-widest flex items-center gap-3">
