@@ -205,6 +205,7 @@ export default function DashboardPage() {
                               } catch (error) {
                                 console.error('Error completing action:', error);
                               }
+                              
                             }}
                             className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center hover:bg-emerald-500 hover:text-white transition-all group/btn"
                             title="Concluir Ação"
