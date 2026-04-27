@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useState, useEffect, useMemo } from 'react';
 import { Modal } from '@/components/Modal';
+import { usePusher } from '@/hooks/usePusher';
 import { getRoutines, upsertRoutine, deleteRoutine } from '@/app/actions/routines';
 import { getAllTeamMembers } from '@/app/actions/users';
 import { Frequency } from '@prisma/client';
@@ -50,6 +51,9 @@ export default function RoutinesPage() {
   useEffect(() => {
     loadData();
   }, []);
+
+  usePusher('main-updates', 'new-routine', () => loadData())
+  usePusher('main-updates', 'routine-updated', () => loadData())
 
   const loadData = async () => {
     setLoading(true);
@@ -501,3 +505,4 @@ export default function RoutinesPage() {
     </MainLayout>
   );
 }
+
