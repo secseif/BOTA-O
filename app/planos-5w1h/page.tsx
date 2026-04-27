@@ -774,6 +774,7 @@ export default function ActionPlansPage() {
               onClick={closeModal}
               className="px-8 py-3 text-sm font-bold text-white/60 hover:text-white bg-white/5 rounded-xl transition-all"
             >
+              
               Cancelar
             </button>
             <button 
