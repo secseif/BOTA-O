@@ -183,9 +183,16 @@ model ActionPlan {
   organizationId String?
   organization   Organization? @relation(fields: [organizationId], references: [id])
 
+  code        String?     @unique
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
   completedAt DateTime?
+}
+
+model SystemConfig {
+  id    String @id @default("singleton")
+  key   String @unique
+  value Json
 }
 
 model Routine {
