@@ -412,7 +412,10 @@ export default function ActionPlansPage() {
                               "w-1.5 h-1.5 rounded-full",
                               plan.priority === 'URGENTE' ? "bg-error animate-pulse" : "bg-tertiary"
                             )}></div>
-                            <span className="text-sm font-semibold text-on-surface">{plan.what}</span>
+                            <div className="flex flex-col">
+                              <span className="text-[10px] text-primary font-black tracking-widest opacity-70">#{plan.code || '---'}</span>
+                              <span className="text-sm font-semibold text-on-surface">{plan.what}</span>
+                            </div>
                           </div>
                           {plan.risk && (
                             <span className="text-[10px] text-on-surface-variant/50 ml-[1.125rem] mt-1 font-medium uppercase tracking-wider">
@@ -538,14 +541,17 @@ export default function ActionPlansPage() {
       <Modal 
         isOpen={isModalOpen} 
         onClose={closeModal} 
-        title={editingPlan ? "Editar Plano 5W1H" : "Novo Plano 5W1H"}
+        title={editingPlan ? `Editar Plano #${editingPlan.code || '---'}` : "Novo Plano 5W1H"}
       >
         <div className="space-y-6">
           {editingPlan && (
             <div className="p-4 rounded-xl bg-surface-container-highest/50 border border-outline-variant/10 flex flex-col gap-2">
-              <div className="flex items-center gap-2 text-xs text-on-surface-variant">
-                <UserCircle className="w-3.5 h-3.5" />
-                <span>Aberto por: <span className="text-on-surface font-semibold">{(editingPlan as any).leader?.name || 'Sistema'}</span></span>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-xs text-on-surface-variant">
+                  <UserCircle className="w-3.5 h-3.5" />
+                  <span>Aberto por: <span className="text-on-surface font-semibold">{(editingPlan as any).leader?.name || 'Sistema'}</span></span>
+                </div>
+                <span className="text-[10px] bg-primary/20 text-primary px-2 py-0.5 rounded font-black">CÓDIGO: {editingPlan.code}</span>
               </div>
               <div className="flex items-center gap-2 text-xs text-on-surface-variant">
                 <Calendar className="w-3.5 h-3.5" />
@@ -774,7 +780,6 @@ export default function ActionPlansPage() {
               onClick={closeModal}
               className="px-8 py-3 text-sm font-bold text-white/60 hover:text-white bg-white/5 rounded-xl transition-all"
             >
-              
               Cancelar
             </button>
             <button 
