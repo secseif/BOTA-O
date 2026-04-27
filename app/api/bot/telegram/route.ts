@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { triggerPusherUpdate } from '@/lib/pusher-server';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -160,6 +161,7 @@ export async function POST(req: Request) {
         );
         if (iError) console.error('❌ Erro ao inserir itens da rotina:', iError);
       }
+      await triggerPusherUpdate('main-updates', 'new-routine', { title: data.title });
       await sendMessage(botToken, chatId, `✅ *Rotina Criada!*\n\n📌 ${data.title}`);
     } else if (data.type === 'ACTION') {
       const { error: aError } = await supabase.from('ActionPlan').insert({
@@ -182,6 +184,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: aError.message });
       }
 
+      await triggerPusherUpdate('main-updates', 'new-action', { what: data.what });
       await sendMessage(botToken, chatId, `🚀 *Ação Criada!*\n\n📌 ${data.what}`);
     }
 
