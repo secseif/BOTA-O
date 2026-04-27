@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import { revalidatePath } from 'next/cache'
 import { getLoggedBadgeUser } from './auth'
+import { triggerPusherUpdate } from '@/lib/pusher-server'
 
 async function getCurrentUser() {
   const session = await auth()
@@ -82,6 +83,7 @@ export async function createActionPlan(data: any) {
     })
     revalidatePath('/planos-5w1h')
     revalidatePath('/dashboard')
+    await triggerPusherUpdate('main-updates', 'new-action', { what: plan.what })
     return { success: true, plan }
   } catch (error) {
     console.error('Error creating plan:', error)
@@ -129,6 +131,7 @@ export async function updateActionPlan(id: string, data: any) {
     })
     revalidatePath('/planos-5w1h')
     revalidatePath('/dashboard')
+    await triggerPusherUpdate('main-updates', 'action-updated', { id: plan.id, status: plan.status })
     return { success: true, plan }
   } catch (error) {
     console.error('Error updating plan:', error)
@@ -144,6 +147,7 @@ export async function deleteActionPlan(id: string) {
     await prisma.actionPlan.delete({ where: { id } })
     revalidatePath('/planos-5w1h')
     revalidatePath('/dashboard')
+    await triggerPusherUpdate('main-updates', 'action-deleted', { id })
     return { success: true }
   } catch (error) {
     console.error('Error deleting plan:', error)
