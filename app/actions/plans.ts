@@ -5,7 +5,13 @@ import { auth } from '@/lib/auth'
 import { revalidatePath } from 'next/cache'
 import { getLoggedBadgeUser } from './auth'
 import { triggerPusherUpdate } from '@/lib/pusher-server'
-import { getNextActionCode } from '@/lib/action-codes'
+import { createClient } from '@supabase/supabase-js'
+
+// ==================== CONFIGURAÇÃO DO SUPABASE ====================
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY!
+)
 
 async function getCurrentUser() {
   const session = await auth()
@@ -60,7 +66,32 @@ export async function createActionPlan(data: any) {
       select: { organizationId: true }
     })
 
-    const code = await getNextActionCode()
+    // ⭐⭐⭐ ALTERADO: Usar a função SQL do Supabase em vez do Prisma local ⭐⭐⭐
+    let code = null
+    let codeError = null
+    
+    try {
+      // Chamar a função SQL get_next_unique_code
+      const { data: nextCode, error: rpcError } = await supabase
+        .rpc('get_next_unique_code')
+      
+      if (rpcError) {
+        console.error('❌ Erro ao gerar código único via Supabase:', rpcError)
+        codeError = rpcError
+      } else {
+        code = nextCode
+        console.log(`✅ Código único gerado via Supabase: ${code}`)
+      }
+    } catch (genError) {
+      console.error('❌ Exceção ao gerar código:', genError)
+      codeError = genError
+    }
+    
+    // Fallback: se falhar a geração do código, criar um código temporário baseado em timestamp
+    if (codeError || !code) {
+      console.warn('⚠️ Usando código de fallback devido ao erro:', codeError)
+      code = `TEMP-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`
+    }
 
     const plan = await prisma.actionPlan.create({
       data: {
@@ -82,12 +113,32 @@ export async function createActionPlan(data: any) {
         attachments: data.attachments || [],
         organizationId: user?.organizationId,
         completedAt: data.status === 'CONCLUIDA' ? new Date() : null,
-        code
+        code // ⭐ Usar o código gerado via Supabase
       }
     })
+    
+    // Opcional: Registrar código usado para auditoria (se a tabela existir)
+    try {
+      await supabase
+        .from('used_codes')
+        .insert({
+          code: code,
+          source: 'WEB',
+          action_id: plan.id,
+          used_at: new Date().toISOString()
+        })
+        .catch(e => console.error('Erro ao registrar código usado:', e))
+    } catch (auditError) {
+      console.error('Erro de auditoria (não crítico):', auditError)
+    }
+    
     revalidatePath('/planos-5w1h')
     revalidatePath('/dashboard')
-    await triggerPusherUpdate('main-updates', 'new-action', { what: plan.what })
+    await triggerPusherUpdate('main-updates', 'new-action', { 
+      what: plan.what,
+      code: code,
+      timestamp: new Date().toISOString()
+    })
     return { success: true, plan }
   } catch (error) {
     console.error('Error creating plan:', error)
