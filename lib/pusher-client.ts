@@ -13,6 +13,7 @@ export const getPusherClient = () => {
     return null;
   }
 
+  
   if (!pusherClient) {
     pusherClient = new Pusher(key, {
       cluster: cluster,
