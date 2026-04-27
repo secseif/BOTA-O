@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { TeamMember, initialTeam } from '@/lib/data';
+import { usePusher } from '@/hooks/usePusher';
 import { getActionPlans, createActionPlan, updateActionPlan, deleteActionPlan } from '@/app/actions/plans';
 import { getResponsibles, getAllTeamMembers } from '@/app/actions/users';
 import { FormattedDate } from '@/components/FormattedDate';
@@ -101,6 +102,11 @@ export default function ActionPlansPage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // Listen for real-time updates
+  usePusher('main-updates', 'new-action', () => loadData())
+  usePusher('main-updates', 'action-updated', () => loadData())
+  usePusher('main-updates', 'action-deleted', () => loadData())
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
