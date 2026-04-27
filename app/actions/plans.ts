@@ -5,6 +5,7 @@ import { auth } from '@/lib/auth'
 import { revalidatePath } from 'next/cache'
 import { getLoggedBadgeUser } from './auth'
 import { triggerPusherUpdate } from '@/lib/pusher-server'
+import { getNextActionCode } from '@/lib/action-codes'
 
 async function getCurrentUser() {
   const session = await auth()
@@ -59,6 +60,8 @@ export async function createActionPlan(data: any) {
       select: { organizationId: true }
     })
 
+    const code = await getNextActionCode()
+
     const plan = await prisma.actionPlan.create({
       data: {
         what: data.what,
@@ -78,7 +81,8 @@ export async function createActionPlan(data: any) {
         participants: data.participants || [],
         attachments: data.attachments || [],
         organizationId: user?.organizationId,
-        completedAt: data.status === 'CONCLUIDA' ? new Date() : null
+        completedAt: data.status === 'CONCLUIDA' ? new Date() : null,
+        code
       }
     })
     revalidatePath('/planos-5w1h')
@@ -187,7 +191,6 @@ export async function getAvailableActions() {
     return []
   }
 }
-
 
 export async function assignActionToTeam(actionId: string, teamId: string | null) {
   const userSession = await getCurrentUser()
