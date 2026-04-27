@@ -1,13 +1,14 @@
 'use client'
 
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { MainLayout } from '@/components/MainLayout'
 import { getDashboardStats, getTeamStats, getDashboardActions } from '@/app/actions/stats'
 import { updateActionPlan } from '@/app/actions/plans'
 import { cn } from '@/lib/utils'
 import { LayoutDashboard, CheckCircle2, TrendingUp, Users, Calendar, AlertCircle, Clock } from 'lucide-react'
 import { FormattedDate } from '@/components/FormattedDate'
+import { usePusher } from '@/hooks/usePusher'
 import Image from 'next/image'
 import { 
   BarChart, 
@@ -27,27 +28,39 @@ export default function DashboardPage() {
   const [teamStats, setTeamStats] = useState<any[]>([])
   const [dashboardActions, setDashboardActions] = useState<any[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const [isRefreshing, setIsRefreshing] = useState(false)
+
+  const loadData = useCallback(async (showLoading = true) => {
+    if (showLoading) setIsLoading(true)
+    else setIsRefreshing(true)
+    
+    try {
+      const [dashboardStats, tStats, actions] = await Promise.all([
+        getDashboardStats(),
+        getTeamStats(),
+        getDashboardActions()
+      ])
+      setStats(dashboardStats)
+      setTeamStats(tStats)
+      setDashboardActions(actions)
+    } catch (error) {
+      console.error('Error loading dashboard stats:', error)
+    } finally {
+      setIsLoading(false)
+      setIsRefreshing(false)
+    }
+  }, [])
 
   useEffect(() => {
-    const loadData = async () => {
-      setIsLoading(true)
-      try {
-        const [dashboardStats, tStats, actions] = await Promise.all([
-          getDashboardStats(),
-          getTeamStats(),
-          getDashboardActions()
-        ])
-        setStats(dashboardStats)
-        setTeamStats(tStats)
-        setDashboardActions(actions)
-      } catch (error) {
-        console.error('Error loading dashboard stats:', error)
-      } finally {
-        setIsLoading(false)
-      }
-    }
     loadData()
-  }, [])
+  }, [loadData])
+
+  // Listen for real-time updates via Pusher
+  usePusher('main-updates', 'new-action', () => loadData(false))
+  usePusher('main-updates', 'action-updated', () => loadData(false))
+  usePusher('main-updates', 'action-deleted', () => loadData(false))
+  usePusher('main-updates', 'new-routine', () => loadData(false))
+  usePusher('main-updates', 'routine-updated', () => loadData(false))
 
   const currentMonth = stats?.month || 0
   const lastMonth = stats?.lastMonth || 0
@@ -67,6 +80,11 @@ export default function DashboardPage() {
         <div>
           <h2 className="text-3xl font-black tracking-tighter text-on-surface leading-none mb-1 italic uppercase">
             Visão <span className="text-blue-500">Geral</span>
+            {isRefreshing && (
+              <span className="ml-4 inline-flex items-center gap-2 text-[10px] bg-blue-500/20 text-blue-500 px-2 py-1 rounded-full animate-pulse tracking-widest normal-case italic font-bold">
+                <Clock className="w-3 h-3" /> Atualizando...
+              </span>
+            )}
           </h2>
           <p className="text-on-surface-variant text-[10px] max-w-2xl font-bold opacity-60 uppercase tracking-[0.2em]">Resumo executivo de performance e metas.</p>
         </div>
