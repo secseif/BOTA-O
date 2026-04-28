@@ -39,24 +39,20 @@ const getRankKey = (role: any) => {
     { pattern: 'GERENTE', key: 'GERENTE' },
     { pattern: 'SUPERVISOR', key: 'SUPERVISOR' },
     { pattern: 'COORDENADOR', key: 'COORDENADOR' },
-    { pattern: 'COORDENACAO', key: 'COORDENADOR' },
     { pattern: 'LIDER', key: 'LIDER' },
     { pattern: 'LÍDER', key: 'LIDER' },
     { pattern: 'ANALISTA', key: 'ANALISTA' },
     { pattern: 'OPERADOR III', key: 'OPERADOR_III' },  // Mais específico primeiro
     { pattern: 'OPERADOR II', key: 'OPERADOR_II' },
     { pattern: 'OPERADOR I', key: 'OPERADOR_I' },
-    { pattern: 'OPERADOR', key: 'OPERADOR' },
     { pattern: 'TECNICO QUIMICO', key: 'TECNICO_QUIMICO' },
     { pattern: 'TECNICO', key: 'TECNICO_QUIMICO' },
     { pattern: 'TÉCNICO', key: 'TECNICO_QUIMICO' },
     { pattern: 'LABORATORISTA III', key: 'LABORATORISTA_III' },
     { pattern: 'LABORATORISTA II', key: 'LABORATORISTA_II' },
     { pattern: 'LABORATORISTA I', key: 'LABORATORISTA_I' },
-    { pattern: 'LABORATORISTA', key: 'LABORATORISTA' },
     { pattern: 'AUXILIAR LABORATORIO', key: 'AUXILIAR_LABORATORIO' },
     { pattern: 'AUXILIAR OPERACAO', key: 'AUXILIAR_OPERACAO' },
-    { pattern: 'AUXILIAR', key: 'AUXILIAR' }
   ];
   
   for (const mapping of mappings) {
