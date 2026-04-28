@@ -94,7 +94,7 @@ export async function createActionPlan(data: any) {
         when: new Date(data.when),
         how: data.how,
         category: data.category || 'Geral',
-        status: data.status || 'EM_ANDAMENTO',
+        status: data.status || 'ABERTA',
         prioritySLA: data.prioritySLA || (data.priority === 'URGENTE' ? 'URGENTE_24H' : 'MEDIO_15D'),
         difficulty: data.difficulty || 'media',
         priority: data.priority || 'media',
