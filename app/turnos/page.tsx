@@ -10,19 +10,22 @@ import { cn } from '@/lib/utils';
 import Image from 'next/image';
 
 const ROLE_RANK: Record<string, number> = {
-  'DIRETOR': 1,
-  'GERENTE': 2,
-  'SUPERVISOR': 3,
-  'COORDENADOR': 4,
-  'LIDER': 5,
+   'ADMIN' : 1,
+  'DIRETOR': 2,
+  'GERENTE': 3,
+  'SUPERVISOR': 4,
+  'COORDENADOR': 5,
   'ANALISTA': 6,
-  'OPERADOR III': 7,
-  'OPERADOR II': 8,
-  'OPERADOR I': 9,
-  'OPERADOR': 10,
-  'TECNICO': 11,
-  'LABORATORISTA': 12,
-  'AUXILIAR': 13
+  'LIDER': 7,
+  'OPERADOR_III': 8,
+  'OPERADOR_II': 9,
+  'OPERADOR_I': 10,
+  'TECNICO_QUIMICO': 11,
+  'LABORATORISTA_III': 12,
+  'LABORATORISTA_II': 13,
+  'LABORATORISTA_I': 14,
+  'AUXILIAR_OPERACAO': 15,
+  'AUXILIAR_LABORATORIO': 16
 };
 
 // Detecção precisa de cargo para evitar conflitos (ex: Auxiliar de Operação)
