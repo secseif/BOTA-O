@@ -54,7 +54,7 @@ export default function ActionPlansPage() {
 
   const STATUS_CONFIG: Record<string, { label: string, color: string }> = {
     ABERTA: { label: 'Aberta', color: 'bg-surface-container-highest text-primary' },
-    EM_ANDAMENTO: { label: 'Em Andamento', color: 'bg-blue-500/20 text-blue-400' },
+    EM_ANDAMENTO: { label: 'Em Andamento', color: 'bg-yellow-500 animate-pulse' },
     CONCLUIDA: { label: 'Concluída', color: 'bg-tertiary-container/20 text-tertiary' },
     CANCELADA: { label: 'Cancelada', color: 'bg-error-container/20 text-error opacity-50' },
   
