@@ -9,6 +9,7 @@ datasource db {
 }
 
 enum Role {
+  ADMIN                  
   GERENTE
   SUPERVISOR
   COORDENADOR
@@ -17,7 +18,14 @@ enum Role {
   ANALISTA
   DIRETOR
   OPERADOR_I
+  OPERADOR_II           
+  OPERADOR_III       
   AUXILIAR_OPERACAO
+  AUXILIAR_LABORATORIO  
+  LABORATORISTA_I      
+  LABORATORISTA_II 
+  LABORATORISTA_III     
+  TECNICO_QUIMICO
 }
 
 enum PrioritySLA {
