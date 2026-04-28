@@ -53,8 +53,8 @@ export default function ActionPlansPage() {
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
 
   const STATUS_CONFIG: Record<string, { label: string, color: string }> = {
-    ABERTA: { label: 'Aberta', color: 'bg-surface-container-highest text-primary' },
-    EM_ANDAMENTO: { label: 'Em Andamento', color: 'bg-yellow-500 animate-pulse' },
+    ABERTA: { label: 'Aberta', color: 'bg-yellow-500 animate-pulse' },
+    EM_ANDAMENTO: { label: 'Em Andamento', color: 'bg-surface-container-highest animate-pulse' },
     CONCLUIDA: { label: 'Concluída', color: 'bg-tertiary-container/20 text-tertiary' },
     CANCELADA: { label: 'Cancelada', color: 'bg-error-container/20 text-error opacity-50' },
   
