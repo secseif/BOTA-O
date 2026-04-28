@@ -29,24 +29,44 @@ const ROLE_RANK: Record<string, number> = {
 };
 
 // Detecção precisa de cargo para evitar conflitos (ex: Auxiliar de Operação)
+// page.tsx - Corrigir a função getRankKey
 const getRankKey = (role: any) => {
   const r = (String(role || '')).toUpperCase().replace(/_/g, ' ');
-  if (r.includes('DIRETOR')) return 'DIRETOR';
-  if (r.includes('GERENTE')) return 'GERENTE';
-  if (r.includes('SUPERVISOR')) return 'SUPERVISOR';
-  if (r.includes('COORDENADOR') || r.includes('COORDENACAO')) return 'COORDENADOR';
-  if (r.includes('LIDER') || r.includes('LÍDER')) return 'LIDER';
-  if (r.includes('ANALISTA')) return 'ANALISTA';
-  if (r.includes('OPERADOR III')) return 'OPERADOR III';
-  if (r.includes('OPERADOR II')) return 'OPERADOR II';
-  if (r.includes('OPERADOR I')) return 'OPERADOR I';
-  if (r.includes('OPERADOR')) return 'OPERADOR';
-  if (r.includes('TECNICO') || r.includes('TÉCNICO')) return 'TECNICO';
-  if (r.includes('LABORATORISTA')) return 'LABORATORISTA';
-  if (r.includes('AUXILIAR')) return 'AUXILIAR';
-  return 'AUXILIAR';
+  
+  // Mapeamento mais preciso - ordem importa (mais específico primeiro)
+  const mappings = [
+    { pattern: 'DIRETOR', key: 'DIRETOR' },
+    { pattern: 'GERENTE', key: 'GERENTE' },
+    { pattern: 'SUPERVISOR', key: 'SUPERVISOR' },
+    { pattern: 'COORDENADOR', key: 'COORDENADOR' },
+    { pattern: 'COORDENACAO', key: 'COORDENADOR' },
+    { pattern: 'LIDER', key: 'LIDER' },
+    { pattern: 'LÍDER', key: 'LIDER' },
+    { pattern: 'ANALISTA', key: 'ANALISTA' },
+    { pattern: 'OPERADOR III', key: 'OPERADOR_III' },  // Mais específico primeiro
+    { pattern: 'OPERADOR II', key: 'OPERADOR_II' },
+    { pattern: 'OPERADOR I', key: 'OPERADOR_I' },
+    { pattern: 'OPERADOR', key: 'OPERADOR' },
+    { pattern: 'TECNICO QUIMICO', key: 'TECNICO_QUIMICO' },
+    { pattern: 'TECNICO', key: 'TECNICO_QUIMICO' },
+    { pattern: 'TÉCNICO', key: 'TECNICO_QUIMICO' },
+    { pattern: 'LABORATORISTA III', key: 'LABORATORISTA_III' },
+    { pattern: 'LABORATORISTA II', key: 'LABORATORISTA_II' },
+    { pattern: 'LABORATORISTA I', key: 'LABORATORISTA_I' },
+    { pattern: 'LABORATORISTA', key: 'LABORATORISTA' },
+    { pattern: 'AUXILIAR LABORATORIO', key: 'AUXILIAR_LABORATORIO' },
+    { pattern: 'AUXILIAR OPERACAO', key: 'AUXILIAR_OPERACAO' },
+    { pattern: 'AUXILIAR', key: 'AUXILIAR' }
+  ];
+  
+  for (const mapping of mappings) {
+    if (r.includes(mapping.pattern)) {
+      return mapping.key;
+    }
+  }
+  
+  return 'AUXILIAR_OPERACAO';
 };
-
 interface OrganogramNodeProps {
   member: TeamMember;
   onRemove?: (id: string) => void;
@@ -184,64 +204,63 @@ export default function TurnosPage() {
     return () => { mounted = false; };
   }, []);
 
-  const getShiftHierarchy = (shift: string | null, sectorFilter: string) => {
-    if (!shift) return { levels: [], count: 0 };
+// page.tsx - Corrigir a função getShiftHierarchy
+const getShiftHierarchy = (shift: string | null, sectorFilter: string) => {
+  if (!shift) return { levels: [], count: 0 };
+  
+  const baseShift = shift.startsWith('LAB_') ? shift.replace('LAB_', '') : shift;
+  
+  const members = team.filter(m => {
+    if (!m) return false;
     
-    // Identificar o código base do turno (ex: LAB_A -> A)
-    const baseShift = shift.startsWith('LAB_') ? shift.replace('LAB_', '') : shift;
+    const mShift = m.shift || '';
+    const mSetor = (m.setor || 'produção').toLowerCase(); // Valor padrão
+    const sFilter = sectorFilter.toLowerCase();
     
-    const members = team.filter(m => {
-      if (!m) return false;
-      
-      const mShift = m.shift || '';
-      const mSetor = (m.setor?.toLowerCase() || '');
-      const sFilter = sectorFilter.toLowerCase();
-      
-      // Regra 1: Correspondência literal (Cenários ideais)
-      if (mShift === shift) {
-        return !m.setor || mSetor.includes(sFilter);
-      }
-      
-      // Regra 2: Correspondência pelo código base + setor correto
-      // (Isso resolve quando o usuário é salvo apenas como "A" mas pertence ao Laboratório)
-      if (mShift === baseShift && mSetor.includes(sFilter)) {
-        return true;
-      }
-
-      return false;
-    });
-    if (members.length === 0) return { levels: [], count: 0 };
-
-    const rankGroups: Record<number, TeamMember[]> = {};
-    members.forEach(m => {
-      if (!m) return;
-      const rankKey = getRankKey(m.role);
-      const rank = ROLE_RANK[rankKey] || 99;
-      if (!rankGroups[rank]) rankGroups[rank] = [];
-      rankGroups[rank].push(m);
-    });
-
-    // Ordenar cada nível alfabeticamente (sem senioridade)
-    Object.keys(rankGroups).forEach(rankStr => {
-      const r = Number(rankStr);
-      if (!isNaN(r)) {
-        rankGroups[r].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-      }
-    });
-
-    const sortedRanks = Object.keys(rankGroups)
-      .map(Number)
-      .filter(n => !isNaN(n))
-      .sort((a, b) => a - b);
+    // Correspondência pelo turno
+    const shiftMatches = mShift === shift || mShift === baseShift;
     
-    return { 
-      levels: sortedRanks.map(rank => ({
-        rank,
-        members: rankGroups[rank] || []
-      })),
-      count: members.length 
-    };
+    // Correspondência pelo setor
+    const sectorMatches = mSetor.includes(sFilter);
+    
+    // Se o membro não tem setor definido, assume como do setor atual
+    const hasNoSector = !m.setor || m.setor.trim() === '';
+    
+    return shiftMatches && (sectorMatches || hasNoSector);
+  });
+  
+  // Resto da função permanece igual...
+  if (members.length === 0) return { levels: [], count: 0 };
+  
+  const rankGroups: Record<number, TeamMember[]> = {};
+  members.forEach(m => {
+    if (!m) return;
+    const rankKey = getRankKey(m.role);
+    const rank = ROLE_RANK[rankKey] || 99;
+    if (!rankGroups[rank]) rankGroups[rank] = [];
+    rankGroups[rank].push(m);
+  });
+  
+  Object.keys(rankGroups).forEach(rankStr => {
+    const r = Number(rankStr);
+    if (!isNaN(r)) {
+      rankGroups[r].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    }
+  });
+  
+  const sortedRanks = Object.keys(rankGroups)
+    .map(Number)
+    .filter(n => !isNaN(n))
+    .sort((a, b) => a - b);
+  
+  return { 
+    levels: sortedRanks.map(rank => ({
+      rank,
+      members: rankGroups[rank] || []
+    })),
+    count: members.length 
   };
+};
 
   const handleRemoveMember = async (id: string) => {
     const member = team.find(m => m.id === id);
