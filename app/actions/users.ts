@@ -34,17 +34,23 @@ const RESPONSIBLE_ROLES = [
   'TECNICO_QUIMICO'
 ]
 
+// users.ts - Corrigir a função getResponsibles
 export async function getResponsibles() {
   const userSession = await getCurrentUser()
   const organizationId = userSession?.organizationId
 
-  if (!organizationId) return []
+  if (!organizationId) {
+    console.error('No organizationId found for user')
+    return []
+  }
 
   try {
-    return await prisma.user.findMany({
+    // Buscar todos os usuários da organização, não apenas responsáveis
+    const allUsers = await prisma.user.findMany({
       where: {
         organizationId: organizationId,
-        role: { in: RESPONSIBLE_ROLES as any }
+        // Remover o filtro de role ou torná-lo mais inclusivo
+        // OU garantir que todos os cargos estão na lista
       },
       select: {
         id: true,
@@ -62,12 +68,18 @@ export async function getResponsibles() {
       },
       orderBy: { name: 'asc' }
     })
+    
+    console.log(`Found ${allUsers.length} users in organization ${organizationId}`)
+    console.log('Roles found:', [...new Set(allUsers.map(u => u.role))])
+    
+    return allUsers
+    
   } catch (error) {
     console.error('Error fetching responsibles:', error)
     return []
   }
 }
-
+// users.ts - Corrigir o mapeamento de roles no upsertTeamMember
 export async function upsertTeamMember(data: any) {
   const userSession = await getCurrentUser()
   if (!userSession) throw new Error('Unauthorized')
@@ -81,62 +93,70 @@ export async function upsertTeamMember(data: any) {
 
   const { id, ...rest } = data
   
-  // Map frontend roles to Prisma Enum values
+  // CORREÇÃO: Mapeamento mais robusto
   const roleMapping: Record<string, any> = {
+    'ADMIN': 'ADMIN',
     'Admin': 'ADMIN',
     'Administrador': 'ADMIN',
+    'GERENTE': 'GERENTE',
     'Gerente': 'GERENTE',
+    'SUPERVISOR': 'SUPERVISOR',
     'Supervisor': 'SUPERVISOR',
+    'COORDENADOR': 'COORDENADOR',
     'Coordenador': 'COORDENADOR',
     'Coordenação': 'COORDENACAO',
+    'COORDENACAO': 'COORDENACAO',
+    'LIDER': 'LIDER',
     'Líder': 'LIDER',
+    'ANALISTA': 'ANALISTA',
     'Analista': 'ANALISTA',
+    'DIRETOR': 'DIRETOR',
     'Diretor': 'DIRETOR',
-    'Operador I': 'OPERADOR_I',
-    'Operador II': 'OPERADOR_II',
-    'Operador III': 'OPERADOR_III',
-    'Auxiliar de Operação': 'AUXILIAR_OPERACAO',
-    'Auxiliar Operação': 'AUXILIAR_OPERACAO',
-    'Auxiliar Laboratório': 'AUXILIAR_LABORATORIO',
-    'Auxiliar de Laboratório': 'AUXILIAR_LABORATORIO',
-    'Laboratorista I': 'LABORATORISTA_I',
-    'Laboratorista II': 'LABORATORISTA_II',
-    'Laboratorista III': 'LABORATORISTA_III',
-    'Técnico Químico': 'TECNICO_QUIMICO',
-    'Técnico de Lab': 'TECNICO_QUIMICO'
+    'OPERADOR_III': 'OPERADOR_III',
+    'OPERADOR II': 'OPERADOR_II',
+    'OPERADOR_II': 'OPERADOR_II',
+    'OPERADOR I': 'OPERADOR_I',
+    'OPERADOR_I': 'OPERADOR_I',
+    'AUXILIAR_OPERACAO': 'AUXILIAR_OPERACAO',
+    'AUXILIAR_LABORATORIO': 'AUXILIAR_LABORATORIO',
+    'LABORATORISTA_III': 'LABORATORISTA_III',
+    'LABORATORISTA_II': 'LABORATORISTA_II',
+    'LABORATORISTA_I': 'LABORATORISTA_I',
+    'TECNICO_QUIMICO': 'TECNICO_QUIMICO'
   }
 
-  // Robust mapping: check if the string contains keywords
   let mappedRole = 'OPERADOR_I'
-  const roleUpper = rest.role?.toUpperCase() || ''
-
-  if (roleMapping[rest.role]) {
-    mappedRole = roleMapping[rest.role]
-  } else if (roleUpper.includes('GERENTE')) {
-    mappedRole = 'GERENTE'
-  } else if (roleUpper.includes('SUPERVISOR')) {
-    mappedRole = 'SUPERVISOR'
-  } else if (roleUpper.includes('COORDENADOR') || roleUpper.includes('COORDENACAO')) {
-    mappedRole = 'COORDENADOR'
-  } else if (roleUpper.includes('LIDER') || roleUpper.includes('LÍDER')) {
-    mappedRole = 'LIDER'
-  } else if (roleUpper.includes('ANALISTA')) {
-    mappedRole = 'ANALISTA'
-  } else if (roleUpper.includes('DIRETOR')) {
-    mappedRole = 'DIRETOR'
-  } else if (roleUpper.includes('OPERADOR III')) {
-    mappedRole = 'OPERADOR_III'
-  } else if (roleUpper.includes('OPERADOR II')) {
-    mappedRole = 'OPERADOR_II'
-  } else if (roleUpper.includes('OPERADOR I')) {
-    mappedRole = 'OPERADOR_I'
-  } else if (roleUpper.includes('AUXILIAR')) {
-    mappedRole = 'AUXILIAR_OPERACAO'
-  } else if (roleUpper.includes('OPERADOR')) {
-    mappedRole = 'OPERADOR_I'
+  const roleInput = rest.role || ''
+  
+  // Tentar mapeamento direto primeiro
+  if (roleMapping[roleInput]) {
+    mappedRole = roleMapping[roleInput]
+  } else {
+    // Mapeamento por palavras-chave (mais específico primeiro)
+    const roleUpper = roleInput.toUpperCase()
+    if (roleUpper.includes('OPERADOR III')) mappedRole = 'OPERADOR_III'
+    else if (roleUpper.includes('OPERADOR II')) mappedRole = 'OPERADOR_II'
+    else if (roleUpper.includes('OPERADOR I')) mappedRole = 'OPERADOR_I'
+    else if (roleUpper.includes('OPERADOR')) mappedRole = 'OPERADOR_I'
+    else if (roleUpper.includes('LABORATORISTA III')) mappedRole = 'LABORATORISTA_III'
+    else if (roleUpper.includes('LABORATORISTA II')) mappedRole = 'LABORATORISTA_II'
+    else if (roleUpper.includes('LABORATORISTA I')) mappedRole = 'LABORATORISTA_I'
+    else if (roleUpper.includes('LABORATORISTA')) mappedRole = 'LABORATORISTA_I'
+    else if (roleUpper.includes('TECNICO QUIMICO')) mappedRole = 'TECNICO_QUIMICO'
+    else if (roleUpper.includes('TECNICO')) mappedRole = 'TECNICO_QUIMICO'
+    else if (roleUpper.includes('GERENTE')) mappedRole = 'GERENTE'
+    else if (roleUpper.includes('SUPERVISOR')) mappedRole = 'SUPERVISOR'
+    else if (roleUpper.includes('COORDENADOR')) mappedRole = 'COORDENADOR'
+    else if (roleUpper.includes('LIDER') || roleUpper.includes('LÍDER')) mappedRole = 'LIDER'
+    else if (roleUpper.includes('ANALISTA')) mappedRole = 'ANALISTA'
+    else if (roleUpper.includes('DIRETOR')) mappedRole = 'DIRETOR'
+    else if (roleUpper.includes('AUXILIAR LABORATORIO')) mappedRole = 'AUXILIAR_LABORATORIO'
+    else if (roleUpper.includes('AUXILIAR')) mappedRole = 'AUXILIAR_OPERACAO'
   }
-
-  // Map frontend fields to Prisma model fields
+  
+  // Garantir que setor tem valor padrão
+  const setorValue = rest.setor && rest.setor.trim() !== '' ? rest.setor : 'produção'
+  
   const userData: any = {
     name: (rest.name || `${rest.firstName || ''} ${rest.lastName || ''}`).trim(),
     firstName: rest.firstName || null,
@@ -144,7 +164,7 @@ export async function upsertTeamMember(data: any) {
     email: rest.email || null,
     image: rest.image || null,
     role: mappedRole,
-    setor: rest.setor || 'produção',
+    setor: setorValue,
     shift: rest.shift || 'A',
     whatsapp: rest.whatsapp || null,
     badgeNumber: rest.badgeNumber || null,
