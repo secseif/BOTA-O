@@ -38,7 +38,6 @@ export interface TeamMember {
   position?: string | null;
   teamId?: string | null;
   image?: string | null;
-  area?: string | null;  // 🔥 ADICIONADO
   isManagement?: boolean;
   badgeNumber?: string | null;
 }
