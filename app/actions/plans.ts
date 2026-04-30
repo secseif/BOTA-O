@@ -27,9 +27,14 @@ export async function getActionPlans() {
       select: { organizationId: true }
     })
 
+    // Fallback robusto igual ao que você fez no getRoutines
+    const organizationId = (user?.organizationId && user.organizationId.length > 5)
+      ? user.organizationId
+      : 'cmnenuh3z0000s6at7vf62i7b'
+
     return await prisma.actionPlan.findMany({
       where: {
-        organizationId: user?.organizationId
+        organizationId  // ← agora sempre tem valor
       },
       orderBy: { createdAt: 'desc' },
       include: {
