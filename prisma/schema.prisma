@@ -71,6 +71,8 @@ model Organization {
   users       User[]
   teams       Team[]
   actionPlans ActionPlan[]
+  routines  Routine[]  // adicionado este campo 30/04/26
+}
 }
 
 model Team {
@@ -171,12 +173,12 @@ model ActionPlan {
   difficulty  String?     @default("media")
   priority    String?     @default("media")
   risk        String?     @default("adequacao")
-  
-  whoId       String
-  who         User        @relation("Responsible", fields: [whoId], references: [id])
-  
-  leaderId    String
-  leader      User        @relation("Leader", fields: [leaderId], references: [id])
+
+whoId    String?   // adicionar ?
+who      User?     @relation("Responsible", fields: [whoId], references: [id])
+
+leaderId String?   // adicionar ?
+leader   User?     @relation("Leader", fields: [leaderId], references: [id])
   
   teamId      String?
   team        Team?       @relation(fields: [teamId], references: [id])
