@@ -1,13 +1,23 @@
 export type Role = string;
 
 export const TEAM_POSITIONS = [
-  'DIRETOR', 'GERENTE', 'SUPERVISOR DE PRODUÇÃO DE BIODIESEL', 
-  'COORDENADOR DE PRODUÇÃO DE BIODIESEL', 'ANALISTA DE PRODUÇÃO DE BIODIESEL', 
-  'LÍDER DE PRODUÇÃO DE BIODIESEL', 
-  'Aux. de Operação', 'Operador I', 'Operador II', 'Operador III', 
-  'Aux. de Laboratório', 'Laboratorista I', 'Laboratorista II', 'Laboratorista III', 'Técnico de lab', 
-  'Aux. de Carregamento', 'Carregador I', 'Carregador II', 'Carregador III', 
-  'Mecânico', 'Eletricista', 'Instrumentista', 'Tec. de Automação'
+  'ADMIN',
+  'DIRETOR', 
+  'GERENTE', 
+  'SUPERVISOR', 
+  'COORDENADOR', 
+  'COORDENACAO',
+  'ANALISTA', 
+  'LIDER', 
+  'OPERADOR_III', 
+  'OPERADOR_II', 
+  'OPERADOR_I', 
+  'AUXILIAR_OPERACAO', 
+  'AUXILIAR_LABORATORIO', 
+  'LABORATORISTA_I', 
+  'LABORATORISTA_II', 
+  'LABORATORISTA_III', 
+  'TECNICO_QUIMICO'
 ] as const;
 
 export type TeamPosition = typeof TEAM_POSITIONS[number];
@@ -15,49 +25,59 @@ export type TeamPosition = typeof TEAM_POSITIONS[number];
 export interface TeamMember {
   id: string;
   name: string;
-  firstName?: string;
-  lastName?: string;
-  role: string; // Cargo / Função
-  setor?: string; // Setor
-  age?: number;
-  whatsapp?: string;
-  email?: string;
-  birthday?: string;
-  admissionDate?: string;
-  shift?: string;
-  position?: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  role: string; // Cargo / Função (deve corresponder ao enum do Prisma)
+  setor?: string | null; // Setor
+  age?: number | null;
+  whatsapp?: string | null;
+  email?: string | null;
+  birthday?: string | null;
+  admissionDate?: string | null;
+  shift?: string | null;
+  position?: string | null;
   teamId?: string | null;
   image?: string | null;
+  area?: string | null;  // 🔥 ADICIONADO
+  isManagement?: boolean;
+  badgeNumber?: string | null;
 }
 
 export const initialTeam: TeamMember[] = [
   // ADM
-  { id: 'adm1', name: 'Carlos Alberto', role: 'Diretoria', position: 'DIRETOR', shift: 'ADM' },
-  { id: 'adm2', name: 'Ana Paula', role: 'Gerência', position: 'GERENTE', shift: 'ADM' },
-  { id: 'adm3', name: 'Roberto Silva', role: 'Supervisão', position: 'SUPERVISOR', shift: 'ADM' },
+  { id: 'adm1', name: 'Carlos Alberto', role: 'DIRETOR', setor: 'administrativo', shift: 'ADM' },
+  { id: 'adm2', name: 'Ana Paula', role: 'GERENTE', setor: 'administrativo', shift: 'ADM' },
+  { id: 'adm3', name: 'Roberto Silva', role: 'SUPERVISOR', setor: 'administrativo', shift: 'ADM' },
   
-  // Turno A
-  { id: 'a1', name: 'Ricardo Souza', role: 'Coordenação', position: 'COORDENADOR', shift: 'A' },
-  { id: 'a2', name: 'Marcos Oliveira', role: 'Liderança', position: 'LIDER', shift: 'A' },
-  { id: 'a3', name: 'João Santos', role: 'Operação', position: 'OPERADOR III', shift: 'A' },
-  { id: 'a4', name: 'Pedro Lima', role: 'Operação', position: 'OPERADOR II', shift: 'A' },
-  { id: 'a5', name: 'Lucas Ferreira', role: 'Operação', position: 'OPERADOR I', shift: 'A' },
-  { id: 'a6', name: 'Gabriel Costa', role: 'Operação', position: 'AUXILIAR', shift: 'A' },
+  // Turno A - Produção
+  { id: 'a1', name: 'Ricardo Souza', role: 'COORDENADOR', setor: 'produção', shift: 'A' },
+  { id: 'a2', name: 'Marcos Oliveira', role: 'LIDER', setor: 'produção', shift: 'A' },
+  { id: 'a3', name: 'João Santos', role: 'OPERADOR_III', setor: 'produção', shift: 'A' },
+  { id: 'a4', name: 'Pedro Lima', role: 'OPERADOR_II', setor: 'produção', shift: 'A' },
+  { id: 'a5', name: 'Lucas Ferreira', role: 'OPERADOR_I', setor: 'produção', shift: 'A' },
+  { id: 'a6', name: 'Gabriel Costa', role: 'AUXILIAR_OPERACAO', setor: 'produção', shift: 'A' },
 
-  // Turno B
-  { id: 'b1', name: 'Fernando Dias', role: 'Supervisão', position: 'SUPERVISOR', shift: 'B' },
-  { id: 'b2', name: 'André Rocha', role: 'Liderança', position: 'LIDER', shift: 'B' },
-  { id: 'b3', name: 'Bruno Alves', role: 'Operação', position: 'OPERADOR III', shift: 'B' },
-  { id: 'b4', name: 'Tiago Mendes', role: 'Operação', position: 'OPERADOR II', shift: 'B' },
-  { id: 'b5', name: 'Hugo Silva', role: 'Operação', position: 'OPERADOR I', shift: 'B' },
-  { id: 'b6', name: 'Igor Pereira', role: 'Operação', position: 'AUXILIAR', shift: 'B' },
+  // Turno B - Produção
+  { id: 'b1', name: 'Fernando Dias', role: 'SUPERVISOR', setor: 'produção', shift: 'B' },
+  { id: 'b2', name: 'André Rocha', role: 'LIDER', setor: 'produção', shift: 'B' },
+  { id: 'b3', name: 'Bruno Alves', role: 'OPERADOR_III', setor: 'produção', shift: 'B' },
+  { id: 'b4', name: 'Tiago Mendes', role: 'OPERADOR_II', setor: 'produção', shift: 'B' },
+  { id: 'b5', name: 'Hugo Silva', role: 'OPERADOR_I', setor: 'produção', shift: 'B' },
+  { id: 'b6', name: 'Igor Pereira', role: 'AUXILIAR_OPERACAO', setor: 'produção', shift: 'B' },
 
-  // Turno C
-  { id: 'c1', name: 'Sérgio Ramos', role: 'Liderança', position: 'LIDER', shift: 'C' },
-  { id: 'c2', name: 'Daniel Gomes', role: 'Operação', position: 'OPERADOR III', shift: 'C' },
-  { id: 'c3', name: 'Rafael Viana', role: 'Operação', position: 'OPERADOR II', shift: 'C' },
-  { id: 'c4', name: 'Vitor Hugo', role: 'Operação', position: 'OPERADOR I', shift: 'C' },
-  { id: 'c5', name: 'Samuel Lima', role: 'Operação', position: 'AUXILIAR', shift: 'C' },
+  // Turno C - Produção
+  { id: 'c1', name: 'Sérgio Ramos', role: 'LIDER', setor: 'produção', shift: 'C' },
+  { id: 'c2', name: 'Daniel Gomes', role: 'OPERADOR_III', setor: 'produção', shift: 'C' },
+  { id: 'c3', name: 'Rafael Viana', role: 'OPERADOR_II', setor: 'produção', shift: 'C' },
+  { id: 'c4', name: 'Vitor Hugo', role: 'OPERADOR_I', setor: 'produção', shift: 'C' },
+  { id: 'c5', name: 'Samuel Lima', role: 'AUXILIAR_OPERACAO', setor: 'produção', shift: 'C' },
+  
+  // Laboratório
+  { id: 'lab1', name: 'Camila Santos', role: 'LABORATORISTA_I', setor: 'laboratório', shift: 'LAB_A' },
+  { id: 'lab2', name: 'Joana Costa', role: 'LABORATORISTA_II', setor: 'laboratório', shift: 'LAB_B' },
+  { id: 'lab3', name: 'Luiz Felipe', role: 'LABORATORISTA_III', setor: 'laboratório', shift: 'LAB_C' },
+  { id: 'lab4', name: 'Marcos De Jesus', role: 'AUXILIAR_LABORATORIO', setor: 'laboratório', shift: 'LAB_B' },
+  { id: 'lab5', name: 'Rubens Faxo', role: 'AUXILIAR_LABORATORIO', setor: 'laboratório', shift: 'LAB_B' },
 ];
 
 export interface ActionPlan {
