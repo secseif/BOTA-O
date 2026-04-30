@@ -65,7 +65,6 @@ export async function getResponsibles() {
         badgeNumber: true,
         isManagement: true,
         admissionDate: true,
-        area: true  // 🔥 ADICIONADO
       },
       orderBy: { name: 'asc' }
     })
@@ -191,7 +190,7 @@ export async function upsertTeamMember(data: any) {
     whatsapp: rest.whatsapp || null,
     badgeNumber: rest.badgeNumber || null,
     isManagement: rest.isManagement === true || rest.isManagement === 'true',
-    area: rest.area || null,  // 🔥 ADICIONADO
+
   }
 
   // Use relation connectors for organization
@@ -291,7 +290,7 @@ export async function getAllTeamMembers() {
         badgeNumber: true,
         isManagement: true,
         admissionDate: true,
-        area: true  // 🔥 ADICIONADO
+ 
       },
       orderBy: { name: 'asc' }
     })
@@ -334,7 +333,7 @@ export async function getProfile() {
       isManagement: true,
       points: true,
       xp: true,
-      area: true  // 🔥 ADICIONADO
+  
     }
   })
 }
