@@ -164,6 +164,7 @@ model VerificationToken {
 
 model ActionPlan {
   id          String      @id @default(cuid())
+  code        String?     @unique  // <-- ADICIONADO ESTA LINHA DATA(30/04/2026)
   what        String
   why         String
   where       String
