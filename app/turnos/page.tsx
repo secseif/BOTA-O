@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
 import Image from 'next/image';
 
 const ROLE_RANK: Record<string, number> = {
-   'ADMIN' : 1,
+  'ADMIN': 1,
   'DIRETOR': 2,
   'GERENTE': 3,
   'SUPERVISOR': 4,
@@ -28,12 +28,10 @@ const ROLE_RANK: Record<string, number> = {
   'AUXILIAR_LABORATORIO': 16
 };
 
-// Detecção precisa de cargo para evitar conflitos (ex: Auxiliar de Operação)
-// page.tsx - Corrigir a função getRankKey
+// Detecção precisa de cargo
 const getRankKey = (role: any) => {
   const r = (String(role || '')).toUpperCase().replace(/_/g, ' ');
   
-  // Mapeamento mais preciso - ordem importa (mais específico primeiro)
   const mappings = [
     { pattern: 'DIRETOR', key: 'DIRETOR' },
     { pattern: 'GERENTE', key: 'GERENTE' },
@@ -42,7 +40,7 @@ const getRankKey = (role: any) => {
     { pattern: 'LIDER', key: 'LIDER' },
     { pattern: 'LÍDER', key: 'LIDER' },
     { pattern: 'ANALISTA', key: 'ANALISTA' },
-    { pattern: 'OPERADOR III', key: 'OPERADOR_III' },  // Mais específico primeiro
+    { pattern: 'OPERADOR III', key: 'OPERADOR_III' },
     { pattern: 'OPERADOR II', key: 'OPERADOR_II' },
     { pattern: 'OPERADOR I', key: 'OPERADOR_I' },
     { pattern: 'TECNICO QUIMICO', key: 'TECNICO_QUIMICO' },
@@ -63,6 +61,7 @@ const getRankKey = (role: any) => {
   
   return 'AUXILIAR_OPERACAO';
 };
+
 interface OrganogramNodeProps {
   member: TeamMember;
   onRemove?: (id: string) => void;
@@ -84,7 +83,6 @@ function OrganogramNode({ member, onRemove, isCompact }: OrganogramNodeProps) {
         isCompact ? "p-1.5 min-w-[130px]" : "p-4 min-w-[260px]"
       )}
     >
-      {/* Badge de Cargo */}
       <div className={cn(
         "absolute -top-2.5 left-4 px-3 py-1 rounded-full text-[8px] font-black text-white uppercase tracking-widest shadow-lg border border-white/10 flex items-center gap-2",
         "bg-zinc-800"
@@ -151,13 +149,12 @@ function OrganogramNode({ member, onRemove, isCompact }: OrganogramNodeProps) {
   );
 }
 
-// Função robusta para comparar datas em diversos formatos (ISO ou DD/MM/YYYY)
+// Função robusta para comparar datas
 const parseAdmissionDate = (dateStr: any) => {
   if (!dateStr) return null;
   if (dateStr instanceof Date) return !isNaN(dateStr.getTime()) ? dateStr.getTime() : null;
   
   const str = String(dateStr);
-  // Tenta formato brasileiro DD/MM/YYYY
   if (str.includes('/')) {
     const parts = str.split('/');
     if (parts.length === 3) {
@@ -169,7 +166,6 @@ const parseAdmissionDate = (dateStr: any) => {
     }
   }
   
-  // Tenta formato ISO
   const iso = new Date(str);
   return !isNaN(iso.getTime()) ? iso.getTime() : null;
 };
@@ -180,12 +176,6 @@ export default function TurnosPage() {
   const [expandedShift, setExpandedShift] = useState<string | null>(null);
   const [isAddingMember, setIsAddingMember] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-
-  const loadData = useCallback(async () => {
-    const members = await getAllTeamMembers();
-    setTeam(members as any);
-    setLoading(false);
-  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -200,70 +190,68 @@ export default function TurnosPage() {
     return () => { mounted = false; };
   }, []);
 
-// page.tsx - Corrigir a função getShiftHierarchy
-const getShiftHierarchy = (shift: string | null, sectorFilter: string) => {
-  if (!shift) return { levels: [], count: 0 };
-  
-  const baseShift = shift.startsWith('LAB_') ? shift.replace('LAB_', '') : shift;
-  
-  const members = team.filter(m => {
-    if (!m) return false;
+  // Função getShiftHierarchy CORRIGIDA
+  const getShiftHierarchy = useCallback((shift: string | null, sectorFilter: string) => {
+    if (!shift) return { levels: [], count: 0 };
     
-    const mShift = m.shift || '';
-    const mSetor = (m.setor || '').toLowerCase();
-    const sFilter = sectorFilter.toLowerCase();
+    const baseShift = shift.startsWith('LAB_') ? shift.replace('LAB_', '') : shift;
     
-    // CORREÇÃO: Se o membro não tem setor definido, NÃO incluir automaticamente
-    if (!m.setor || m.setor.trim() === '') return false;
+    const members = team.filter(m => {
+      if (!m) return false;
+      
+      const mShift = m.shift || '';
+      const mSetor = (m.setor || '').toLowerCase();
+      const sFilter = sectorFilter.toLowerCase();
+      
+      // Se o membro não tem setor definido, NÃO incluir
+      if (!m.setor || m.setor.trim() === '') return false;
+      
+      const shiftMatches = mShift === shift || mShift === baseShift;
+      const sectorMatches = mSetor.includes(sFilter);
+      
+      return shiftMatches && sectorMatches;
+    });
     
-    const shiftMatches = mShift === shift || mShift === baseShift;
-    const sectorMatches = mSetor.includes(sFilter);
+    if (members.length === 0) return { levels: [], count: 0 };
     
-    return shiftMatches && sectorMatches;
-  });
-  
-  // ... resto da função igual
-}
-  
-  // Resto da função permanece igual...
-  if (members.length === 0) return { levels: [], count: 0 };
-  
-  const rankGroups: Record<number, TeamMember[]> = {};
-  members.forEach(m => {
-    if (!m) return;
-    const rankKey = getRankKey(m.role);
-    const rank = ROLE_RANK[rankKey] || 99;
-    if (!rankGroups[rank]) rankGroups[rank] = [];
-    rankGroups[rank].push(m);
-  });
-  
-  Object.keys(rankGroups).forEach(rankStr => {
-    const r = Number(rankStr);
-    if (!isNaN(r)) {
-      rankGroups[r].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-    }
-  });
-  
-  const sortedRanks = Object.keys(rankGroups)
-    .map(Number)
-    .filter(n => !isNaN(n))
-    .sort((a, b) => a - b);
-  
-  return { 
-    levels: sortedRanks.map(rank => ({
-      rank,
-      members: rankGroups[rank] || []
-    })),
-    count: members.length 
-  };
-};
+    const rankGroups: Record<number, TeamMember[]> = {};
+    members.forEach(m => {
+      if (!m) return;
+      const rankKey = getRankKey(m.role);
+      const rank = ROLE_RANK[rankKey] || 99;
+      if (!rankGroups[rank]) rankGroups[rank] = [];
+      rankGroups[rank].push(m);
+    });
+    
+    Object.keys(rankGroups).forEach(rankStr => {
+      const r = Number(rankStr);
+      if (!isNaN(r)) {
+        rankGroups[r].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+      }
+    });
+    
+    const sortedRanks = Object.keys(rankGroups)
+      .map(Number)
+      .filter(n => !isNaN(n))
+      .sort((a, b) => a - b);
+    
+    return { 
+      levels: sortedRanks.map(rank => ({
+        rank,
+        members: rankGroups[rank] || []
+      })),
+      count: members.length 
+    };
+  }, [team]);
 
   const handleRemoveMember = async (id: string) => {
     const member = team.find(m => m.id === id);
     if (!member) return;
     setLoading(true);
     await upsertTeamMember({ ...member, shift: null });
-    loadData();
+    const members = await getAllTeamMembers();
+    setTeam(members as any);
+    setLoading(false);
   };
 
   const handleAddMember = async (member: TeamMember) => {
@@ -272,20 +260,21 @@ const getShiftHierarchy = (shift: string | null, sectorFilter: string) => {
     await upsertTeamMember({ ...member, shift: expandedShift });
     setIsAddingMember(false);
     setSearchQuery('');
-    loadData();
+    const members = await getAllTeamMembers();
+    setTeam(members as any);
+    setLoading(false);
   };
 
   const availableMembers = useMemo(() => {
     if (!expandedShift) return [];
     
-    // Identificar qual setor estamos editando com base nos IDs dos turnos
     const isLab = expandedShift.startsWith('LAB_');
     const targetSector = isLab ? 'laboratório' : 'produção';
     
     return team.filter(m => 
       m.shift !== expandedShift && 
       (
-        !m.setor || // Candidatos sem setor definido aparecem como opção
+        !m.setor ||
         (m.setor?.toLowerCase() || '').includes(targetSector)
       ) &&
       ((m.name || '').toLowerCase().includes(searchQuery.toLowerCase()) || 
@@ -340,7 +329,6 @@ const getShiftHierarchy = (shift: string | null, sectorFilter: string) => {
         </header>
 
         <div className="flex flex-col xl:flex-row gap-8">
-          {/* Main Production Section */}
           <div className="flex-1 space-y-8">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
               {productionShifts.map((shift) => {
@@ -387,7 +375,6 @@ const getShiftHierarchy = (shift: string | null, sectorFilter: string) => {
             </div>
           </div>
 
-          {/* Right Sidebar for Laboratory */}
           <div className="w-full xl:w-96 space-y-6">
             <div className="bg-[#1a1c20] border border-white/5 rounded-[2.5rem] p-6 shadow-2xl">
               <div className="flex items-center gap-3 mb-6">
@@ -449,7 +436,6 @@ const getShiftHierarchy = (shift: string | null, sectorFilter: string) => {
         </div>
       </div>
 
-      {/* Fullscreen Modal - Dark Theme */}
       <AnimatePresence>
         {expandedShift && (
           <motion.div
@@ -488,12 +474,10 @@ const getShiftHierarchy = (shift: string | null, sectorFilter: string) => {
               <div className="min-w-max flex flex-col items-center gap-24 relative">
                 {getShiftHierarchy(expandedShift, expandedShift.startsWith('LAB_') ? 'laboratório' : 'produção').levels.map((level, idx, allLevels) => (
                   <div key={level.rank} className="flex flex-col items-center relative w-full">
-                    {/* Linha Vertical para o próximo nível */}
                     {idx < allLevels.length - 1 && (
                       <div className="absolute top-full left-1/2 w-px h-24 bg-gradient-to-b from-blue-600/50 to-transparent -translate-x-1/2" />
                     )}
                     
-                    {/* Linha Horizontal para membros do mesmo nível */}
                     {level.members.length > 1 && (
                       <div className="absolute top-1/2 left-0 right-0 h-px bg-white/5 -z-10" />
                     )}
@@ -501,7 +485,6 @@ const getShiftHierarchy = (shift: string | null, sectorFilter: string) => {
                     <div className="flex flex-wrap justify-center gap-16">
                       {level.members.map((m) => (
                         <div key={m.id} className="relative flex flex-col items-center">
-                          {/* Linha conectando ao nível superior */}
                           {idx > 0 && (
                             <div className="absolute -top-24 w-px h-24 bg-white/10" />
                           )}
@@ -521,7 +504,6 @@ const getShiftHierarchy = (shift: string | null, sectorFilter: string) => {
         )}
       </AnimatePresence>
 
-      {/* Modal de Busca - Dark Theme */}
       <AnimatePresence>
         {isAddingMember && (
           <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
