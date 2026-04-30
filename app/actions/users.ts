@@ -65,7 +65,7 @@ export async function getResponsibles() {
         badgeNumber: true,
         isManagement: true,
         admissionDate: true,
-        area: true
+        area: true  // 🔥 ADICIONADO
       },
       orderBy: { name: 'asc' }
     })
@@ -80,6 +80,7 @@ export async function getResponsibles() {
     return []
   }
 }
+
 // users.ts - Corrigir o mapeamento de roles no upsertTeamMember
 export async function upsertTeamMember(data: any) {
   const userSession = await getCurrentUser()
@@ -190,6 +191,7 @@ export async function upsertTeamMember(data: any) {
     whatsapp: rest.whatsapp || null,
     badgeNumber: rest.badgeNumber || null,
     isManagement: rest.isManagement === true || rest.isManagement === 'true',
+    area: rest.area || null,  // 🔥 ADICIONADO
   }
 
   // Use relation connectors for organization
@@ -288,7 +290,8 @@ export async function getAllTeamMembers() {
         team: true,
         badgeNumber: true,
         isManagement: true,
-        admissionDate: true
+        admissionDate: true,
+        area: true  // 🔥 ADICIONADO
       },
       orderBy: { name: 'asc' }
     })
@@ -330,7 +333,8 @@ export async function getProfile() {
       shift: true,
       isManagement: true,
       points: true,
-      xp: true
+      xp: true,
+      area: true  // 🔥 ADICIONADO
     }
   })
 }
