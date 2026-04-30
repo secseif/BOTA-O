@@ -5,7 +5,7 @@ import { MainLayout } from '@/components/MainLayout';
 import { TeamMember } from '@/lib/data';
 import { getAllTeamMembers, upsertTeamMember } from '@/app/actions/users';
 import { motion, AnimatePresence } from 'motion/react';
-import { Users, Clock, Maximize2, X, UserPlus, Search, ShieldCheck, Factory, FlaskConical, Truck } from 'lucide-react';
+import { Users, Clock, Maximize2, X, UserPlus, Search, Award, ShieldCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
 
@@ -28,31 +28,38 @@ const ROLE_RANK: Record<string, number> = {
   'AUXILIAR_LABORATORIO': 16
 };
 
-// SIMPLIFICADO - Mapeamento direto
-const getRankKey = (role: string | undefined) => {
-  if (!role) return 'AUXILIAR_OPERACAO';
+// Detecção precisa de cargo
+const getRankKey = (role: any) => {
+  const r = (String(role || '')).toUpperCase().replace(/_/g, ' ');
   
-  const rankMap: Record<string, string> = {
-    'ADMIN': 'ADMIN',
-    'DIRETOR': 'DIRETOR',
-    'GERENTE': 'GERENTE',
-    'SUPERVISOR': 'SUPERVISOR',
-    'COORDENADOR': 'COORDENADOR',
-    'COORDENACAO': 'COORDENADOR',
-    'ANALISTA': 'ANALISTA',
-    'LIDER': 'LIDER',
-    'OPERADOR_III': 'OPERADOR_III',
-    'OPERADOR_II': 'OPERADOR_II',
-    'OPERADOR_I': 'OPERADOR_I',
-    'TECNICO_QUIMICO': 'TECNICO_QUIMICO',
-    'LABORATORISTA_III': 'LABORATORISTA_III',
-    'LABORATORISTA_II': 'LABORATORISTA_II',
-    'LABORATORISTA_I': 'LABORATORISTA_I',
-    'AUXILIAR_OPERACAO': 'AUXILIAR_OPERACAO',
-    'AUXILIAR_LABORATORIO': 'AUXILIAR_LABORATORIO'
-  };
+  const mappings = [
+    { pattern: 'DIRETOR', key: 'DIRETOR' },
+    { pattern: 'GERENTE', key: 'GERENTE' },
+    { pattern: 'SUPERVISOR', key: 'SUPERVISOR' },
+    { pattern: 'COORDENADOR', key: 'COORDENADOR' },
+    { pattern: 'LIDER', key: 'LIDER' },
+    { pattern: 'LÍDER', key: 'LIDER' },
+    { pattern: 'ANALISTA', key: 'ANALISTA' },
+    { pattern: 'OPERADOR III', key: 'OPERADOR_III' },
+    { pattern: 'OPERADOR II', key: 'OPERADOR_II' },
+    { pattern: 'OPERADOR I', key: 'OPERADOR_I' },
+    { pattern: 'TECNICO QUIMICO', key: 'TECNICO_QUIMICO' },
+    { pattern: 'TECNICO', key: 'TECNICO_QUIMICO' },
+    { pattern: 'TÉCNICO', key: 'TECNICO_QUIMICO' },
+    { pattern: 'LABORATORISTA III', key: 'LABORATORISTA_III' },
+    { pattern: 'LABORATORISTA II', key: 'LABORATORISTA_II' },
+    { pattern: 'LABORATORISTA I', key: 'LABORATORISTA_I' },
+    { pattern: 'AUXILIAR LABORATORIO', key: 'AUXILIAR_LABORATORIO' },
+    { pattern: 'AUXILIAR OPERACAO', key: 'AUXILIAR_OPERACAO' },
+  ];
   
-  return rankMap[role] || role;
+  for (const mapping of mappings) {
+    if (r.includes(mapping.pattern)) {
+      return mapping.key;
+    }
+  }
+  
+  return 'AUXILIAR_OPERACAO';
 };
 
 interface OrganogramNodeProps {
@@ -169,7 +176,6 @@ export default function TurnosPage() {
   const [expandedShift, setExpandedShift] = useState<string | null>(null);
   const [isAddingMember, setIsAddingMember] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeArea, setActiveArea] = useState<'biodiesel' | 'industria'>('biodiesel');
 
   useEffect(() => {
     let mounted = true;
@@ -184,27 +190,21 @@ export default function TurnosPage() {
     return () => { mounted = false; };
   }, []);
 
-  // Filtrar membros por área
-  const filteredTeam = useMemo(() => {
-    if (activeArea === 'biodiesel') {
-      return team.filter(m => m.area === 'BIODIESEL' || m.area === 'BIO' || m.area === null);
-    } else {
-      return team.filter(m => m.area === 'INDUSTRIA');
-    }
-  }, [team, activeArea]);
-
-  // Função getShiftHierarchy - filtra por setor específico
+  // Função getShiftHierarchy CORRIGIDA
   const getShiftHierarchy = useCallback((shift: string | null, sectorFilter: string) => {
     if (!shift) return { levels: [], count: 0 };
     
     const baseShift = shift.startsWith('LAB_') ? shift.replace('LAB_', '') : shift;
     
-    const members = filteredTeam.filter(m => {
+    const members = team.filter(m => {
       if (!m) return false;
       
       const mShift = m.shift || '';
       const mSetor = (m.setor || '').toLowerCase();
       const sFilter = sectorFilter.toLowerCase();
+      
+      // Se o membro não tem setor definido, NÃO incluir
+      if (!m.setor || m.setor.trim() === '') return false;
       
       const shiftMatches = mShift === shift || mShift === baseShift;
       const sectorMatches = mSetor.includes(sFilter);
@@ -242,7 +242,7 @@ export default function TurnosPage() {
       })),
       count: members.length 
     };
-  }, [filteredTeam]);
+  }, [team]);
 
   const handleRemoveMember = async (id: string) => {
     const member = team.find(m => m.id === id);
@@ -269,63 +269,34 @@ export default function TurnosPage() {
     if (!expandedShift) return [];
     
     const isLab = expandedShift.startsWith('LAB_');
-    const isCarregamento = expandedShift === 'ADM';
-    let targetSector = '';
+    const targetSector = isLab ? 'laboratório' : 'produção';
     
-    if (isLab) targetSector = 'laboratório';
-    else if (isCarregamento) targetSector = 'carregamento';
-    else targetSector = 'produção';
-    
-    return filteredTeam.filter(m => 
+    return team.filter(m => 
       m.shift !== expandedShift && 
-      (m.setor?.toLowerCase() || '').includes(targetSector) &&
+      (
+        !m.setor ||
+        (m.setor?.toLowerCase() || '').includes(targetSector)
+      ) &&
       ((m.name || '').toLowerCase().includes(searchQuery.toLowerCase()) || 
        (m.role || '').toLowerCase().includes(searchQuery.toLowerCase()))
     );
-  }, [filteredTeam, searchQuery, expandedShift]);
+  }, [team, searchQuery, expandedShift]);
 
-  // Configuração dos turnos baseada na área ativa
-  const getShiftsConfig = () => {
-    if (activeArea === 'biodiesel') {
-      return {
-        productionShifts: [
-          { id: 'A', title: 'Turno A', sector: 'produção' },
-          { id: 'B', title: 'Turno B', sector: 'produção' },
-          { id: 'C', title: 'Turno C', sector: 'produção' }
-        ],
-        labShifts: [
-          { id: 'LAB_A', title: 'Turno A', sector: 'laboratório' },
-          { id: 'LAB_B', title: 'Turno B', sector: 'laboratório' },
-          { id: 'LAB_C', title: 'Turno C', sector: 'laboratório' }
-        ],
-        admShifts: [
-          { id: 'ADM', title: 'Carregamento', sector: 'carregamento', icon: Truck }
-        ]
-      };
-    } else {
-      // Indústria
-      return {
-        productionShifts: [
-          { id: 'A', title: 'Turno A', sector: 'destilaria' },
-          { id: 'B', title: 'Turno B', sector: 'destilaria' },
-          { id: 'C', title: 'Turno C', sector: 'destilaria' }
-        ],
-        labShifts: [
-          { id: 'LAB_A', title: 'Turno A', sector: 'laboratorio_industria' },
-          { id: 'LAB_B', title: 'Turno B', sector: 'laboratorio_industria' },
-          { id: 'LAB_C', title: 'Turno C', sector: 'laboratorio_industria' }
-        ],
-        admShifts: [
-          { id: 'ADM', title: 'Administrativo', sector: 'administrativo', icon: ShieldCheck }
-        ]
-      };
-    }
-  };
+  const productionShifts = [
+    { id: 'ADM', title: 'Administrativo' },
+    { id: 'A', title: 'Turno A' },
+    { id: 'B', title: 'Turno B' },
+    { id: 'C', title: 'Turno C' }
+  ];
 
-  const { productionShifts, labShifts, admShifts } = getShiftsConfig();
+  const labShifts = [
+    { id: 'LAB_A', title: 'Turno A' },
+    { id: 'LAB_B', title: 'Turno B' },
+    { id: 'LAB_C', title: 'Turno C' }
+  ];
 
   const getShiftTitle = (id: string) => {
-    const all = [...productionShifts, ...labShifts, ...admShifts];
+    const all = [...productionShifts, ...labShifts];
     return all.find(s => s.id === id)?.title || id;
   };
 
@@ -345,46 +316,23 @@ export default function TurnosPage() {
         <header className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
             <h1 className="text-4xl font-black text-white tracking-tighter uppercase italic">
-              Escala de Turnos
+              Produção
             </h1>
-            <p className="text-white/40 font-bold text-xs uppercase tracking-[0.2em] mt-1">BIODIESEL | INDÚSTRIA</p>
+            <p className="text-white/40 font-bold text-xs uppercase tracking-[0.2em] mt-1">Mapeamento de Turnos</p>
           </div>
           
-          {/* Seletor de Área */}
           <div className="bg-[#1a1c20] p-1.5 rounded-2xl border border-white/5 flex gap-1">
-            <button
-              onClick={() => setActiveArea('biodiesel')}
-              className={cn(
-                "px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2",
-                activeArea === 'biodiesel' 
-                  ? "bg-blue-600 text-white" 
-                  : "text-white/40 hover:text-white/80"
-              )}
-            >
-              <Factory className="w-3 h-3" />
-              BIODIESEL
-            </button>
-            <button
-              onClick={() => setActiveArea('industria')}
-              className={cn(
-                "px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2",
-                activeArea === 'industria' 
-                  ? "bg-blue-600 text-white" 
-                  : "text-white/40 hover:text-white/80"
-              )}
-            >
-              <ShieldCheck className="w-3 h-3" />
-              INDÚSTRIA
-            </button>
+            <div className="px-4 py-2 bg-blue-600 rounded-xl">
+              <span className="text-[10px] font-black text-white uppercase tracking-widest">Produção</span>
+            </div>
           </div>
         </header>
 
         <div className="flex flex-col xl:flex-row gap-8">
-          {/* Main Production Section */}
           <div className="flex-1 space-y-8">
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
               {productionShifts.map((shift) => {
-                const { levels, count } = getShiftHierarchy(shift.id, shift.sector);
+                const { levels, count } = getShiftHierarchy(shift.id, 'produção');
                 return (
                   <motion.div
                     key={shift.id}
@@ -427,22 +375,20 @@ export default function TurnosPage() {
             </div>
           </div>
 
-          {/* Right Sidebar - Laboratório e Carregamento */}
           <div className="w-full xl:w-96 space-y-6">
-            {/* Laboratório */}
             <div className="bg-[#1a1c20] border border-white/5 rounded-[2.5rem] p-6 shadow-2xl">
               <div className="flex items-center gap-3 mb-6">
                 <div className="w-8 h-8 bg-purple-600/10 rounded-lg flex items-center justify-center">
-                  <FlaskConical className="w-4 h-4 text-purple-500" />
+                  <ShieldCheck className="w-4 h-4 text-purple-500" />
                 </div>
                 <h2 className="text-lg font-black text-white uppercase tracking-tight italic">
-                  Laboratório
+                  Turnos <span className="text-purple-500">Laboratório</span>
                 </h2>
               </div>
               
               <div className="space-y-4">
                 {labShifts.map((shift) => {
-                  const { levels, count } = getShiftHierarchy(shift.id, shift.sector);
+                  const { levels, count } = getShiftHierarchy(shift.id, 'laboratório');
                   return (
                     <motion.div
                       key={shift.id}
@@ -481,63 +427,15 @@ export default function TurnosPage() {
               </div>
             </div>
 
-            {/* Carregamento / ADM */}
-            <div className="bg-[#1a1c20] border border-white/5 rounded-[2.5rem] p-6 shadow-2xl">
-              <div className="flex items-center gap-3 mb-6">
-                <div className="w-8 h-8 bg-green-600/10 rounded-lg flex items-center justify-center">
-                  <Truck className="w-4 h-4 text-green-500" />
-                </div>
-                <h2 className="text-lg font-black text-white uppercase tracking-tight italic">
-                  Carregamento
-                </h2>
-              </div>
-              
-              <div className="space-y-4">
-                {admShifts.map((shift) => {
-                  const Icon = shift.icon;
-                  const { levels, count } = getShiftHierarchy(shift.id, shift.sector);
-                  return (
-                    <motion.div
-                      key={shift.id}
-                      onClick={() => setExpandedShift(shift.id)}
-                      className="bg-black/40 border border-white/5 rounded-2xl p-4 cursor-pointer hover:border-green-600/40 transition-all group"
-                    >
-                      <div className="flex items-center justify-between mb-4">
-                        <span className="text-xs font-black text-white uppercase tracking-widest">{shift.title}</span>
-                        <span className="text-[9px] font-black text-green-500 bg-green-600/10 px-2 py-1 rounded-full uppercase">
-                          {count} Membros
-                        </span>
-                      </div>
-                      
-                      <div className="flex -space-x-2 overflow-hidden">
-                        {levels.flatMap(l => l.members).slice(0, 5).map(m => (
-                          <div key={m.id} className="w-8 h-8 rounded-lg bg-zinc-800 border-2 border-[#1a1c20] flex items-center justify-center text-[10px] font-black text-green-500 overflow-hidden">
-                            {m.image ? (
-                              <Image src={m.image} alt="" width={32} height={32} className="object-cover" referrerPolicy="no-referrer" />
-                            ) : (
-                              m.name?.charAt(0)
-                            )}
-                          </div>
-                        ))}
-                        {count > 5 && (
-                          <div className="w-8 h-8 rounded-lg bg-zinc-800 border-2 border-[#1a1c20] flex items-center justify-center text-[8px] font-black text-white/40">
-                            +{count - 4}
-                          </div>
-                        )}
-                        {count === 0 && (
-                          <span className="text-[10px] text-white/20 font-bold uppercase tracking-widest">Vazio</span>
-                        )}
-                      </div>
-                    </motion.div>
-                  );
-                })}
-              </div>
+            <div className="bg-blue-600/5 border border-blue-600/10 rounded-[2.5rem] p-8">
+              <p className="text-[10px] text-blue-500/60 font-black uppercase tracking-[0.2em] leading-relaxed">
+                As escalas são filtradas automaticamente por setor. Membros de produção não aparecem no laboratório e vice-versa.
+              </p>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Fullscreen Modal */}
       <AnimatePresence>
         {expandedShift && (
           <motion.div
@@ -574,7 +472,7 @@ export default function TurnosPage() {
 
             <div className="flex-1 overflow-auto custom-scrollbar flex flex-col items-center p-20 bg-black/20 rounded-[4rem] border border-white/5 shadow-inner">
               <div className="min-w-max flex flex-col items-center gap-24 relative">
-                {getShiftHierarchy(expandedShift, expandedShift.startsWith('LAB_') ? 'laboratório' : (expandedShift === 'ADM' ? 'carregamento' : 'produção')).levels.map((level, idx, allLevels) => (
+                {getShiftHierarchy(expandedShift, expandedShift.startsWith('LAB_') ? 'laboratório' : 'produção').levels.map((level, idx, allLevels) => (
                   <div key={level.rank} className="flex flex-col items-center relative w-full">
                     {idx < allLevels.length - 1 && (
                       <div className="absolute top-full left-1/2 w-px h-24 bg-gradient-to-b from-blue-600/50 to-transparent -translate-x-1/2" />
@@ -606,7 +504,6 @@ export default function TurnosPage() {
         )}
       </AnimatePresence>
 
-      {/* Modal de Busca */}
       <AnimatePresence>
         {isAddingMember && (
           <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
@@ -657,7 +554,6 @@ export default function TurnosPage() {
                         <div>
                           <div className="font-bold text-white text-base">{member.name}</div>
                           <div className="text-[10px] text-white/40 uppercase font-black tracking-widest mt-0.5">{member.role}</div>
-                          <div className="text-[9px] text-white/30 uppercase tracking-wider mt-0.5">{member.setor}</div>
                           {member.shift ? (
                             <div className="flex items-center gap-2 text-[9px] font-black text-orange-500 bg-orange-500/10 px-2 py-0.5 rounded mt-1 uppercase w-fit">
                               <Clock className="w-2.5 h-2.5" />
