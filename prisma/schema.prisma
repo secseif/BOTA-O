@@ -199,30 +199,31 @@ model SystemConfig {
   key   String @unique
   value Json
 }
-// Adicione este enum antes do model Routine
+model Routine {
+  id            String        @id @default(cuid())
+  title         String
+  description   String?       // 🔥 ADICIONAR
+  setor         String?       // 🔥 ADICIONAR
+  frequency     Frequency     @default(DAILY)
+  interval      Int           @default(1)  // 🔥 ADICIONAR
+  responsibleId String
+  responsible   User          @relation(fields: [responsibleId], references: [id])
+  organizationId String?      // 🔥 ADICIONAR
+  organization  Organization? @relation(fields: [organizationId], references: [id])
+  items         ChecklistItem[]
+  status        RoutineStatus @default(ACTIVE)  // 🔥 ADICIONAR
+  lastNotifiedAt DateTime?     // 🔥 ADICIONAR
+  nextExecutionAt DateTime?    // 🔥 ADICIONAR
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+}
+
+// 🔥 ADICIONAR ESTE ENUM
 enum RoutineStatus {
   ACTIVE
   PAUSED
   COMPLETED
   ARCHIVED
-}
-model Routine {
-  id            String        @id @default(cuid())
-  title         String
-  description   String?
-  setor         String?
-  frequency     Frequency     @default(DAILY)
-  interval      Int           @default(1)
-  responsibleId String
-  responsible   User          @relation(fields: [responsibleId], references: [id])
-  organizationId String?
-  organization  Organization? @relation(fields: [organizationId], references: [id])
-  items         ChecklistItem[]
-  status        RoutineStatus @default(ACTIVE)
-  lastNotifiedAt DateTime?
-  nextExecutionAt DateTime?
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
 }
 
 
