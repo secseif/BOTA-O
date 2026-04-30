@@ -48,13 +48,9 @@ enum Status {
 
 enum Frequency {
   HOURLY
-  EVERY_2H
-  EVERY_3H
-  EVERY_4H
   DAILY
   WEEKLY
   MONTHLY
-  QUARTERLY
   YEARLY
 }
 
@@ -203,19 +199,32 @@ model SystemConfig {
   key   String @unique
   value Json
 }
-
-model Routine {
-  id            String      @id @default(cuid())
-  title         String
-  frequency     Frequency   @default(DAILY)
-  responsibleId String
-  responsible   User        @relation(fields: [responsibleId], references: [id])
-  
-  items         ChecklistItem[]
-  
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
+// Adicione este enum antes do model Routine
+enum RoutineStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+  ARCHIVED
 }
+model Routine {
+  id            String        @id @default(cuid())
+  title         String
+  description   String?
+  setor         String?
+  frequency     Frequency     @default(DAILY)
+  interval      Int           @default(1)
+  responsibleId String
+  responsible   User          @relation(fields: [responsibleId], references: [id])
+  organizationId String?
+  organization  Organization? @relation(fields: [organizationId], references: [id])
+  items         ChecklistItem[]
+  status        RoutineStatus @default(ACTIVE)
+  lastNotifiedAt DateTime?
+  nextExecutionAt DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+}
+
 
 model ChecklistItem {
   id          String   @id @default(cuid())
