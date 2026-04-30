@@ -165,7 +165,7 @@ model ActionPlan {
   what        String
   why         String
   where       String
-  when        DateTime
+  when        DateTime?    @default(now()) 
   how         String
   category    String?     @default("Geral")
   prioritySLA PrioritySLA @default(MEDIO_15D)
@@ -173,12 +173,11 @@ model ActionPlan {
   difficulty  String?     @default("media")
   priority    String?     @default("media")
   risk        String?     @default("adequacao")
+ whoId       String? 
+who         User?        @relation("Responsible", fields: [whoId], references: [id])
 
-whoId    String?   // adicionar ?
-who      User?     @relation("Responsible", fields: [whoId], references: [id])
-
-leaderId String?   // adicionar ?
-leader   User?     @relation("Leader", fields: [leaderId], references: [id])
+leaderId    String?                       // Adicione o ? aqui
+  leader      User?        @relation("Leader", fields: [leaderId], references: [id])
   
   teamId      String?
   team        Team?       @relation(fields: [teamId], references: [id])
