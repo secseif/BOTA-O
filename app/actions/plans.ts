@@ -5,6 +5,7 @@ import { auth } from '@/lib/auth'
 import { revalidatePath } from 'next/cache'
 import { getLoggedBadgeUser } from './auth'
 import { triggerPusherUpdate } from '@/lib/pusher-server'
+import { supabase } from '@/lib/supabase'
 import { getNextActionCode } from '@/lib/action-codes'
 
 async function getCurrentUser() {
