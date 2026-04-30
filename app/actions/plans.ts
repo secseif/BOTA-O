@@ -33,22 +33,22 @@ export async function getActionPlans() {
       : 'cmnenuh3z0000s6at7vf62i7b'
 
     return await prisma.actionPlan.findMany({
-      where: {
-        organizationId  // ← agora sempre tem valor
-      },
-      orderBy: { createdAt: 'desc' },
-      include: {
-        who: {
-          select: { name: true, image: true }
-        },
-        team: {
-          select: { name: true }
-        },
-        leader: {
-          select: { name: true }
-        }
-      }
-    })
+  where: {
+    organizationId
+  },
+  orderBy: { createdAt: 'desc' },
+  include: {
+    who: {
+      select: { name: true, image: true }
+    },
+    team: {
+      select: { name: true }
+    },
+    leader: {
+      select: { name: true }
+    }
+  }
+})
   } catch (error) {
     console.error('Error fetching plans:', error)
     return []
