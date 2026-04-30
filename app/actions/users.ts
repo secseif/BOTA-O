@@ -64,7 +64,8 @@ export async function getResponsibles() {
         team: true,
         badgeNumber: true,
         isManagement: true,
-        admissionDate: true
+        admissionDate: true,
+        area: true
       },
       orderBy: { name: 'asc' }
     })
