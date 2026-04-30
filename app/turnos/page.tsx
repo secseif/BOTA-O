@@ -28,32 +28,38 @@ const ROLE_RANK: Record<string, number> = {
   'AUXILIAR_LABORATORIO': 16
 };
 
-// SIMPLIFICADO - Mapeamento direto sem formatação complexa
-const getRankKey = (role: string | undefined) => {
-  if (!role) return 'AUXILIAR_OPERACAO';
+// Detecção precisa de cargo
+const getRankKey = (role: any) => {
+  const r = (String(role || '')).toUpperCase().replace(/_/g, ' ');
   
-  // Mapeamento direto e simples
-  const rankMap: Record<string, string> = {
-    'ADMIN': 'ADMIN',
-    'DIRETOR': 'DIRETOR',
-    'GERENTE': 'GERENTE',
-    'SUPERVISOR': 'SUPERVISOR',
-    'COORDENADOR': 'COORDENADOR',
-    'COORDENACAO': 'COORDENADOR',
-    'ANALISTA': 'ANALISTA',
-    'LIDER': 'LIDER',
-    'OPERADOR_III': 'OPERADOR_III',
-    'OPERADOR_II': 'OPERADOR_II',
-    'OPERADOR_I': 'OPERADOR_I',
-    'TECNICO_QUIMICO': 'TECNICO_QUIMICO',
-    'LABORATORISTA_III': 'LABORATORISTA_III',
-    'LABORATORISTA_II': 'LABORATORISTA_II',
-    'LABORATORISTA_I': 'LABORATORISTA_I',
-    'AUXILIAR_OPERACAO': 'AUXILIAR_OPERACAO',
-    'AUXILIAR_LABORATORIO': 'AUXILIAR_LABORATORIO'
-  };
+  const mappings = [
+    { pattern: 'DIRETOR', key: 'DIRETOR' },
+    { pattern: 'GERENTE', key: 'GERENTE' },
+    { pattern: 'SUPERVISOR', key: 'SUPERVISOR' },
+    { pattern: 'COORDENADOR', key: 'COORDENADOR' },
+    { pattern: 'LIDER', key: 'LIDER' },
+    { pattern: 'LÍDER', key: 'LIDER' },
+    { pattern: 'ANALISTA', key: 'ANALISTA' },
+    { pattern: 'OPERADOR III', key: 'OPERADOR_III' },
+    { pattern: 'OPERADOR II', key: 'OPERADOR_II' },
+    { pattern: 'OPERADOR I', key: 'OPERADOR_I' },
+    { pattern: 'TECNICO QUIMICO', key: 'TECNICO_QUIMICO' },
+    { pattern: 'TECNICO', key: 'TECNICO_QUIMICO' },
+    { pattern: 'TÉCNICO', key: 'TECNICO_QUIMICO' },
+    { pattern: 'LABORATORISTA III', key: 'LABORATORISTA_III' },
+    { pattern: 'LABORATORISTA II', key: 'LABORATORISTA_II' },
+    { pattern: 'LABORATORISTA I', key: 'LABORATORISTA_I' },
+    { pattern: 'AUXILIAR LABORATORIO', key: 'AUXILIAR_LABORATORIO' },
+    { pattern: 'AUXILIAR OPERACAO', key: 'AUXILIAR_OPERACAO' },
+  ];
   
-  return rankMap[role] || role;
+  for (const mapping of mappings) {
+    if (r.includes(mapping.pattern)) {
+      return mapping.key;
+    }
+  }
+  
+  return 'AUXILIAR_OPERACAO';
 };
 
 interface OrganogramNodeProps {
@@ -184,22 +190,26 @@ export default function TurnosPage() {
     return () => { mounted = false; };
   }, []);
 
-  // Função getShiftHierarchy CORRIGIDA - REMOVIDO O FILTRO DE SETOR QUE EXCLUÍA MEMBROS
+  // Função getShiftHierarchy CORRIGIDA
   const getShiftHierarchy = useCallback((shift: string | null, sectorFilter: string) => {
     if (!shift) return { levels: [], count: 0 };
     
     const baseShift = shift.startsWith('LAB_') ? shift.replace('LAB_', '') : shift;
     
-    // FILTRO SIMPLIFICADO - SÓ POR TURNO, NÃO POR SETOR
     const members = team.filter(m => {
       if (!m) return false;
       
       const mShift = m.shift || '';
+      const mSetor = (m.setor || '').toLowerCase();
+      const sFilter = sectorFilter.toLowerCase();
       
-      // CORREÇÃO: Não filtrar por setor, apenas por turno
+      // Se o membro não tem setor definido, NÃO incluir
+      if (!m.setor || m.setor.trim() === '') return false;
+      
       const shiftMatches = mShift === shift || mShift === baseShift;
+      const sectorMatches = mSetor.includes(sFilter);
       
-      return shiftMatches;
+      return shiftMatches && sectorMatches;
     });
     
     if (members.length === 0) return { levels: [], count: 0 };
