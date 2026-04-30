@@ -210,20 +210,20 @@ const getShiftHierarchy = (shift: string | null, sectorFilter: string) => {
     if (!m) return false;
     
     const mShift = m.shift || '';
-    const mSetor = (m.setor || 'produção').toLowerCase(); // Valor padrão
+    const mSetor = (m.setor || '').toLowerCase();
     const sFilter = sectorFilter.toLowerCase();
     
-    // Correspondência pelo turno
-    const shiftMatches = mShift === shift || mShift === baseShift;
+    // CORREÇÃO: Se o membro não tem setor definido, NÃO incluir automaticamente
+    if (!m.setor || m.setor.trim() === '') return false;
     
-    // Correspondência pelo setor
+    const shiftMatches = mShift === shift || mShift === baseShift;
     const sectorMatches = mSetor.includes(sFilter);
     
-    // Se o membro não tem setor definido, assume como do setor atual
-    const hasNoSector = !m.setor || m.setor.trim() === '';
-    
-    return shiftMatches && (sectorMatches || hasNoSector);
+    return shiftMatches && sectorMatches;
   });
+  
+  // ... resto da função igual
+}
   
   // Resto da função permanece igual...
   if (members.length === 0) return { levels: [], count: 0 };
