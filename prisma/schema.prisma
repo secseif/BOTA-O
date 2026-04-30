@@ -6,7 +6,7 @@ datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
-  schemas  = ["public", "auth"]   // ← Só diz ao Prisma: "olhe também no schema auth"
+
 }
 enum Role {
   ADMIN                  
