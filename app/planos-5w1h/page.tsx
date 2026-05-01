@@ -80,35 +80,37 @@ export default function ActionPlansPage() {
     difficulty: 'media', risk: 'adequacao'
   });
 
-  const loadData = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const [plansData, teamData, responsiblesData] = await Promise.all([
-        getActionPlans(),
-        getAllTeamMembers(),
-        getResponsibles()
-      ]);
-      
-      setPlans(plansData);
-      setTeam(teamData);
-      setResponsibles(responsiblesData);
-    } catch (error) {
-      console.error('Error loading data:', error);
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+  // Mude a linha 83 para aceitar um parâmetro 'silent'
+const loadData = useCallback(async (silent = false) => {
+  if (!silent) setIsLoading(true); // SÓ ativa o loading se NÃO for silent
+  
+  try {
+    const [plansData, teamData, responsiblesData] = await Promise.all([
+      getActionPlans(),
+      getAllTeamMembers(),
+      getResponsibles()
+    ]);
+    
+    setPlans(plansData);
+    setTeam(teamData);
+    setResponsibles(responsiblesData);
+  } catch (error) {
+    console.error('Error loading data:', error);
+  } finally {
+    if (!silent) setIsLoading(false); // SÓ desativa se NÃO for silent
+  }
+}, []);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
 
-  // Listen for real-time updates
-  usePusher('main-updates', 'new-action', () => loadData(silent = false))
-  usePusher('main-updates', 'action-updated', () => loadData(silent = false))
-  usePusher('main-updates', 'action-deleted', () => loadData(silent = false))
- usePusher('main-updates', 'action-updated-by-code', () => loadData(silent = false))
-
+  // No bloco de real-time updates (por volta da linha 107), mude para:
+usePusher('main-updates', 'new-action', () => loadData(true))
+usePusher('main-updates', 'action-updated', () => loadData(true))
+usePusher('main-updates', 'action-deleted', () => loadData(true))
+usePusher('main-updates', 'action-updated-by-code', () => loadData(true))
+  
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
       setAttachments(prev => [...prev, ...Array.from(e.target.files!)]);
