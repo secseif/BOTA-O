@@ -107,6 +107,7 @@ export default function ActionPlansPage() {
   usePusher('main-updates', 'new-action', () => loadData())
   usePusher('main-updates', 'action-updated', () => loadData())
   usePusher('main-updates', 'action-deleted', () => loadData())
+ usePusher('main-updates', 'action-updated-by-code', () => loadData())
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
