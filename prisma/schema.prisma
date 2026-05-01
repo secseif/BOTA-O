@@ -36,6 +36,8 @@ model ActionPlan {
   budget    String?
   createdAt DateTime @default(now()) @map("createdAt")
   updatedAt DateTime @updatedAt @map("updatedAt")
+  reminder  string?
+  budget    string?
 
   @@map("ActionPlan")
 }
