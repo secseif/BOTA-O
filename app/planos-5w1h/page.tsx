@@ -57,19 +57,27 @@ export default function ActionPlansPage() {
     EM_ANDAMENTO: { label: 'Em Andamento', color: 'bg-surface-container-highest animate-pulse' },
     CONCLUIDA: { label: 'Concluída', color: 'bg-tertiary-container/20 text-tertiary' },
     CANCELADA: { label: 'Cancelada', color: 'bg-error-container/20 text-error opacity-50' },
-  
-    // AGUARDANDO_LIBERACAO: { label: 'Aguardando Liberação', color: 'bg-orange-500/20 text-orange-400' },
-    // AGUARDANDO_OS: { label: 'Aguardando OS', color: 'bg-orange-500/20 text-orange-400' },
   };
 
+  // ✅ OPTIMISTIC UPDATE: muda o status na tela instantaneamente,
+  // sem loader, sem recarregar a lista inteira.
   const handleStatusUpdate = (planId: string, newStatus: string) => {
+    // 1. Atualiza o estado local na hora (o usuário vê a mudança imediatamente)
+    setPlans(prev =>
+      prev.map(p => p.id === planId ? { ...p, status: newStatus } : p)
+    );
+    setStatusMenuOpen(null);
+
+    // 2. Salva no banco em background (sem afetar a UI)
     startTransition(async () => {
       try {
         await updateActionPlan(planId, { status: newStatus });
-        await loadData();
-        setStatusMenuOpen(null);
+        // Não precisa chamar loadData() aqui — o Pusher vai avisar os outros
+        // usuários, e o silent refresh cuidará da sincronia
       } catch (error) {
         console.error('Error updating status:', error);
+        // 3. Se falhar, reverte o estado local para o valor anterior
+        await loadData(true);
       }
     });
   };
@@ -80,37 +88,37 @@ export default function ActionPlansPage() {
     difficulty: 'media', risk: 'adequacao'
   });
 
-  // Mude a linha 83 para aceitar um parâmetro 'silent'
-const loadData = useCallback(async (silent = false) => {
-  if (!silent) setIsLoading(true); // SÓ ativa o loading se NÃO for silent
-  
-  try {
-    const [plansData, teamData, responsiblesData] = await Promise.all([
-      getActionPlans(),
-      getAllTeamMembers(),
-      getResponsibles()
-    ]);
-    
-    setPlans(plansData);
-    setTeam(teamData);
-    setResponsibles(responsiblesData);
-  } catch (error) {
-    console.error('Error loading data:', error);
-  } finally {
-    if (!silent) setIsLoading(false); // SÓ desativa se NÃO for silent
-  }
-}, []);
+  // ✅ silent=true → busca dados no banco SEM ativar o loader (tela não pisca)
+  // silent=false → comportamento normal com loader (só no carregamento inicial)
+  const loadData = useCallback(async (silent = false) => {
+    if (!silent) setIsLoading(true);
+    try {
+      const [plansData, teamData, responsiblesData] = await Promise.all([
+        getActionPlans(),
+        getAllTeamMembers(),
+        getResponsibles()
+      ]);
+      setPlans(plansData);
+      setTeam(teamData);
+      setResponsibles(responsiblesData);
+    } catch (error) {
+      console.error('Error loading data:', error);
+    } finally {
+      if (!silent) setIsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    loadData();
+    loadData(); // Primeiro carregamento: com loader (silent = false por padrão)
   }, [loadData]);
 
-  // No bloco de real-time updates (por volta da linha 107), mude para:
-usePusher('main-updates', 'new-action', () => loadData(true))
-usePusher('main-updates', 'action-updated', () => loadData(true))
-usePusher('main-updates', 'action-deleted', () => loadData(true))
-usePusher('main-updates', 'action-updated-by-code', () => loadData(true))
-  
+  // ✅ Pusher com silent=true: recebe atualizações em tempo real
+  // sem apagar a tela ou mostrar o spinner
+  usePusher('main-updates', 'new-action',            () => loadData(true))
+  usePusher('main-updates', 'action-updated',        () => loadData(true))
+  usePusher('main-updates', 'action-deleted',        () => loadData(true))
+  usePusher('main-updates', 'action-updated-by-code',() => loadData(true))
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
       setAttachments(prev => [...prev, ...Array.from(e.target.files!)]);
@@ -141,7 +149,8 @@ usePusher('main-updates', 'action-updated-by-code', () => loadData(true))
             participants: selectedParticipants
           });
         }
-        await loadData();
+        // Após salvar pelo modal, recarrega silenciosamente
+        await loadData(true);
         closeModal();
       } catch (error) {
         console.error('Error saving plan:', error);
@@ -165,7 +174,7 @@ usePusher('main-updates', 'action-updated-by-code', () => loadData(true))
     setEditingPlan(plan);
     setFormData(plan);
     setSelectedParticipants(plan.participants || []);
-    setAttachments([]); // In a real app, we'd load existing attachments
+    setAttachments([]);
     setIsModalOpen(true);
   };
 
@@ -176,12 +185,16 @@ usePusher('main-updates', 'action-updated-by-code', () => loadData(true))
 
   const handleDeletePlan = (id: string) => {
     if (confirm('Tem certeza que deseja excluir este plano?')) {
+      // ✅ Optimistic delete: remove da lista na hora
+      setPlans(prev => prev.filter(p => p.id !== id));
+      
       startTransition(async () => {
         try {
           await deleteActionPlan(id);
-          await loadData();
         } catch (error) {
           console.error('Error deleting plan:', error);
+          // Reverte se falhar
+          await loadData(true);
         }
       });
     }
@@ -193,7 +206,6 @@ usePusher('main-updates', 'action-updated-by-code', () => loadData(true))
     
     if (!matchesSearch) return false;
 
-    // Status filter
     if (filterStatus !== 'TODOS' && filterStatus !== 'DATA_CRIACAO') {
       if (filterStatus === 'ATRASADA') {
         const isLogicallyAtrasada = p.status !== 'CONCLUIDA' && p.when && new Date(p.when) < new Date();
@@ -203,13 +215,9 @@ usePusher('main-updates', 'action-updated-by-code', () => loadData(true))
       }
     }
 
-    // Priority filter
     if (filterPriority !== 'TODOS' && p.priority !== filterPriority) return false;
-
-    // Responsible filter
     if (filterResponsible !== 'TODOS' && p.whoId !== filterResponsible) return false;
 
-    // Date filter
     if (filterDate) {
       const planDate = p.when ? new Date(p.when).toISOString().split('T')[0] : '';
       if (planDate !== filterDate) return false;
@@ -228,7 +236,6 @@ usePusher('main-updates', 'action-updated-by-code', () => loadData(true))
       if (isAAtrasado && !isBAtrasado) return -1;
       if (!isAAtrasado && isBAtrasado) return 1;
       
-      // If both same category, newest creation first
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     }
 
@@ -427,30 +434,30 @@ usePusher('main-updates', 'action-updated-by-code', () => loadData(true))
                           )}
                         </div>
                       </td>
-                    <td className="px-6 py-5">
-                      <div className="flex items-center gap-2">
-                        <div className="relative w-7 h-7 rounded-full bg-surface-container-highest flex items-center justify-center text-[10px] font-bold text-primary overflow-hidden shrink-0">
-                          {plan.who?.image ? (
-                            <Image 
-                              src={plan.who.image} 
-                              alt="" 
-                              width={28}
-                              height={28}
-                              className="w-full h-full object-cover" 
-                              referrerPolicy="no-referrer" 
-                            />
-                          ) : (
-                            plan.who?.name?.charAt(0) || '?'
-                          )}
+                      <td className="px-6 py-5">
+                        <div className="flex items-center gap-2">
+                          <div className="relative w-7 h-7 rounded-full bg-surface-container-highest flex items-center justify-center text-[10px] font-bold text-primary overflow-hidden shrink-0">
+                            {plan.who?.image ? (
+                              <Image 
+                                src={plan.who.image} 
+                                alt="" 
+                                width={28}
+                                height={28}
+                                className="w-full h-full object-cover" 
+                                referrerPolicy="no-referrer" 
+                              />
+                            ) : (
+                              plan.who?.name?.charAt(0) || '?'
+                            )}
+                          </div>
+                          <span className="text-sm text-on-surface-variant">{plan.who?.name || 'Não atribuído'}</span>
                         </div>
-                        <span className="text-sm text-on-surface-variant">{plan.who?.name || 'Não atribuído'}</span>
-                      </div>
-                    </td>
-                    <td className="px-6 py-5">
-                      <span className="text-sm font-mono text-on-surface-variant">
-                        {plan.when ? <FormattedDate date={plan.when} /> : '-'}
-                      </span>
-                    </td>
+                      </td>
+                      <td className="px-6 py-5">
+                        <span className="text-sm font-mono text-on-surface-variant">
+                          {plan.when ? <FormattedDate date={plan.when} /> : '-'}
+                        </span>
+                      </td>
                       <td className="px-6 py-5 text-center">
                         <span className={cn(
                           "inline-flex px-2 py-1 rounded text-[10px] font-black uppercase tracking-tighter",
@@ -507,24 +514,24 @@ usePusher('main-updates', 'action-updated-by-code', () => loadData(true))
                           </>
                         )}
                       </td>
-                    <td className="px-6 py-5 text-right" onClick={(e) => e.stopPropagation()}>
-                      <div className="flex items-center justify-end gap-2">
-                        <button 
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDeletePlan(plan.id);
-                          }}
-                          disabled={isPending}
-                          className="text-on-surface-variant hover:text-error transition-colors p-2 rounded-lg hover:bg-error/10 disabled:opacity-50"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })
-            )}
+                      <td className="px-6 py-5 text-right" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-end gap-2">
+                          <button 
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeletePlan(plan.id);
+                            }}
+                            disabled={isPending}
+                            className="text-on-surface-variant hover:text-error transition-colors p-2 rounded-lg hover:bg-error/10 disabled:opacity-50"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
