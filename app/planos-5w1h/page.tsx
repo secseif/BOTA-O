@@ -61,26 +61,24 @@ export default function ActionPlansPage() {
 
   // ✅ OPTIMISTIC UPDATE: muda o status na tela instantaneamente,
   // sem loader, sem recarregar a lista inteira.
-  const handleStatusUpdate = (planId: string, newStatus: string) => {
-    // 1. Atualiza o estado local na hora (o usuário vê a mudança imediatamente)
-    setPlans(prev =>
-      prev.map(p => p.id === planId ? { ...p, status: newStatus } : p)
-    );
-    setStatusMenuOpen(null);
+ const handleStatusUpdate = (planId: string, newStatus: string) => {
+  // 1. Atualiza na tela na hora
+  setPlans(prev =>
+    prev.map(p => p.id === planId ? { ...p, status: newStatus } : p)
+  );
+  setStatusMenuOpen(null);
 
-    // 2. Salva no banco em background (sem afetar a UI)
-    startTransition(async () => {
-      try {
-        await updateActionPlan(planId, { status: newStatus });
-        // Não precisa chamar loadData() aqui — o Pusher vai avisar os outros
-        // usuários, e o silent refresh cuidará da sincronia
-      } catch (error) {
-        console.error('Error updating status:', error);
-        // 3. Se falhar, reverte o estado local para o valor anterior
-        await loadData(true);
-      }
-    });
-  };
+  // 2. Salva no banco em background
+  startTransition(async () => {
+    try {
+      await updateActionPlan(planId, { status: newStatus });
+      // SEM loadData() aqui
+    } catch (error) {
+      console.error('Error updating status:', error);
+      await loadData(true); // só reverte se falhar
+    }
+  });
+};
 
   const [formData, setFormData] = useState<any>({
     what: '', why: '', where: '', when: '', who: '', how: '',
