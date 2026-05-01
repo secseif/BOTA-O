@@ -19,7 +19,10 @@ async function getCurrentUser() {
 }
 export async function getActionPlans() {
   const userSession = await getCurrentUser()
-  if (!userSession) return []
+  if (!userSession) {
+    console.log('[PLANS] ❌ Sem sessão')
+    return []
+  }
 
   try {
     const user = await prisma.user.findUnique({
@@ -27,30 +30,27 @@ export async function getActionPlans() {
       select: { organizationId: true }
     })
 
-    // Fallback robusto igual ao que você fez no getRoutines
     const organizationId = (user?.organizationId && user.organizationId.length > 5)
       ? user.organizationId
       : 'cmnenuh3z0000s6at7vf62i7b'
 
-    return await prisma.actionPlan.findMany({
-  where: {
-    organizationId
-  },
-  orderBy: { createdAt: 'desc' },
-  include: {
-    who: {
-      select: { name: true, image: true }
-    },
-    team: {
-      select: { name: true }
-    },
-    leader: {
-      select: { name: true }
-    }
-  }
-})
+    console.log('[PLANS] orgId:', organizationId, '| userId:', userSession.id)
+
+    const plans = await prisma.actionPlan.findMany({
+      where: { organizationId },
+      orderBy: { createdAt: 'desc' },
+      include: {
+        who: { select: { name: true, image: true } },
+        team: { select: { name: true } },
+        leader: { select: { name: true } }
+      }
+    })
+
+    console.log('[PLANS] ✅ Encontrados:', plans.length)
+    return plans
+
   } catch (error) {
-    console.error('Error fetching plans:', error)
+    console.error('[PLANS] ❌ Erro:', error)
     return []
   }
 }
