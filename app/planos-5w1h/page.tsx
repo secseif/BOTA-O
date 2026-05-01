@@ -104,10 +104,10 @@ export default function ActionPlansPage() {
   }, [loadData]);
 
   // Listen for real-time updates
-  usePusher('main-updates', 'new-action', () => loadData())
-  usePusher('main-updates', 'action-updated', () => loadData())
-  usePusher('main-updates', 'action-deleted', () => loadData())
- usePusher('main-updates', 'action-updated-by-code', () => loadData())
+  usePusher('main-updates', 'new-action', () => loadData(silent = false))
+  usePusher('main-updates', 'action-updated', () => loadData(silent = false))
+  usePusher('main-updates', 'action-deleted', () => loadData(silent = false))
+ usePusher('main-updates', 'action-updated-by-code', () => loadData(silent = false))
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
