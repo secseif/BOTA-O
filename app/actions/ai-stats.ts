@@ -1,446 +1,233 @@
-// components/AIBottleneckInsights.tsx
-'use client'
+'use server'
 
-import { useState, useEffect, useCallback, useMemo } from 'react'
-import { AlertCircle, RefreshCw, TrendingUp, TrendingDown, Clock } from 'lucide-react'
-import { getAIAnalysis, type AnalysisResult, type InsightResult } from '@/app/actions/ai-insights'
+import { prisma } from '@/lib/prisma'
+import { auth }   from '@/lib/auth'
+import { getLoggedBadgeUser } from './auth'
 
-// ─── Constants ────────────────────────────────────────────────────────────────
+// ─── Types ────────────────────────────────────────────────────────────────────
 
-type TagType = InsightResult['tag']
-
-const TAG_STYLES: Record<TagType, string> = {
-  'Crítico':  'bg-red-50   text-red-700   border border-red-200   dark:bg-red-950/60   dark:text-red-300   dark:border-red-900',
-  'Atenção':  'bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-900',
-  'Padrão':   'bg-blue-50  text-blue-700  border border-blue-200  dark:bg-blue-950/60  dark:text-blue-300  dark:border-blue-900',
-  'Positivo': 'bg-green-50 text-green-700 border border-green-200 dark:bg-green-950/60 dark:text-green-300 dark:border-green-900',
+interface OrgFilter {
+  OR?: { organizationId: string | null }[]
 }
 
-const CONSTANTS = {
-  RETRY_COOLDOWN: 60,
-  AVG_DELAY_THRESHOLD: 2,
-  ANIMATION_DURATION: 700,
-} as const
-
-// ─── Sub-components ───────────────────────────────────────────────────────────
-
-function MetricSkeleton() {
-  return (
-    <div className="grid grid-cols-4 border-b border-neutral-200 dark:border-neutral-800 animate-pulse">
-      {Array.from({ length: 4 }).map((_, i) => (
-        <div key={`metric-skeleton-${i}`} className="px-5 py-4 border-r border-neutral-200 dark:border-neutral-800 last:border-r-0 space-y-2">
-          <div className="h-2 w-24 bg-neutral-200 dark:bg-neutral-700 rounded" />
-          <div className="h-6 w-16 bg-neutral-200 dark:bg-neutral-700 rounded" />
-          <div className="h-2 w-20 bg-neutral-100 dark:bg-neutral-800 rounded" />
-        </div>
-      ))}
-    </div>
-  )
+interface SampleAction {
+  what:        string | null
+  category:    string | null
+  priority:    string | null
+  responsible: string | null
+  daysLate:    number | null
 }
 
-function InsightSkeleton() {
-  return (
-    <div className="space-y-3 animate-pulse py-1">
-      {Array.from({ length: 4 }).map((_, i) => (
-        <div key={`insight-skeleton-${i}`} className="flex items-start gap-3 py-2">
-          <div className="w-5 h-5 rounded bg-neutral-200 dark:bg-neutral-700 shrink-0" />
-          <div className="flex-1 space-y-1.5">
-            <div className="h-2.5 bg-neutral-200 dark:bg-neutral-700 rounded w-full" />
-            <div className="h-2.5 bg-neutral-100 dark:bg-neutral-800 rounded w-3/4" />
-          </div>
-        </div>
-      ))}
-    </div>
-  )
+interface AtRiskSample {
+  what:     string | null
+  category: string | null
 }
 
-interface MetricCardProps {
-  label: string
-  value: string | number
-  delta: string
-  isBad: boolean
+export interface BottleneckData {
+  // Métricas principais
+  totalOverdue:    number
+  completionRate:  number
+  criticalShift:   string | null
+  avgDelay:        string
+  atRiskCount:     number
+  overloadedUsers: number
+
+  // Agrupamentos
+  byShift:       Record<string, number>
+  byCategory:    Record<string, number>
+  categoryTrend: Record<string, number>
+
+  // Amostras para a IA
+  sampleActions:  SampleAction[]
+  atRiskSamples:  AtRiskSample[]
 }
 
-function MetricCard({ label, value, delta, isBad }: MetricCardProps) {
-  return (
-    <div className="px-5 py-4 border-r border-neutral-200 dark:border-neutral-800 last:border-r-0">
-      <p className="text-[10px] uppercase tracking-widest font-medium text-neutral-400 mb-1.5">
-        {label}
-      </p>
-      <p className="text-xl font-medium text-neutral-900 dark:text-white font-mono">
-        {value}
-      </p>
-      <p className={`text-[10px] mt-1 ${isBad ? 'text-red-500' : 'text-green-600'}`}>
-        {delta}
-      </p>
-    </div>
-  )
-}
+// ─── Helpers ─────────────────────────────────────────────────────────────────
 
-// ─── Error Boundary Component (functional version) ───────────────────────────
-
-interface ErrorState {
-  hasError: boolean
-  error?: Error
-}
-
-function useErrorBoundary() {
-  const [errorState, setErrorState] = useState<ErrorState>({ hasError: false })
-
-  const handleError = useCallback((error: Error) => {
-    console.error('Component Error:', error)
-    setErrorState({ hasError: true, error })
-  }, [])
-
-  const resetError = useCallback(() => {
-    setErrorState({ hasError: false, error: undefined })
-  }, [])
-
-  return { errorState, handleError, resetError }
-}
-
-// ─── Main component ───────────────────────────────────────────────────────────
-
-export function AIBottleneckInsights() {
-  const [result, setResult] = useState<AnalysisResult | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [retryIn, setRetryIn] = useState<number>(0)
-  const [lastUpdated, setLastUpdated] = useState<string>('')
-  const { errorState, handleError, resetError } = useErrorBoundary()
-
-  // Memoized metric cards for performance
-  const metricCards = useMemo(() => {
-    const m = result?.metrics
-    if (!m) return []
-
-    return [
-      {
-        id: 'overdue-actions',
-        label: 'Ações atrasadas',
-        value: m.totalOverdue,
-        delta: 'Total não concluídas',
-        isBad: m.totalOverdue > 0,
-      },
-      {
-        id: 'completion-rate',
-        label: 'Taxa de conclusão',
-        value: `${m.completionRate}%`,
-        delta: m.gapVsTarget >= 0
-          ? `+${m.gapVsTarget}pp vs. meta`
-          : `${m.gapVsTarget}pp vs. meta`,
-        isBad: m.gapVsTarget < 0,
-      },
-      {
-        id: 'risk-48h',
-        label: 'Risco (próx. 48h)',
-        value: m.atRiskCount,
-        delta: m.atRiskCount > 0 ? 'Vencem em breve' : 'Nenhuma crítica',
-        isBad: m.atRiskCount > 0,
-      },
-      {
-        id: 'avg-delay',
-        label: 'Prazo médio excedido',
-        value: `${m.avgDelay}d`,
-        delta: `${m.overloadedUsers} usuário(s) sobrecarregado(s)`,
-        isBad: parseFloat(m.avgDelay) > CONSTANTS.AVG_DELAY_THRESHOLD,
-      },
-    ]
-  }, [result?.metrics])
-
-  // Countdown para retry automático após 429
-  useEffect(() => {
-    if (retryIn <= 0) return
-    const timer = setTimeout(() => setRetryIn(s => s - 1), 1000)
-    return () => clearTimeout(timer)
-  }, [retryIn])
-
-  const analyze = useCallback(async () => {
-    if (retryIn > 0) return
-    
-    try {
-      setIsLoading(true)
-      setError(null)
-      resetError() // Reset error boundary state
-      
-      const data = await getAIAnalysis()
-      setResult(data)
-      setLastUpdated(
-        new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-      )
-    } catch (err: unknown) {
-      if (err instanceof Error) {
-        if (err.message.startsWith('RATE_LIMITED:')) {
-          const secs = parseInt(err.message.split(':')[1]) || CONSTANTS.RETRY_COOLDOWN
-          setRetryIn(secs)
-          setError(`Limite de requisições atingido. Tentando novamente em ${secs}s.`)
-        } else {
-          setError('Não foi possível gerar a análise. Tente novamente.')
-          handleError(err)
-        }
-      }
-    } finally {
-      setIsLoading(false)
-    }
-  }, [retryIn, resetError, handleError])
-
-  useEffect(() => {
-    if (retryIn === 1) analyze()
-  }, [retryIn, analyze])
-
-  // Initial load
-  useEffect(() => {
-    analyze()
-  }, [analyze])
-
-  // Handler para filtros via eventos customizados
-  const handleFilter = useCallback((event: CustomEvent) => {
-    const { shift, view } = event.detail
-    console.log('Filter triggered:', { shift, view })
-  }, [])
-
-  // Setup e cleanup de event listeners
-  useEffect(() => {
-    window.addEventListener('bottleneck:filter', handleFilter as EventListener)
-    return () => {
-      window.removeEventListener('bottleneck:filter', handleFilter as EventListener)
-    }
-  }, [handleFilter])
-
-  // Show error boundary UI if there's an unhandled error
-  if (errorState.hasError) {
-    return (
-      <div className="bg-white dark:bg-neutral-900 border border-red-200 dark:border-red-900 rounded-xl p-6 text-center">
-        <AlertCircle className="w-8 h-8 text-red-500 mx-auto mb-3" />
-        <p className="text-sm text-red-600 dark:text-red-400 mb-2">
-          Erro ao carregar análise
-        </p>
-        <button
-          onClick={() => {
-            resetError()
-            analyze()
-          }}
-          className="text-xs text-neutral-600 dark:text-neutral-400 hover:text-neutral-900"
-        >
-          Tentar novamente
-        </button>
-      </div>
-    )
+async function getCurrentUser() {
+  const session = await auth()
+  if (session?.user?.id) {
+    return { id: session.user.id, organizationId: session.user.organizationId }
   }
 
-  // Computed values for performance
-  const hasShiftsData = result?.shifts && result.shifts.length > 0
-  const hasTrendsData = result?.trends && result.trends.length > 0
+  const badgeUser = await getLoggedBadgeUser()
+  if (badgeUser) {
+    return { id: badgeUser.id, organizationId: badgeUser.organizationId }
+  }
 
-  return (
-    <div 
-      className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden"
-      role="region"
-      aria-live="polite"
-      aria-label="Painel de insights de gargalos com IA"
-    >
-      {/* Header */}
-      <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200 dark:border-neutral-800">
-        <div>
-          <p className="text-sm font-medium text-neutral-900 dark:text-white tracking-tight">
-            Análise preditiva de gargalos
-          </p>
-          <p className="text-xs text-neutral-500 mt-0.5">
-            {lastUpdated ? `Atualizado às ${lastUpdated}` : 'Aguardando dados…'}
-          </p>
-        </div>
+  return null
+}
 
-        <div className="flex items-center gap-2">
-          <span 
-            className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-widest text-neutral-400 bg-neutral-100 dark:bg-neutral-800 px-2.5 py-1 rounded-full select-none"
-            aria-label="IA ativa"
-          >
-            <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
-            IA ativa
-          </span>
-          <button
-            onClick={analyze}
-            disabled={isLoading || retryIn > 0}
-            aria-label="Atualizar análise"
-            className="p-1.5 rounded-lg text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-          >
-            {retryIn > 0 ? (
-              <span className="text-[10px] font-mono text-amber-500 w-6 text-center">{retryIn}s</span>
-            ) : (
-              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-            )}
-          </button>
-        </div>
-      </div>
+function buildOrgFilter(organizationId: string | null | undefined): OrgFilter {
+  if (!organizationId) return {}
+  return { OR: [{ organizationId }, { organizationId: null }] }
+}
 
-      {/* Metrics */}
-      {isLoading && !result ? (
-        <MetricSkeleton />
-      ) : (
-        <div className="grid grid-cols-4 border-b border-neutral-200 dark:border-neutral-800">
-          {metricCards.map((card) => (
-            <MetricCard
-              key={card.id}
-              label={card.label}
-              value={card.value}
-              delta={card.delta}
-              isBad={card.isBad}
-            />
-          ))}
-        </div>
-      )}
+function calcAvgDelay(actions: { when: Date | null }[], now: Date): string {
+  const delays = actions
+    .filter(a => a.when !== null)
+    .map(a => (now.getTime() - a.when!.getTime()) / (1000 * 60 * 60 * 24))
 
-      {/* Body */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-neutral-200 dark:divide-neutral-800">
-        {/* Insights */}
-        <div className="px-6 py-5">
-          <p className="text-[10px] uppercase tracking-widest font-medium text-neutral-400 mb-4">
-            Principais gargalos detectados
-          </p>
+  if (delays.length === 0) return '0.0'
+  return (delays.reduce((sum, d) => sum + d, 0) / delays.length).toFixed(1)
+}
 
-          {isLoading ? (
-            <InsightSkeleton />
-          ) : error ? (
-            <div className="flex items-start gap-2 py-4">
-              {retryIn > 0 ? (
-                <Clock className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-              ) : (
-                <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
-              )}
-              <p className={`text-xs leading-relaxed ${retryIn > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-red-500'}`}>
-                {retryIn > 0
-                  ? `Limite da API atingido. Retentando automaticamente em ${retryIn}s…`
-                  : error
-                }
-              </p>
-            </div>
-          ) : (
-            <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
-              {result?.insights.map((ins) => (
-                <div key={`insight-${ins.num}`} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
-                  <span 
-                    className="text-[10px] font-mono font-medium text-neutral-400 bg-neutral-100 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded w-5 h-5 flex items-center justify-center shrink-0 mt-0.5"
-                    aria-label={`Insight ${ins.num}`}
-                  >
-                    {ins.num}
-                  </span>
-                  <p className="text-xs leading-relaxed text-neutral-700 dark:text-neutral-300">
-                    <span className={`inline-block text-[9px] font-medium uppercase tracking-wider px-1.5 py-0.5 rounded mr-1.5 ${TAG_STYLES[ins.tag]}`}>
-                      {ins.tag}
-                    </span>
-                    {ins.text}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+function calcCategoryTrend(
+  overdueActions: { when: Date | null; category: string | null }[],
+  now: Date
+): Record<string, number> {
+  const oneWeekAgo  = new Date(now.getTime() - 7  * 24 * 60 * 60 * 1000)
+  const twoWeeksAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000)
 
-        {/* Charts */}
-        <div className="px-6 py-5">
-          <p className="text-[10px] uppercase tracking-widest font-medium text-neutral-400 mb-4">
-            Distribuição por turno
-          </p>
+  const thisWeek: Record<string, number> = {}
+  const lastWeek: Record<string, number> = {}
 
-          {isLoading ? (
-            <div className="space-y-3 animate-pulse mb-6">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={`shift-skeleton-${i}`}>
-                  <div className="flex justify-between mb-1">
-                    <div className="h-2.5 w-20 bg-neutral-200 dark:bg-neutral-700 rounded" />
-                    <div className="h-2.5 w-8 bg-neutral-200 dark:bg-neutral-700 rounded" />
-                  </div>
-                  <div className="h-1 bg-neutral-100 dark:bg-neutral-800 rounded-full" />
-                </div>
-              ))}
-            </div>
-          ) : hasShiftsData ? (
-            <div className="space-y-3 mb-6">
-              {result.shifts.map((s) => (
-                <div key={`shift-${s.label}`}>
-                  <div className="flex justify-between mb-1">
-                    <span className="text-xs text-neutral-700 dark:text-neutral-300">{s.label}</span>
-                    <span className="text-[11px] font-mono text-neutral-400">{s.pct}%</span>
-                  </div>
-                  <div className="h-1 bg-neutral-100 dark:bg-neutral-800 rounded-full overflow-hidden">
-                    <div
-                      className="h-full rounded-full transition-all"
-                      style={{ 
-                        width: `${s.pct}%`, 
-                        background: s.color,
-                        transitionDuration: `${CONSTANTS.ANIMATION_DURATION}ms`
-                      }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-xs text-neutral-400 mb-6">Sem dados de turno disponíveis.</p>
-          )}
+  for (const action of overdueActions) {
+    if (!action.when) continue
+    const cat  = action.category ?? 'Geral'
+    const date = new Date(action.when)
 
-          <p className="text-[10px] uppercase tracking-widest font-medium text-neutral-400 mb-3">
-            Tendência semanal por categoria
-          </p>
+    if (date >= oneWeekAgo) {
+      thisWeek[cat] = (thisWeek[cat] ?? 0) + 1
+    } else if (date >= twoWeeksAgo) {
+      lastWeek[cat] = (lastWeek[cat] ?? 0) + 1
+    }
+  }
 
-          {isLoading ? (
-            <div className="space-y-2 animate-pulse">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={`trend-skeleton-${i}`} className="flex items-center gap-2 py-1.5">
-                  <div className="w-3 h-3 rounded bg-neutral-200 dark:bg-neutral-700 shrink-0" />
-                  <div className="flex-1 h-2.5 bg-neutral-200 dark:bg-neutral-700 rounded" />
-                  <div className="w-8 h-2.5 bg-neutral-200 dark:bg-neutral-700 rounded" />
-                </div>
-              ))}
-            </div>
-          ) : hasTrendsData ? (
-            <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
-              {result.trends.map((t, i) => (
-                <div key={`trend-${i}`} className="flex items-center gap-2 py-2 first:pt-0 last:pb-0">
-                  {t.delta > 0 ? (
-                    <TrendingUp className="w-3 h-3 text-red-500 shrink-0" aria-label="Tendência de alta" />
-                  ) : (
-                    <TrendingDown className="w-3 h-3 text-green-600 shrink-0" aria-label="Tendência de baixa" />
-                  )}
-                  <span className="flex-1 text-xs text-neutral-700 dark:text-neutral-300 truncate" title={t.name}>
-                    {t.name}
-                  </span>
-                  <span className={`font-mono text-[11px] font-medium ${t.delta > 0 ? 'text-red-500' : 'text-green-600'}`}>
-                    {t.delta > 0 ? '+' : ''}{t.delta}%
-                  </span>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-xs text-neutral-400">Dados insuficientes para tendência.</p>
-          )}
-        </div>
-      </div>
+  const categories = new Set([...Object.keys(thisWeek), ...Object.keys(lastWeek)])
+  const trend: Record<string, number> = {}
 
-      {/* Footer */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 px-6 py-3 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-950">
-        <span className="text-[10px] text-neutral-400">
-          Análise gerada por Gemini · últimos 30 dias
-        </span>
-        <div className="flex gap-2">
-          {result?.criticalShift && (
-            <button
-              onClick={() => window.dispatchEvent(new CustomEvent('bottleneck:filter', { detail: { shift: result.criticalShift } }))}
-              className="text-[10px] font-medium text-blue-600 border border-blue-200 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950 dark:border-blue-900 dark:text-blue-300 dark:hover:bg-blue-900 px-3 py-1 rounded-md transition-colors"
-              aria-label={`Detalhar turno ${result.criticalShift}`}
-            >
-              Detalhar {result.criticalShift}
-            </button>
-          )}
-          <button
-            onClick={() => window.dispatchEvent(new CustomEvent('bottleneck:filter', { detail: { view: 'overdue' } }))}
-            className="text-[10px] font-medium text-blue-600 border border-blue-200 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950 dark:border-blue-900 dark:text-blue-300 dark:hover:bg-blue-900 px-3 py-1 rounded-md transition-colors"
-            aria-label="Ver ações atrasadas"
-          >
-            Ver atrasadas
-          </button>
-        </div>
-      </div>
-    </div>
-  )
+  for (const cat of categories) {
+    const curr = thisWeek[cat] ?? 0
+    const prev = lastWeek[cat] ?? 0
+    trend[cat] = prev === 0
+      ? (curr > 0 ? 100 : 0)
+      : Math.round(((curr - prev) / prev) * 100)
+  }
+
+  return trend
+}
+
+// ─── Main export ──────────────────────────────────────────────────────────────
+
+export async function getBottleneckRawData(): Promise<BottleneckData | null> {
+  const userSession = await getCurrentUser()
+  if (!userSession) return null
+
+  try {
+    const user = await prisma.user.findUnique({
+      where:  { id: userSession.id },
+      select: { organizationId: true },
+    })
+
+    const orgFilter = buildOrgFilter(user?.organizationId)
+
+    const now            = new Date()
+    const in48h          = new Date(now.getTime() + 48 * 60 * 60 * 1000)
+
+    // ── Queries paralelas ───────────────────────────────────────────────────
+    const [allActions, overdueActions, atRiskActions] = await Promise.all([
+
+      prisma.actionPlan.findMany({
+        where:  { ...orgFilter },
+        select: { status: true, whoId: true },
+      }),
+
+      prisma.actionPlan.findMany({
+        where: {
+          ...orgFilter,
+          status: { not: 'CONCLUIDA' },
+          when:   { lt: now },
+        },
+        select: {
+          what:     true,
+          category: true,
+          priority: true,
+          when:     true,
+          who: { select: { name: true, shift: true } },
+        },
+      }),
+
+      prisma.actionPlan.findMany({
+        where: {
+          ...orgFilter,
+          status: { not: 'CONCLUIDA' },
+          when:   { gte: now, lte: in48h },
+        },
+        select: { what: true, category: true },
+      }),
+
+    ])
+
+    // ── Taxa de conclusão ───────────────────────────────────────────────────
+    const total          = allActions.length
+    const concluded      = allActions.filter(a => a.status === 'CONCLUIDA').length
+    const completionRate = total > 0 ? Math.round((concluded / total) * 100) : 0
+
+    // ── Workload por usuário ────────────────────────────────────────────────
+    const userWorkload: Record<string, number> = {}
+    for (const action of allActions) {
+      if (action.status !== 'CONCLUIDA' && action.whoId) {
+        userWorkload[action.whoId] = (userWorkload[action.whoId] ?? 0) + 1
+      }
+    }
+    const overloadedUsers = Object.keys(userWorkload).length
+
+    // ── Atrasos por turno ───────────────────────────────────────────────────
+    const byShift: Record<string, number> = {}
+    for (const action of overdueActions) {
+      const shift = action.who?.shift ?? 'Não Informado'
+      byShift[shift] = (byShift[shift] ?? 0) + 1
+    }
+
+    const criticalShift =
+      Object.entries(byShift).sort(([, a], [, b]) => b - a)[0]?.[0] ?? null
+
+    // ── Atrasos por categoria ───────────────────────────────────────────────
+    const byCategory: Record<string, number> = {}
+    for (const action of overdueActions) {
+      const cat = action.category ?? 'Geral'
+      byCategory[cat] = (byCategory[cat] ?? 0) + 1
+    }
+
+    // ── Métricas derivadas ──────────────────────────────────────────────────
+    const avgDelay      = calcAvgDelay(overdueActions, now)
+    const categoryTrend = calcCategoryTrend(overdueActions, now)
+
+    // ── Amostras para o prompt da IA ───────────────────────────────────────
+    const sampleActions: SampleAction[] = overdueActions.slice(0, 5).map(a => ({
+      what:        a.what,
+      category:    a.category,
+      priority:    a.priority,
+      responsible: a.who?.name ?? null,
+      daysLate:    a.when
+        ? Math.round((now.getTime() - new Date(a.when).getTime()) / (1000 * 60 * 60 * 24))
+        : null,
+    }))
+
+    const atRiskSamples: AtRiskSample[] = atRiskActions.slice(0, 3).map(a => ({
+      what:     a.what,
+      category: a.category,
+    }))
+
+    return {
+      totalOverdue:    overdueActions.length,
+      completionRate,
+      criticalShift,
+      avgDelay,
+      atRiskCount:     atRiskActions.length,
+      overloadedUsers,
+
+      byShift,
+      byCategory,
+      categoryTrend,
+
+      sampleActions,
+      atRiskSamples,
+    }
+
+  } catch (error) {
+    console.error('[getBottleneckRawData] Error:', error)
+    return null
+  }
 }
