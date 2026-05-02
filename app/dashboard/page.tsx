@@ -3,12 +3,14 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { MainLayout } from '@/components/MainLayout'
-import { getDashboardStats, getTeamStats, getDashboardActions } from '@/app/actions/stats'
+import { getDashboardStats, getTeamStats, getDashboardActions, getShiftStats } from '@/app/actions/stats'
 import { updateActionPlan } from '@/app/actions/plans'
+import { getLoggedBadgeUser } from '@/app/actions/auth'
 import { cn } from '@/lib/utils'
 import { LayoutDashboard, CheckCircle2, TrendingUp, Users, Calendar, AlertCircle, Clock } from 'lucide-react'
 import { FormattedDate } from '@/components/FormattedDate'
 import { usePusher } from '@/hooks/usePusher'
+import { AIBottleneckInsights } from '@/components/AIBottleneckInsights'
 import Image from 'next/image'
 import { 
   BarChart, 
@@ -26,23 +28,29 @@ import {
 export default function DashboardPage() {
   const [stats, setStats] = useState<any>(null)
   const [teamStats, setTeamStats] = useState<any[]>([])
+  const [shiftStats, setShiftStats] = useState<any[]>([])
   const [dashboardActions, setDashboardActions] = useState<any[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isRefreshing, setIsRefreshing] = useState(false)
+  const [currentUser, setCurrentUser] = useState<any>(null)
 
   const loadData = useCallback(async (showLoading = true) => {
     if (showLoading) setIsLoading(true)
     else setIsRefreshing(true)
     
     try {
-      const [dashboardStats, tStats, actions] = await Promise.all([
+      const [dashboardStats, tStats, sStats, actions, user] = await Promise.all([
         getDashboardStats(),
         getTeamStats(),
-        getDashboardActions()
+        getShiftStats(),
+        getDashboardActions(),
+        getLoggedBadgeUser()
       ])
       setStats(dashboardStats)
       setTeamStats(tStats)
+      setShiftStats(sStats)
       setDashboardActions(actions)
+      setCurrentUser(user)
     } catch (error) {
       console.error('Error loading dashboard stats:', error)
     } finally {
@@ -74,6 +82,8 @@ export default function DashboardPage() {
     { name: 'Mês Passado', value: lastMonth, fill: '#1e293b' }
   ]
 
+  const isAuthorized = currentUser && ['ADMIN', 'SUPERVISOR', 'COORDENADOR', 'ANALISTA'].includes(currentUser.role?.toUpperCase())
+
   return (
     <MainLayout>
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
@@ -88,6 +98,10 @@ export default function DashboardPage() {
           </h2>
           <p className="text-on-surface-variant text-[10px] max-w-2xl font-bold opacity-60 uppercase tracking-[0.2em]">Resumo executivo de performance e metas.</p>
         </div>
+      </div>
+
+      <div className="mb-12">
+        <AIBottleneckInsights />
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
@@ -108,6 +122,100 @@ export default function DashboardPage() {
           </div>
         ))}
       </div>
+
+      {isAuthorized && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-12">
+          {/* Desempenho por Turno */}
+          <div className="bg-[#0f1115] p-8 rounded-[2.5rem] border border-white/5 shadow-2xl">
+            <h3 className="text-lg font-black text-white uppercase italic tracking-tighter mb-6">
+              Desempenho por <span className="text-blue-500">Turno</span>
+            </h3>
+            <div className="h-[300px] w-full mt-4">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={shiftStats}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" vertical={false} />
+                  <XAxis 
+                    dataKey="name" 
+                    stroke="#4b5563" 
+                    fontSize={10} 
+                    fontWeight="bold"
+                    tickLine={false}
+                    axisLine={false}
+                  />
+                  <YAxis 
+                    stroke="#4b5563" 
+                    fontSize={10} 
+                    fontWeight="bold"
+                    tickLine={false}
+                    axisLine={false}
+                  />
+                  <Tooltip 
+                    contentStyle={{ backgroundColor: '#111827', border: '1px solid #1f2937', borderRadius: '12px' }}
+                    itemStyle={{ color: '#3b82f6', fontWeight: 'bold' }}
+                  />
+                  <Bar dataKey="value" radius={[6, 6, 0, 0]} barSize={40}>
+                    {shiftStats.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={index % 2 === 0 ? '#3b82f6' : '#1d4ed8'} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* Crescimento de Ações */}
+          <div className="bg-[#0f1115] p-8 rounded-[2.5rem] border border-white/5 shadow-2xl overflow-hidden relative group">
+            <div className="absolute top-0 right-0 p-8 opacity-10">
+              <TrendingUp className="w-32 h-32 text-blue-500" />
+            </div>
+            <h3 className="text-lg font-black text-white uppercase italic tracking-tighter mb-1">
+              Crescimento de <span className="text-blue-500">Ações</span>
+            </h3>
+            <p className="text-[10px] text-white/40 uppercase font-black tracking-widest mb-6">Comparativo mensal de conclusões</p>
+            
+            <div className="flex items-center gap-8 mb-8">
+              <div>
+                <span className="text-[10px] font-black text-white/40 uppercase tracking-widest block mb-1">Este Mês</span>
+                <span className="text-3xl font-black text-white tracking-tighter">{currentMonth}</span>
+              </div>
+              <div className="w-px h-12 bg-white/5" />
+              <div>
+                <span className="text-[10px] font-black text-white/40 uppercase tracking-widest block mb-1">Evolução</span>
+                <span className={cn(
+                  "text-xl font-black tracking-tighter flex items-center gap-1",
+                  improvement >= 0 ? "text-emerald-500" : "text-error"
+                )}>
+                  {improvement >= 0 ? '+' : ''}{improvement.toFixed(1)}%
+                  <TrendingUp className="w-4 h-4" />
+                </span>
+              </div>
+            </div>
+
+            <div className="h-[180px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={progressData}
+                    cx="50%"
+                    cy="80%"
+                    innerRadius={60}
+                    outerRadius={100}
+                    startAngle={180}
+                    endAngle={0}
+                    paddingAngle={5}
+                    dataKey="value"
+                  >
+                    {progressData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.fill} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="mt-12">
         <div className="flex items-center justify-between mb-6">
