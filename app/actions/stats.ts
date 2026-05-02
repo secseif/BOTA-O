@@ -26,12 +26,14 @@ export async function getDashboardStats() {
       select: { organizationId: true }
     })
 
-    const organizationId = (user?.organizationId && user.organizationId.length > 5)
-      ? user.organizationId
-      : 'cmnenuh3z0000s6at7vf62i7b'
+    const orgFilter = user?.organizationId 
+      ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
+      : {};
 
-    const orgFilter = { organizationId }
-    const baseWhere = { ...orgFilter, status: 'CONCLUIDA' as const }
+    const baseWhere = {
+      ...orgFilter,
+      status: 'CONCLUIDA' as const,
+    }
 
     const [today, week, month, lastMonth, year, statusCounts] = await Promise.all([
       prisma.actionPlan.count({
@@ -138,11 +140,9 @@ export async function getDashboardActions() {
       select: { organizationId: true }
     })
 
-    const organizationId = (user?.organizationId && user.organizationId.length > 5)
-      ? user.organizationId
-      : 'cmnenuh3z0000s6at7vf62i7b'
-
-    const orgFilter = { organizationId }
+    const orgFilter = user?.organizationId 
+      ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
+      : {};
 
     const actions = await prisma.actionPlan.findMany({
       where: {
@@ -151,15 +151,17 @@ export async function getDashboardActions() {
         AND: [
           {
             OR: [
-              { when: { lte: endOfDay(now) } },
-              { createdAt: { gte: startOfDay(now), lte: endOfDay(now) } },
+              { when: { lte: endOfDay(now) } }, // Vencidas ou para hoje
+              { createdAt: { gte: startOfDay(now), lte: endOfDay(now) } }, // Criadas hoje
               { prioritySLA: 'URGENTE_24H' },
               { priority: { equals: 'URGENTE', mode: 'insensitive' } }
             ]
           }
         ]
       },
-      include: { who: true },
+      include: {
+        who: true
+      },
       orderBy: [
         { prioritySLA: 'asc' },
         { when: 'asc' }
@@ -184,63 +186,91 @@ export async function getTeamStats() {
       select: { organizationId: true }
     })
 
-    const organizationId = (user?.organizationId && user.organizationId.length > 5)
-      ? user.organizationId
-      : 'cmnenuh3z0000s6at7vf62i7b'
+    const orgFilter = user?.organizationId 
+      ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
+      : {};
 
-    const orgFilter = { organizationId }
-    const baseWhere = { ...orgFilter, status: 'CONCLUIDA' as const }
+    const baseWhere = {
+      ...orgFilter,
+      status: 'CONCLUIDA' as const,
+    }
 
     const roles = ['GERENTE', 'SUPERVISOR', 'COORDENADOR', 'LIDER', 'OPERADOR_I', 'AUXILIAR_OPERACAO']
     
     // We'll fetch all completed plans for the year and group them in memory for efficiency
     // or fetch per role. Per role is easier to read.
     
-   const stats = await Promise.all(roles.map(async (role) => {
-  
-  // Buscar IDs dos usuários com esse role na organização
-  const usersWithRole = await prisma.user.findMany({
-    where: { organizationId, role: role as any },
-    select: { id: true }
-  })
-  
-  const userIds = usersWithRole.map(u => u.id)
-  
-  // Se não tem ninguém com esse role, retorna zeros
-  if (userIds.length === 0) {
-    return { role, today: 0, week: 0, month: 0, threeMonths: 0, year: 0 }
-  }
+    const stats = await Promise.all(roles.map(async (role) => {
+      const roleWhere = {
+        ...baseWhere,
+        who: { role: role as any }
+      }
 
-  const roleWhere = {
-    ...orgFilter,
-    status: 'CONCLUIDA' as const,
-    whoId: { in: userIds }  // ← correto
-  }
+      const [today, week, month, threeMonths, year] = await Promise.all([
+        prisma.actionPlan.count({
+          where: { ...roleWhere, completedAt: { gte: startOfDay(now), lte: endOfDay(now) } }
+        }),
+        prisma.actionPlan.count({
+          where: { ...roleWhere, completedAt: { gte: startOfWeek(now), lte: endOfWeek(now) } }
+        }),
+        prisma.actionPlan.count({
+          where: { ...roleWhere, completedAt: { gte: startOfMonth(now), lte: endOfMonth(now) } }
+        }),
+        prisma.actionPlan.count({
+          where: { ...roleWhere, completedAt: { gte: subMonths(now, 3) } }
+        }),
+        prisma.actionPlan.count({
+          where: { ...roleWhere, completedAt: { gte: startOfYear(now), lte: endOfYear(now) } }
+        })
+      ])
 
-  const [today, week, month, threeMonths, year] = await Promise.all([
-    prisma.actionPlan.count({
-      where: { ...roleWhere, completedAt: { gte: startOfDay(now), lte: endOfDay(now) } }
-    }),
-    prisma.actionPlan.count({
-      where: { ...roleWhere, completedAt: { gte: startOfWeek(now), lte: endOfWeek(now) } }
-    }),
-    prisma.actionPlan.count({
-      where: { ...roleWhere, completedAt: { gte: startOfMonth(now), lte: endOfMonth(now) } }
-    }),
-    prisma.actionPlan.count({
-      where: { ...roleWhere, completedAt: { gte: subMonths(now, 3) } }
-    }),
-    prisma.actionPlan.count({
-      where: { ...roleWhere, completedAt: { gte: startOfYear(now), lte: endOfYear(now) } }
-    })
-  ])
-
-  return { role, today, week, month, threeMonths, year }
-}))
+      return {
+        role,
+        today,
+        week,
+        month,
+        threeMonths,
+        year
+      }
+    }))
 
     return stats
   } catch (error) {
     console.error('Error fetching team stats:', error)
+    return []
+  }
+}
+
+export async function getShiftStats() {
+  const userSession = await getCurrentUser()
+  if (!userSession) return []
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: userSession.id },
+      select: { organizationId: true }
+    })
+
+    const orgFilter = user?.organizationId 
+      ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
+      : {};
+
+    const shifts = ['A', 'B', 'C', 'ADM']
+    
+    const stats = await Promise.all(shifts.map(async (shift) => {
+      const count = await prisma.actionPlan.count({
+        where: {
+          ...orgFilter,
+          status: 'CONCLUIDA',
+          who: { shift }
+        }
+      })
+      return { name: `Turno ${shift}`, value: count }
+    }))
+
+    return stats
+  } catch (error) {
+    console.error('Error fetching shift stats:', error)
     return []
   }
 }
