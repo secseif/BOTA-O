@@ -22,11 +22,11 @@ import { Modal } from '@/components/Modal';
 import { usePusher } from '@/hooks/usePusher';
 import { getRoutines, upsertRoutine, deleteRoutine } from '@/app/actions/routines';
 import { getAllTeamMembers } from '@/app/actions/users';
+import { useOfflineSync } from '@/hooks/useOfflineSync';
 import { Frequency } from '@prisma/client';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { motion } from 'motion/react';
-
 
 export default function RoutinesPage() {
   const [routines, setRoutines] = useState<any[]>([]);
@@ -36,6 +36,21 @@ export default function RoutinesPage() {
   const [isChecklistOpen, setIsChecklistOpen] = useState(false);
   const [selectedRoutine, setSelectedRoutine] = useState<any>(null);
   const [searchQuery, setSearchQuery] = useState('');
+
+  const { isOnline, pendingCount, addToQueue, processQueue } = useOfflineSync(() => {
+    toast.success('Dados sincronizados com sucesso!');
+    loadData();
+  });
+
+  useEffect(() => {
+    if (isOnline && pendingCount > 0) {
+      processQueue({
+        create: upsertRoutine,
+        update: upsertRoutine,
+        delete: deleteRoutine
+      });
+    }
+  }, [isOnline, pendingCount, processQueue]);
 
   // Form state
   const [formData, setFormData] = useState({
@@ -143,6 +158,18 @@ export default function RoutinesPage() {
         items: cleanItems
       };
 
+      if (!isOnline) {
+        addToQueue({
+          action: formData.id ? 'update' : 'create',
+          entity: 'routine',
+          data: dataToSend
+        });
+        toast.success(formData.id ? 'Atualização salva offline' : 'Nova rotina salva offline');
+        setIsModalOpen(false);
+        setIsSaving(false);
+        return;
+      }
+
       console.log('[ROUTINES] Enviando para o servidor:', dataToSend);
       const result = await upsertRoutine(dataToSend);
       console.log('[ROUTINES] Resposta do servidor:', result);
@@ -165,6 +192,19 @@ export default function RoutinesPage() {
 
   const handleDelete = async (id: string) => {
     if (!confirm('Tem certeza que deseja excluir esta rotina?')) return;
+
+    if (!isOnline) {
+      addToQueue({
+        action: 'delete',
+        entity: 'routine',
+        data: id
+      });
+      toast.success('Exclusão agendada para quando houver conexão');
+      // Update local state temporarily
+      setRoutines(prev => prev.filter(r => r.id !== id));
+      return;
+    }
+
     const toastId = toast.loading('Excluindo rotina...');
     try {
       const result = await deleteRoutine(id);
@@ -223,9 +263,21 @@ export default function RoutinesPage() {
     <MainLayout>
       <div className="mb-10 flex flex-col md:flex-row md:items-end justify-between gap-6">
         <div>
-          <h1 className="text-3xl md:text-4xl font-black tracking-tight text-white leading-tight mb-1 uppercase">
-            Gestão de <span className="text-blue-500">Rotinas</span>
-          </h1>
+          <div className="flex items-center gap-3 mb-2">
+            <h1 className="text-3xl md:text-4xl font-black tracking-tight text-white leading-tight uppercase">
+              Gestão de <span className="text-blue-500">Rotinas</span>
+            </h1>
+            {!isOnline && (
+              <div className="flex items-center gap-2 bg-orange-500/20 text-orange-500 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border border-orange-500/10">
+                <Zap className="w-3 h-3 animate-pulse" /> Modo Offline
+              </div>
+            )}
+            {pendingCount > 0 && (
+              <div className="bg-blue-600 text-white px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest shadow-lg shadow-blue-600/20">
+                {pendingCount} Pendente{pendingCount > 1 ? 's' : ''}
+              </div>
+            )}
+          </div>
           <p className="text-white/40 max-w-2xl leading-relaxed font-bold uppercase text-[10px] tracking-widest">Painel operacional para controle de inspeções técnicas e auditorias industriais.</p>
         </div>
         
