@@ -25,14 +25,18 @@ import {
   User,
   UserCircle,
   Paperclip,
-  ChevronDown
+  ChevronDown,
+  WifiOff,
+  CloudSync
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { TeamMember, initialTeam } from '@/lib/data';
 import { usePusher } from '@/hooks/usePusher';
+import { useOfflineSync } from '@/hooks/useOfflineSync';
 import { getActionPlans, createActionPlan, updateActionPlan, deleteActionPlan } from '@/app/actions/plans';
 import { getResponsibles, getAllTeamMembers } from '@/app/actions/users';
 import { FormattedDate } from '@/components/FormattedDate';
+import { GoogleGenAI } from '@google/genai';
 
 export default function ActionPlansPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -51,6 +55,22 @@ export default function ActionPlansPage() {
   const [filterResponsible, setFilterResponsible] = useState<string>('TODOS');
   const [filterDate, setFilterDate] = useState<string>('');
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
+  const [isAIHowLoading, setIsAIHowLoading] = useState(false);
+
+  const { isOnline, pendingCount, addToQueue, processQueue } = useOfflineSync(() => {
+    loadData(true);
+  });
+
+  // Tenta sincronizar sempre que o status de conexão muda para online
+  useEffect(() => {
+    if (isOnline && pendingCount > 0) {
+      processQueue({
+        create: (data) => createActionPlan(data),
+        update: (data) => updateActionPlan(data.id, data.updates),
+        delete: (id) => deleteActionPlan(id)
+      });
+    }
+  }, [isOnline, pendingCount, processQueue]);
 
   const STATUS_CONFIG: Record<string, { label: string, color: string }> = {
     ABERTA: { label: 'Aberta', color: 'bg-yellow-500 animate-pulse' },
@@ -71,11 +91,27 @@ export default function ActionPlansPage() {
   // 2. Salva no banco em background
   startTransition(async () => {
     try {
-      await updateActionPlan(planId, { status: newStatus });
-      // SEM loadData() aqui
+      if (!navigator.onLine) {
+        addToQueue({
+          action: 'update',
+          entity: 'actionPlan',
+          data: { id: planId, updates: { status: newStatus } }
+        });
+      } else {
+        await updateActionPlan(planId, { status: newStatus });
+      }
     } catch (error) {
       console.error('Error updating status:', error);
-      await loadData(true); // só reverte se falhar
+      // Se falhou por rede, adiciona na fila
+      if (!navigator.onLine) {
+        addToQueue({
+          action: 'update',
+          entity: 'actionPlan',
+          data: { id: planId, updates: { status: newStatus } }
+        });
+      } else {
+        await loadData(true);
+      }
     }
   });
 };
@@ -135,23 +171,43 @@ export default function ActionPlansPage() {
 
   const handleSave = () => {
     startTransition(async () => {
+      const dataToSave = {
+        ...formData,
+        participants: selectedParticipants
+      };
+
       try {
-        if (editingPlan) {
-          await updateActionPlan(editingPlan.id, {
-            ...formData,
-            participants: selectedParticipants
+        if (!navigator.onLine) {
+          addToQueue({
+            action: editingPlan ? 'update' : 'create',
+            entity: 'actionPlan',
+            data: editingPlan ? { id: editingPlan.id, updates: dataToSave } : dataToSave
           });
+          
+          // Feedback visual imediato se offline
+          if (!editingPlan) {
+            setPlans(prev => [{ ...dataToSave, id: 'temp-' + Date.now(), createdAt: new Date().toISOString() }, ...prev]);
+          } else {
+            setPlans(prev => prev.map(p => p.id === editingPlan.id ? { ...p, ...dataToSave } : p));
+          }
         } else {
-          await createActionPlan({
-            ...formData,
-            participants: selectedParticipants
-          });
+          if (editingPlan) {
+            await updateActionPlan(editingPlan.id, dataToSave);
+          } else {
+            await createActionPlan(dataToSave);
+          }
         }
-        // Após salvar pelo modal, recarrega silenciosamente
         await loadData(true);
         closeModal();
       } catch (error) {
         console.error('Error saving plan:', error);
+        // Se erro de rede, salva na fila
+        addToQueue({
+          action: editingPlan ? 'update' : 'create',
+          entity: 'actionPlan',
+          data: editingPlan ? { id: editingPlan.id, updates: dataToSave } : dataToSave
+        });
+        closeModal();
       }
     });
   };
@@ -181,6 +237,37 @@ export default function ActionPlansPage() {
     setEditingPlan(null);
   };
 
+  const handleAISuggestHow = async () => {
+    if (!formData.what) {
+      alert("Por favor, preencha o campo 'O Que (What)' primeiro.");
+      return;
+    }
+
+    setIsAIHowLoading(true);
+    try {
+      const ai = new GoogleGenAI({ 
+        apiKey: process.env.NEXT_PUBLIC_GEMINI_API_KEY || '' 
+      });
+
+      const prompt = `Como um especialista em 5W2H industrial e processos técnicos, sugira um procedimento padrão (SOP) extremamente conciso e prático para o campo 'Como' do seguinte item:
+      ITEM: "${formData.what}"
+      DIFERENCIAL: Use imperativo, foco na execução e segurança. Máximo 150 caracteres.`;
+
+      const response = await ai.models.generateContent({
+        model: "gemini-3-flash-preview",
+        contents: prompt
+      });
+
+      if (response.text) {
+        setFormData(prev => ({ ...prev, how: response.text.replace(/\*/g, '').trim() }));
+      }
+    } catch (error) {
+      console.error('Error suggesting how with AI:', error);
+    } finally {
+      setIsAIHowLoading(false);
+    }
+  };
+
   const handleDeletePlan = (id: string) => {
     if (confirm('Tem certeza que deseja excluir este plano?')) {
       // ✅ Optimistic delete: remove da lista na hora
@@ -188,11 +275,22 @@ export default function ActionPlansPage() {
       
       startTransition(async () => {
         try {
-          await deleteActionPlan(id);
+          if (!navigator.onLine) {
+            addToQueue({
+              action: 'delete',
+              entity: 'actionPlan',
+              data: id
+            });
+          } else {
+            await deleteActionPlan(id);
+          }
         } catch (error) {
           console.error('Error deleting plan:', error);
-          // Reverte se falhar
-          await loadData(true);
+          if (!navigator.onLine) {
+            addToQueue({ action: 'delete', entity: 'actionPlan', data: id });
+          } else {
+            await loadData(true);
+          }
         }
       });
     }
@@ -251,7 +349,21 @@ export default function ActionPlansPage() {
     <MainLayout>
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
         <div>
-          <h2 className="text-[2.75rem] font-extrabold tracking-tight text-on-surface leading-none mb-2">Planos de Ação 5W1H</h2>
+          <div className="flex items-center gap-3 mb-2">
+            <h2 className="text-[2.75rem] font-extrabold tracking-tight text-on-surface leading-none">Planos de Ação 5W1H</h2>
+            {!isOnline && (
+              <div className="bg-error-container/20 text-error px-3 py-1 rounded-full text-[10px] font-black uppercase flex items-center gap-1.5 animate-pulse">
+                <WifiOff className="w-3 h-3" />
+                Modo Offline
+              </div>
+            )}
+            {pendingCount > 0 && (
+              <div className="bg-primary/20 text-primary px-3 py-1 rounded-full text-[10px] font-black uppercase flex items-center gap-1.5">
+                <CloudSync className="w-3 h-3 animate-spin" />
+                {pendingCount} Pendentes
+              </div>
+            )}
+          </div>
           <p className="text-on-surface-variant text-sm max-w-2xl font-medium opacity-80">Gerencie, edite e feche os planos de ação gerados pelas rotas diárias.</p>
         </div>
         <button 
@@ -731,7 +843,18 @@ export default function ActionPlansPage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-white/70 mb-2">Como? (How)</label>
+              <div className="flex items-center justify-between mb-2">
+                <label className="block text-sm font-semibold text-white/70">Como? (How)</label>
+                <button 
+                  onClick={handleAISuggestHow}
+                  disabled={isAIHowLoading}
+                  className="text-[10px] bg-blue-500/20 text-blue-400 px-2 py-1 rounded font-black hover:bg-blue-500/30 transition-colors flex items-center gap-1 disabled:opacity-50"
+                  type="button"
+                >
+                  {isAIHowLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Plus className="w-3 h-3" />}
+                  ✨ Sugerir com IA
+                </button>
+              </div>
               <input 
                 type="text" 
                 className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none" 
