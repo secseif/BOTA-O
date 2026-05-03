@@ -135,7 +135,7 @@ model User {
   birthDate         DateTime?
   admissionDate     DateTime?
   setor             String?
-  area              Area?                          // ← agora é o enum
+  area              area?                          // ← agora é o enum
   shift             String?
   points            Int           @default(0)
   xp                Int           @default(0)
