@@ -28,7 +28,11 @@ export default function GamificationPage() {
 
   const loadLeaderboard = useCallback(async () => {
     setLoading(true);
-    const sector = activeSector === 'Todos' ? undefined : activeSector;
+   // passa o id (valor do enum) não o name
+const area = COMPANY_AREAS.find(a => a.name === activeSector)?.id
+const leaderboard = await getGamificationLeaderboard(
+  activeSector === 'Todos' ? undefined : area
+)
     const leaderboard = await getGamificationLeaderboard(sector);
     setData(leaderboard);
     setLoading(false);
@@ -60,10 +64,10 @@ export default function GamificationPage() {
               onChange={(e) => setActiveSector(e.target.value)}
               className="bg-transparent text-white text-[10px] font-black uppercase tracking-wider px-3 py-1.5 outline-none cursor-pointer"
             >
-              <option value="Todos" className="bg-[#0f1115]">Todos</option>
-              {COMPANY_AREAS.map(area => (
-                <option key={area.id} value={area.name} className="bg-[#0f1115]">{area.name}</option>
-              ))}
+            <option value="Todos">Todos</option>
+{COMPANY_AREAS.map(area => (
+  <option key={area.id} value={area.id}>{area.name}</option>
+))}
             </select>
           </div>
 
