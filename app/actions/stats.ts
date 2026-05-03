@@ -2,6 +2,7 @@
 
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
+import { Area } from '@prisma/client'
 import { startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear, subMonths } from 'date-fns'
 import { getLoggedBadgeUser } from './auth'
 
@@ -28,7 +29,7 @@ export async function getDashboardStats() {
 
     const orgFilter = user?.organizationId 
       ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
-      : {};
+      : {}
 
     const baseWhere = {
       ...orgFilter,
@@ -37,91 +38,39 @@ export async function getDashboardStats() {
 
     const [today, week, month, lastMonth, year, statusCounts] = await Promise.all([
       prisma.actionPlan.count({
-        where: {
-          ...baseWhere,
-          completedAt: {
-            gte: startOfDay(now),
-            lte: endOfDay(now)
-          }
-        }
+        where: { ...baseWhere, completedAt: { gte: startOfDay(now), lte: endOfDay(now) } }
       }),
       prisma.actionPlan.count({
-        where: {
-          ...baseWhere,
-          completedAt: {
-            gte: startOfWeek(now),
-            lte: endOfWeek(now)
-          }
-        }
+        where: { ...baseWhere, completedAt: { gte: startOfWeek(now), lte: endOfWeek(now) } }
       }),
       prisma.actionPlan.count({
-        where: {
-          ...baseWhere,
-          completedAt: {
-            gte: startOfMonth(now),
-            lte: endOfMonth(now)
-          }
-        }
+        where: { ...baseWhere, completedAt: { gte: startOfMonth(now), lte: endOfMonth(now) } }
       }),
       prisma.actionPlan.count({
-        where: {
-          ...baseWhere,
-          completedAt: {
-            gte: startOfMonth(subMonths(now, 1)),
-            lte: endOfMonth(subMonths(now, 1))
-          }
-        }
+        where: { ...baseWhere, completedAt: { gte: startOfMonth(subMonths(now, 1)), lte: endOfMonth(subMonths(now, 1)) } }
       }),
       prisma.actionPlan.count({
-        where: {
-          ...baseWhere,
-          completedAt: {
-            gte: startOfYear(now),
-            lte: endOfYear(now)
-          }
-        }
+        where: { ...baseWhere, completedAt: { gte: startOfYear(now), lte: endOfYear(now) } }
       }),
       prisma.actionPlan.groupBy({
         by: ['status'],
         where: orgFilter,
-        _count: {
-          _all: true
-        }
+        _count: { _all: true }
       })
     ])
 
-    const counts = {
-      EM_ANDAMENTO: 0,
-      CONCLUIDA: 0,
-      ATRASADA: 0,
-      CANCELADA: 0,
-    }
-
+    const counts = { EM_ANDAMENTO: 0, CONCLUIDA: 0, ATRASADA: 0, CANCELADA: 0 }
     statusCounts.forEach(s => {
-      if (s.status in counts) {
-        (counts as any)[s.status] = s._count._all || 0
-      }
+      if (s.status in counts) (counts as any)[s.status] = s._count._all || 0
     })
 
-    // Also calculate "Atrasada" based on date if status is not CONCLUIDA
     const overdueCount = await prisma.actionPlan.count({
-      where: {
-        ...orgFilter,
-        status: { not: 'CONCLUIDA' },
-        when: { lt: now }
-      }
+      where: { ...orgFilter, status: { not: 'CONCLUIDA' }, when: { lt: now } }
     })
 
     return { 
-      today, 
-      week, 
-      month, 
-      lastMonth,
-      year,
-      counts: {
-        ...counts,
-        ATRASADA: counts.ATRASADA + overdueCount
-      }
+      today, week, month, lastMonth, year,
+      counts: { ...counts, ATRASADA: counts.ATRASADA + overdueCount }
     }
   } catch (error) {
     console.error('Error fetching dashboard stats:', error)
@@ -142,30 +91,23 @@ export async function getDashboardActions() {
 
     const orgFilter = user?.organizationId 
       ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
-      : {};
+      : {}
 
     const actions = await prisma.actionPlan.findMany({
       where: {
         ...orgFilter,
         status: { not: 'CONCLUIDA' },
-        AND: [
-          {
-            OR: [
-              { when: { lte: endOfDay(now) } }, // Vencidas ou para hoje
-              { createdAt: { gte: startOfDay(now), lte: endOfDay(now) } }, // Criadas hoje
-              { prioritySLA: 'URGENTE_24H' },
-              { priority: { equals: 'URGENTE', mode: 'insensitive' } }
-            ]
-          }
-        ]
+        AND: [{
+          OR: [
+            { when: { lte: endOfDay(now) } },
+            { createdAt: { gte: startOfDay(now), lte: endOfDay(now) } },
+            { prioritySLA: 'URGENTE_24H' },
+            { priority: { equals: 'URGENTE', mode: 'insensitive' } }
+          ]
+        }]
       },
-      include: {
-        who: true
-      },
-      orderBy: [
-        { prioritySLA: 'asc' },
-        { when: 'asc' }
-      ]
+      include: { who: true },
+      orderBy: [{ prioritySLA: 'asc' }, { when: 'asc' }]
     })
 
     return actions
@@ -188,50 +130,21 @@ export async function getTeamStats() {
 
     const orgFilter = user?.organizationId 
       ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
-      : {};
+      : {}
 
-    const baseWhere = {
-      ...orgFilter,
-      status: 'CONCLUIDA' as const,
-    }
-
+    const baseWhere = { ...orgFilter, status: 'CONCLUIDA' as const }
     const roles = ['GERENTE', 'SUPERVISOR', 'COORDENADOR', 'LIDER', 'OPERADOR_I', 'AUXILIAR_OPERACAO']
-    
-    // We'll fetch all completed plans for the year and group them in memory for efficiency
-    // or fetch per role. Per role is easier to read.
-    
+
     const stats = await Promise.all(roles.map(async (role) => {
-      const roleWhere = {
-        ...baseWhere,
-        who: { role: role as any }
-      }
-
+      const roleWhere = { ...baseWhere, who: { role: role as any } }
       const [today, week, month, threeMonths, year] = await Promise.all([
-        prisma.actionPlan.count({
-          where: { ...roleWhere, completedAt: { gte: startOfDay(now), lte: endOfDay(now) } }
-        }),
-        prisma.actionPlan.count({
-          where: { ...roleWhere, completedAt: { gte: startOfWeek(now), lte: endOfWeek(now) } }
-        }),
-        prisma.actionPlan.count({
-          where: { ...roleWhere, completedAt: { gte: startOfMonth(now), lte: endOfMonth(now) } }
-        }),
-        prisma.actionPlan.count({
-          where: { ...roleWhere, completedAt: { gte: subMonths(now, 3) } }
-        }),
-        prisma.actionPlan.count({
-          where: { ...roleWhere, completedAt: { gte: startOfYear(now), lte: endOfYear(now) } }
-        })
+        prisma.actionPlan.count({ where: { ...roleWhere, completedAt: { gte: startOfDay(now), lte: endOfDay(now) } } }),
+        prisma.actionPlan.count({ where: { ...roleWhere, completedAt: { gte: startOfWeek(now), lte: endOfWeek(now) } } }),
+        prisma.actionPlan.count({ where: { ...roleWhere, completedAt: { gte: startOfMonth(now), lte: endOfMonth(now) } } }),
+        prisma.actionPlan.count({ where: { ...roleWhere, completedAt: { gte: subMonths(now, 3) } } }),
+        prisma.actionPlan.count({ where: { ...roleWhere, completedAt: { gte: startOfYear(now), lte: endOfYear(now) } } })
       ])
-
-      return {
-        role,
-        today,
-        week,
-        month,
-        threeMonths,
-        year
-      }
+      return { role, today, week, month, threeMonths, year }
     }))
 
     return stats
@@ -253,17 +166,11 @@ export async function getShiftStats() {
 
     const orgFilter = user?.organizationId 
       ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
-      : {};
+      : {}
 
-    const shifts = ['A', 'B', 'C', 'ADM']
-    
-    const stats = await Promise.all(shifts.map(async (shift) => {
+    const stats = await Promise.all(['A', 'B', 'C', 'ADM'].map(async (shift) => {
       const count = await prisma.actionPlan.count({
-        where: {
-          ...orgFilter,
-          status: 'CONCLUIDA',
-          who: { shift }
-        }
+        where: { ...orgFilter, status: 'CONCLUIDA', who: { shift } }
       })
       return { name: `Turno ${shift}`, value: count }
     }))
@@ -285,20 +192,13 @@ export async function getOperationalReporting() {
       select: { organizationId: true }
     })
 
-    const orgFilter = user?.organizationId 
-      ? { organizationId: user.organizationId }
-      : {};
-
+    const orgFilter = user?.organizationId ? { organizationId: user.organizationId } : {}
     const sixMonthsAgo = subMonths(startOfMonth(new Date()), 5)
 
-    // Fetch all plans that were either created OR completed in the last 6 months
     const plans = await prisma.actionPlan.findMany({
       where: {
         ...orgFilter,
-        OR: [
-          { createdAt: { gte: sixMonthsAgo } },
-          { completedAt: { gte: sixMonthsAgo } }
-        ]
+        OR: [{ createdAt: { gte: sixMonthsAgo } }, { completedAt: { gte: sixMonthsAgo } }]
       },
       include: {
         leader: { select: { name: true, firstName: true, lastName: true } },
@@ -306,68 +206,42 @@ export async function getOperationalReporting() {
       }
     })
 
-    // Helper to format month
     const formatMonth = (date: Date) => {
-      try {
-        return date.toLocaleString('pt-BR', { month: 'short' }).toUpperCase()
-      } catch (e) {
-        return '---'
-      }
+      try { return date.toLocaleString('pt-BR', { month: 'short' }).toUpperCase() }
+      catch { return '---' }
     }
 
     const leaderReport: Record<string, any> = {}
-    const shiftReport: Record<string, any> = {}
+    const shiftReport:  Record<string, any> = {}
     const memberReport: Record<string, any> = {}
 
-    // We iterate through plans and count them into the appropriate month slots
     plans.forEach(plan => {
       const leaderName = plan.leader.name || `${plan.leader.firstName} ${plan.leader.lastName}`
       const shift = plan.who.shift || 'N/A'
-      
-      // Count OPENED
+
       if (plan.createdAt >= sixMonthsAgo) {
         const month = formatMonth(plan.createdAt)
-        
-        // Leader
         const lKey = `${leaderName}-${month}`
         if (!leaderReport[lKey]) leaderReport[lKey] = { name: leaderName, month, opened: 0, closed: 0 }
         leaderReport[lKey].opened++
-
-        // Shift
         const sKey = `${shift}-${month}`
         if (!shiftReport[sKey]) shiftReport[sKey] = { shift, month, opened: 0, closed: 0 }
         shiftReport[sKey].opened++
-
-        // Member Participation (Created)
-        const participants = Array.from(new Set([plan.whoId, ...plan.participants]))
-        participants.forEach(pId => {
-          // We'll count participation based on creation date of the task
-          // This is a common heuristic
-        })
       }
 
-      // Count CLOSED
       if (plan.status === 'CONCLUIDA' && plan.completedAt && plan.completedAt >= sixMonthsAgo) {
         const month = formatMonth(plan.completedAt)
-
-        // Leader
         const lKey = `${leaderName}-${month}`
         if (!leaderReport[lKey]) leaderReport[lKey] = { name: leaderName, month, opened: 0, closed: 0 }
         leaderReport[lKey].closed++
-
-        // Shift
         const sKey = `${shift}-${month}`
         if (!shiftReport[sKey]) shiftReport[sKey] = { shift, month, opened: 0, closed: 0 }
         shiftReport[sKey].closed++
       }
     })
 
-    // Separate loop for Member Participation to handle many-to-many naming correctly
     const allUserIds = new Set<string>()
-    plans.forEach(p => {
-      allUserIds.add(p.whoId)
-      p.participants.forEach(id => allUserIds.add(id))
-    })
+    plans.forEach(p => { allUserIds.add(p.whoId); p.participants.forEach(id => allUserIds.add(id)) })
 
     const users = await prisma.user.findMany({
       where: { id: { in: Array.from(allUserIds) } },
@@ -377,21 +251,17 @@ export async function getOperationalReporting() {
 
     plans.forEach(plan => {
       const month = formatMonth(plan.createdAt)
-      const participants = Array.from(new Set([plan.whoId, ...plan.participants]))
-      
-      participants.forEach(pId => {
+      Array.from(new Set([plan.whoId, ...plan.participants])).forEach(pId => {
         const name = userMap.get(pId) || 'Desconhecido'
         const key = `${name}-${month}`
-        if (!memberReport[key]) {
-          memberReport[key] = { name, month, count: 0 }
-        }
+        if (!memberReport[key]) memberReport[key] = { name, month, count: 0 }
         memberReport[key].count++
       })
     })
 
     return {
       leaders: Object.values(leaderReport),
-      shifts: Object.values(shiftReport),
+      shifts:  Object.values(shiftReport),
       members: Object.values(memberReport)
     }
   } catch (error) {
@@ -413,101 +283,73 @@ export async function getGamificationLeaderboard(area?: string) {
     const orgId = userData?.organizationId
     if (!orgId) return null
 
-    const userFilter: any = { organizationId: orgId }
-if (area) {
-  userFilter.area = { equals: area }
-}
+    // ── Filtro de área ────────────────────────────────────────────────────────
+    // O enum Area do Prisma usa o nome TypeScript (ex: 'Biodiesel', 'Mecanica')
+    // O banco armazena o @map (ex: 'Mecânica'), mas o Prisma converte automaticamente
+    // quando passamos o nome do enum como string
+    const areaFilter = area && Object.values(Area).includes(area as Area)
+      ? { area: area as Area }
+      : {}
 
     const allAreaUsers = await prisma.user.findMany({
-      where: userFilter,
+      where: { organizationId: orgId, ...areaFilter },
       select: { id: true, name: true, firstName: true, lastName: true, area: true, setor: true, image: true }
     })
 
+    console.log(`[LEADERBOARD] area=${area} | encontrados=${allAreaUsers.length}`)
+
     const formatName = (user: any) => user.name || `${user.firstName || ''} ${user.lastName || ''}`.trim()
 
-    // 2. Initialize point maps for everyone in the area
-    const leaderPoints: Record<string, any> = {}
-    const memberPoints: Record<string, any> = {}
+    const leaderPoints:  Record<string, any> = {}
+    const memberPoints:  Record<string, any> = {}
     const leaderOpeners: Record<string, any> = {}
 
     allAreaUsers.forEach(user => {
-      const uId = user.id
+      const uId   = user.id
       const uName = formatName(user)
-      leaderPoints[uId] = { id: uId, name: uName, count: 0, image: user.image }
-      memberPoints[uId] = { id: uId, name: uName, count: 0, image: user.image }
+      leaderPoints [uId] = { id: uId, name: uName, count: 0, image: user.image }
+      memberPoints [uId] = { id: uId, name: uName, count: 0, image: user.image }
       leaderOpeners[uId] = { id: uId, name: uName, count: 0, image: user.image }
     })
 
-    // 3. Fetch plans for this month to calculate activity
     const startOfCurrentMonth = startOfMonth(new Date())
+
     const plans = await prisma.actionPlan.findMany({
-      where: {
-        organizationId: orgId,
-        createdAt: { gte: startOfCurrentMonth }
-      },
+      where: { organizationId: orgId, createdAt: { gte: startOfCurrentMonth } },
       include: {
         leader: { select: { id: true, area: true } },
-        who: { select: { id: true, area: true } },
+        who:    { select: { id: true, area: true } },
       }
     })
 
     plans.forEach(plan => {
-      // 1. Pipeline Stats (Openings)
       if (leaderOpeners[plan.leaderId]) {
         leaderOpeners[plan.leaderId].count++
       }
 
-      // 2. Points (Only for CONCLUDED plans)
       if (plan.status === 'CONCLUIDA' && plan.completedAt && plan.completedAt >= startOfCurrentMonth) {
-        const POINTS_LEADER = 100
-        const POINTS_RESPONSIBLE = 100
-        const POINTS_PARTICIPANT = 25
-
-        // Leader Points
-        if (leaderPoints[plan.leaderId]) {
-          leaderPoints[plan.leaderId].count += POINTS_LEADER
-        }
-
-        // Responsible (Who) Points
-        if (memberPoints[plan.whoId]) {
-          memberPoints[plan.whoId].count += POINTS_RESPONSIBLE
-        }
-
-        // Participants Points
+        if (leaderPoints[plan.leaderId]) leaderPoints[plan.leaderId].count += 100
+        if (memberPoints[plan.whoId])   memberPoints[plan.whoId].count   += 100
         plan.participants.forEach(pId => {
-          if (memberPoints[pId]) {
-            memberPoints[pId].count += POINTS_PARTICIPANT
-          }
+          if (memberPoints[pId]) memberPoints[pId].count += 25
         })
       }
     })
 
-    const sortAndRank = (obj: any) => {
-      return Object.values(obj)
-        .sort((a: any, b: any) => {
-          // Primary sort: count
-          if (b.count !== a.count) return b.count - a.count
-          // Secondary sort: name (alphabetical)
-          return a.name.localeCompare(b.name)
-        })
+    const sortAndRank = (obj: Record<string, any>) =>
+      Object.values(obj)
+        .sort((a: any, b: any) =>
+          b.count !== a.count ? b.count - a.count : a.name.localeCompare(b.name)
+        )
         .map((item: any, index: number) => ({ ...item, rank: index + 1 }))
-        // If sorting all users, we might want to slice to top 10 or something
-        // But the users wants EVERYONE to appear. The component limits to top 5 currently?
-        // Let's return more to be safe, the UI can slice if it wants, or we can slice here.
-        // The UI seems to map over all returned data.
-        // Actually, the previous version sliced to 5.
-        // But if they want to see everyone from Biodiesel, I should probably return more.
-    }
 
-    // Calculate Global Total Points
-    // This should probably be the sum of everyone in the org, or just the filtered group?
-    // User said "engajamento da equipe", let's sum the filtered group's points.
-    const globalPoints = Object.values(memberPoints).reduce((acc: number, curr: any) => acc + curr.count, 0) + 
-                         Object.values(leaderPoints).reduce((acc: number, curr: any) => acc + curr.count, 0)
+    const globalPoints =
+      Object.values(memberPoints).reduce((acc: number, curr: any) => acc + curr.count, 0) +
+      Object.values(leaderPoints).reduce((acc: number, curr: any) => acc + curr.count, 0)
 
     return {
-      openers: sortAndRank(leaderOpeners).slice(0, 50), 
-      closers: sortAndRank(leaderPoints).slice(0, 50),
+      openers:      sortAndRank(leaderOpeners).slice(0, 50),
+      closers:      sortAndRank(leaderPoints).slice(0, 50),
       participants: sortAndRank(memberPoints).slice(0, 50),
       globalPoints
     }
