@@ -290,6 +290,13 @@ export async function getGamificationLeaderboard(area?: string) {
    const areaFilter = area && area !== 'Todos'
   ? { area: area as Area }
   : {}
+
+    const allAreaUsers = await prisma.user.findMany({
+  where: { organizationId: orgId, ...areaFilter },
+  select: { id: true, name: true, firstName: true, lastName: true, area: true, setor: true, image: true }
+})
+
+console.log('[LEADERBOARD] users encontrados:', allAreaUsers.length, '| area:', area)
     const allAreaUsers = await prisma.user.findMany({
       where: { organizationId: orgId, ...areaFilter },
       select: { id: true, name: true, firstName: true, lastName: true, area: true, setor: true, image: true }
