@@ -2,7 +2,7 @@
 'use server'
 
 import { GoogleGenAI } from '@google/genai'
-import { getBottleneckRawData, type BottleneckData } from './ai-stats'
+import { getBottleneckRawData, type BottleneckData } from '@/app/actions/ai-stats'
 
 const COMPLETION_TARGET = 85
 
