@@ -32,7 +32,7 @@ enum Role {
   OPERADOR_CARREGAMENTO_III
 }
 
-enum Area {
+enum area {
   Biodiesel
   Mecanica               @map("Mecânica")
   Eletrica               @map("Elétrica")
