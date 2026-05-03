@@ -35,10 +35,10 @@ export default function GamificationPage() {
   }, [activeSector]);
 
   useEffect(() => {
-    loadLeaderboard();
+    void loadLeaderboard();
   }, [loadLeaderboard]);
 
-  const totalPoints = 125000; // Mock total or could be calculated if we had a points table
+  const totalPoints = data?.globalPoints || 0;
 
   return (
     <MainLayout>
