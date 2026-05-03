@@ -1,14 +1,25 @@
 export const COMPANY_AREAS = [
-  { id: 'INDUSTRIAL', name: 'Área Industrial' },
-  { id: 'MANUTENCAO', name: 'Manutenção' },
-  { id: 'INSTRUMENTACAO', name: 'Instrumentação' },
-  { id: 'ELETRICA', name: 'Elétrica' },
-  { id: 'BIODIESEL', name: 'Biodiesel' },
-  { id: 'OPERACAO', name: 'Operação' },
-  { id: 'LABORATORIO', name: 'Laboratório' },
-  { id: 'CARREGAMENTO', name: 'Carregamento' },
-  { id: 'ENGENHARIA', name: 'Engenharia' },
-  { id: 'GESTAO', name: 'Gestão' },
-] as const;
+  { id: 'Biodiesel',              name: 'Biodiesel' },
+  { id: 'Mecanica',               name: 'Mecânica' },
+  { id: 'Eletrica',               name: 'Elétrica' },
+  { id: 'Instrumentacao',         name: 'Instrumentação' },
+  { id: 'Destilaria',             name: 'Destilaria' },
+  { id: 'Armazem',                name: 'Armazém' },
+  { id: 'Apoio',                  name: 'Apoio' },
+  { id: 'Seguranca',              name: 'Segurança' },
+  { id: 'Moenda',                 name: 'Moenda' },
+  { id: 'Calderaria',             name: 'Calderaria' },
+  { id: 'Evaporacao',             name: 'Evaporação' },
+  { id: 'Caldeira',               name: 'Caldeira' },
+  { id: 'TI',                     name: 'TI' },
+  { id: 'Portaria',               name: 'Portaria' },
+  { id: 'Carregamento',           name: 'Carregamento' },
+  { id: 'Agricola',               name: 'Agrícola' },
+  { id: 'RH',                     name: 'RH' },
+  { id: 'DP',                     name: 'DP' },
+  { id: 'Ambulatorio',            name: 'Ambulatório' },
+  { id: 'Sacarose',               name: 'Sacarose' },
+  { id: 'Laboratorio_Industrial', name: 'Laboratório Industrial' },
+] as const
 
-export type CompanyArea = typeof COMPANY_AREAS[number]['id'];
+export type CompanyArea = typeof COMPANY_AREAS[number]['id']
