@@ -60,6 +60,7 @@ export async function getResponsibles() {
         image: true,
         role: true,
         setor: true,
+        area: true,
         shift: true,
         team: true,
         badgeNumber: true,
@@ -177,6 +178,7 @@ export async function upsertTeamMember(data: any) {
   
   // Garantir que setor tem valor padrão
   const setorValue = rest.setor && rest.setor.trim() !== '' ? rest.setor : 'produção'
+  const areaValue = rest.area && rest.area.trim() !== '' ? rest.area : setorValue // Fallback para setor se área não for informada
   
   const userData: any = {
     name: (rest.name || `${rest.firstName || ''} ${rest.lastName || ''}`).trim(),
@@ -186,6 +188,7 @@ export async function upsertTeamMember(data: any) {
     image: rest.image || null,
     role: mappedRole,
     setor: setorValue,
+    area: areaValue,
     shift: rest.shift || 'A',
     whatsapp: rest.whatsapp || null,
     badgeNumber: rest.badgeNumber || null,
@@ -285,6 +288,7 @@ export async function getAllTeamMembers() {
         image: true,
         role: true,
         setor: true,
+        area: true,
         shift: true,
         team: true,
         badgeNumber: true,
@@ -329,6 +333,7 @@ export async function getProfile() {
       admissionDate: true,
       badgeNumber: true,
       setor: true,
+      area: true,
       shift: true,
       isManagement: true,
       points: true,
