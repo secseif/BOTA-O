@@ -11,6 +11,7 @@ import { LayoutDashboard, CheckCircle2, TrendingUp, Users, Calendar, AlertCircle
 import { FormattedDate } from '@/components/FormattedDate'
 import { usePusher } from '@/hooks/usePusher'
 import { AIBottleneckInsights } from '@/components/AIBottleneckInsights'
+import { OperationalReports } from '@/components/OperationalReports'
 import Image from 'next/image'
 import { 
   BarChart, 
@@ -214,6 +215,12 @@ export default function DashboardPage() {
               </ResponsiveContainer>
             </div>
           </div>
+        </div>
+      )}
+
+      {isAuthorized && (
+        <div className="mb-12">
+          <OperationalReports />
         </div>
       )}
 
