@@ -415,7 +415,7 @@ export async function getGamificationLeaderboard(area?: string) {
 
     const userFilter: any = { organizationId: orgId }
 if (area) {
-  userFilter.area = area as any  // funciona pois 'Biodiesel' é o nome do enum
+  userFilter.area = { equals: area }
 }
 
     const allAreaUsers = await prisma.user.findMany({
