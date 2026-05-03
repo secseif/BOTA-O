@@ -274,3 +274,128 @@ export async function getShiftStats() {
     return []
   }
 }
+
+export async function getOperationalReporting() {
+  const userSession = await getCurrentUser()
+  if (!userSession) return null
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: userSession.id },
+      select: { organizationId: true }
+    })
+
+    const orgFilter = user?.organizationId 
+      ? { organizationId: user.organizationId }
+      : {};
+
+    const sixMonthsAgo = subMonths(startOfMonth(new Date()), 5)
+
+    // Fetch all plans that were either created OR completed in the last 6 months
+    const plans = await prisma.actionPlan.findMany({
+      where: {
+        ...orgFilter,
+        OR: [
+          { createdAt: { gte: sixMonthsAgo } },
+          { completedAt: { gte: sixMonthsAgo } }
+        ]
+      },
+      include: {
+        leader: { select: { name: true, firstName: true, lastName: true } },
+        who: { select: { id: true, name: true, firstName: true, lastName: true, shift: true } },
+      }
+    })
+
+    // Helper to format month
+    const formatMonth = (date: Date) => {
+      try {
+        return date.toLocaleString('pt-BR', { month: 'short' }).toUpperCase()
+      } catch (e) {
+        return '---'
+      }
+    }
+
+    const leaderReport: Record<string, any> = {}
+    const shiftReport: Record<string, any> = {}
+    const memberReport: Record<string, any> = {}
+
+    // We iterate through plans and count them into the appropriate month slots
+    plans.forEach(plan => {
+      const leaderName = plan.leader.name || `${plan.leader.firstName} ${plan.leader.lastName}`
+      const shift = plan.who.shift || 'N/A'
+      
+      // Count OPENED
+      if (plan.createdAt >= sixMonthsAgo) {
+        const month = formatMonth(plan.createdAt)
+        
+        // Leader
+        const lKey = `${leaderName}-${month}`
+        if (!leaderReport[lKey]) leaderReport[lKey] = { name: leaderName, month, opened: 0, closed: 0 }
+        leaderReport[lKey].opened++
+
+        // Shift
+        const sKey = `${shift}-${month}`
+        if (!shiftReport[sKey]) shiftReport[sKey] = { shift, month, opened: 0, closed: 0 }
+        shiftReport[sKey].opened++
+
+        // Member Participation (Created)
+        const participants = Array.from(new Set([plan.whoId, ...plan.participants]))
+        participants.forEach(pId => {
+          // We'll count participation based on creation date of the task
+          // This is a common heuristic
+        })
+      }
+
+      // Count CLOSED
+      if (plan.status === 'CONCLUIDA' && plan.completedAt && plan.completedAt >= sixMonthsAgo) {
+        const month = formatMonth(plan.completedAt)
+
+        // Leader
+        const lKey = `${leaderName}-${month}`
+        if (!leaderReport[lKey]) leaderReport[lKey] = { name: leaderName, month, opened: 0, closed: 0 }
+        leaderReport[lKey].closed++
+
+        // Shift
+        const sKey = `${shift}-${month}`
+        if (!shiftReport[sKey]) shiftReport[sKey] = { shift, month, opened: 0, closed: 0 }
+        shiftReport[sKey].closed++
+      }
+    })
+
+    // Separate loop for Member Participation to handle many-to-many naming correctly
+    const allUserIds = new Set<string>()
+    plans.forEach(p => {
+      allUserIds.add(p.whoId)
+      p.participants.forEach(id => allUserIds.add(id))
+    })
+
+    const users = await prisma.user.findMany({
+      where: { id: { in: Array.from(allUserIds) } },
+      select: { id: true, name: true, firstName: true, lastName: true }
+    })
+    const userMap = new Map(users.map(u => [u.id, u.name || `${u.firstName} ${u.lastName}`]))
+
+    plans.forEach(plan => {
+      const month = formatMonth(plan.createdAt)
+      const participants = Array.from(new Set([plan.whoId, ...plan.participants]))
+      
+      participants.forEach(pId => {
+        const name = userMap.get(pId) || 'Desconhecido'
+        const key = `${name}-${month}`
+        if (!memberReport[key]) {
+          memberReport[key] = { name, month, count: 0 }
+        }
+        memberReport[key].count++
+      })
+    })
+
+    return {
+      leaders: Object.values(leaderReport),
+      shifts: Object.values(shiftReport),
+      members: Object.values(memberReport)
+    }
+  } catch (error) {
+    console.error('Error fetching operational reporting:', error)
+    return null
+  }
+}
