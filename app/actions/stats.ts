@@ -400,7 +400,7 @@ export async function getOperationalReporting() {
   }
 }
 
-export async function getGamificationLeaderboard(setor?: string) {
+export async function getGamificationLeaderboard(area?: string) {
   const userSession = await getCurrentUser()
   if (!userSession) return null
 
@@ -413,96 +413,71 @@ export async function getGamificationLeaderboard(setor?: string) {
     const orgId = userData?.organizationId
     if (!orgId) return null
 
-    const orgFilter = { organizationId: orgId }
-    
-    // Monthly filter
-    const startOfCurrentMonth = startOfMonth(new Date())
+    // 1. Fetch ALL users from this organization (and filtered by area if provided)
+    // This ensures everyone shows up even with 0 points.
+    const userFilter: any = { organizationId: orgId }
+    if (area) {
+      userFilter.area = area
+    }
 
-    // Fetch plans for this month
+    const allAreaUsers = await prisma.user.findMany({
+      where: userFilter,
+      select: { id: true, name: true, firstName: true, lastName: true, area: true, setor: true, image: true }
+    })
+
+    const formatName = (user: any) => user.name || `${user.firstName || ''} ${user.lastName || ''}`.trim()
+
+    // 2. Initialize point maps for everyone in the area
+    const leaderPoints: Record<string, any> = {}
+    const memberPoints: Record<string, any> = {}
+    const leaderOpeners: Record<string, any> = {}
+
+    allAreaUsers.forEach(user => {
+      const uId = user.id
+      const uName = formatName(user)
+      leaderPoints[uId] = { id: uId, name: uName, count: 0, image: user.image }
+      memberPoints[uId] = { id: uId, name: uName, count: 0, image: user.image }
+      leaderOpeners[uId] = { id: uId, name: uName, count: 0, image: user.image }
+    })
+
+    // 3. Fetch plans for this month to calculate activity
+    const startOfCurrentMonth = startOfMonth(new Date())
     const plans = await prisma.actionPlan.findMany({
       where: {
-        ...orgFilter,
+        organizationId: orgId,
         createdAt: { gte: startOfCurrentMonth }
       },
       include: {
-        leader: { select: { id: true, name: true, firstName: true, lastName: true, setor: true, image: true } },
-        who: { select: { id: true, name: true, firstName: true, lastName: true, setor: true, image: true } },
+        leader: { select: { id: true, area: true } },
+        who: { select: { id: true, area: true } },
       }
     })
-
-    // Fetch users for member participation and image mapping
-    // To handle participants array
-    const allParticipantIds = new Set<string>()
-    plans.forEach(p => {
-      p.participants.forEach(id => allParticipantIds.add(id))
-    })
-
-    const auxiliaryUsers = await prisma.user.findMany({
-      where: { id: { in: Array.from(allParticipantIds) } },
-      select: { id: true, name: true, firstName: true, lastName: true, setor: true, image: true }
-    })
-
-    const userMap = new Map()
-    auxiliaryUsers.forEach(u => userMap.set(u.id, u))
-
-    // Helper for formatting name
-    const formatName = (user: any) => user.name || `${user.firstName || ''} ${user.lastName || ''}`.trim()
-
-    // Leaderboards
-    const leaderPoints: Record<string, any> = {}
-    const memberPoints: Record<string, any> = {}
-    
-    // Stats for pipeline (not points)
-    const leaderOpeners: Record<string, any> = {}
 
     plans.forEach(plan => {
-      const leaderName = formatName(plan.leader)
-      const leaderMatches = !setor || plan.leader.setor === setor
-      
-      // 1. Pipeline Stats (Count all openings in the month)
-      if (leaderMatches) {
-        const lId = plan.leaderId
-        if (!leaderOpeners[lId]) {
-          leaderOpeners[lId] = { id: lId, name: leaderName, count: 0, image: plan.leader.image }
-        }
-        leaderOpeners[lId].count++
+      // 1. Pipeline Stats (Openings)
+      if (leaderOpeners[plan.leaderId]) {
+        leaderOpeners[plan.leaderId].count++
       }
 
-      // 2. Points Calculation (Only for CONCLUDED plans)
+      // 2. Points (Only for CONCLUDED plans)
       if (plan.status === 'CONCLUIDA' && plan.completedAt && plan.completedAt >= startOfCurrentMonth) {
-        // Point Values
         const POINTS_LEADER = 100
         const POINTS_RESPONSIBLE = 100
         const POINTS_PARTICIPANT = 25
 
         // Leader Points
-        if (leaderMatches) {
-          const lId = plan.leaderId
-          if (!leaderPoints[lId]) {
-            leaderPoints[lId] = { id: lId, name: leaderName, count: 0, image: plan.leader.image }
-          }
-          leaderPoints[lId].count += POINTS_LEADER
+        if (leaderPoints[plan.leaderId]) {
+          leaderPoints[plan.leaderId].count += POINTS_LEADER
         }
 
         // Responsible (Who) Points
-        const responsibleName = formatName(plan.who)
-        const whoMatches = !setor || plan.who.setor === setor
-        if (whoMatches) {
-          const rId = plan.whoId
-          if (!memberPoints[rId]) {
-            memberPoints[rId] = { id: rId, name: responsibleName, count: 0, image: plan.who.image }
-          }
-          memberPoints[rId].count += POINTS_RESPONSIBLE
+        if (memberPoints[plan.whoId]) {
+          memberPoints[plan.whoId].count += POINTS_RESPONSIBLE
         }
 
         // Participants Points
         plan.participants.forEach(pId => {
-          const pUser = userMap.get(pId)
-          if (pUser && (!setor || pUser.setor === setor)) {
-            const pName = formatName(pUser)
-            if (!memberPoints[pId]) {
-              memberPoints[pId] = { id: pId, name: pName, count: 0, image: pUser.image }
-            }
+          if (memberPoints[pId]) {
             memberPoints[pId].count += POINTS_PARTICIPANT
           }
         })
@@ -511,19 +486,31 @@ export async function getGamificationLeaderboard(setor?: string) {
 
     const sortAndRank = (obj: any) => {
       return Object.values(obj)
-        .sort((a: any, b: any) => b.count - a.count)
+        .sort((a: any, b: any) => {
+          // Primary sort: count
+          if (b.count !== a.count) return b.count - a.count
+          // Secondary sort: name (alphabetical)
+          return a.name.localeCompare(b.name)
+        })
         .map((item: any, index: number) => ({ ...item, rank: index + 1 }))
-        .slice(0, 5)
+        // If sorting all users, we might want to slice to top 10 or something
+        // But the users wants EVERYONE to appear. The component limits to top 5 currently?
+        // Let's return more to be safe, the UI can slice if it wants, or we can slice here.
+        // The UI seems to map over all returned data.
+        // Actually, the previous version sliced to 5.
+        // But if they want to see everyone from Biodiesel, I should probably return more.
     }
 
-    // Calculate Global Total Points for this organization/month (filtered by setor if any)
+    // Calculate Global Total Points
+    // This should probably be the sum of everyone in the org, or just the filtered group?
+    // User said "engajamento da equipe", let's sum the filtered group's points.
     const globalPoints = Object.values(memberPoints).reduce((acc: number, curr: any) => acc + curr.count, 0) + 
                          Object.values(leaderPoints).reduce((acc: number, curr: any) => acc + curr.count, 0)
 
     return {
-      openers: sortAndRank(leaderOpeners),
-      closers: sortAndRank(leaderPoints), // This is now Points based for Leaders
-      participants: sortAndRank(memberPoints), // This is now Points based for Members
+      openers: sortAndRank(leaderOpeners).slice(0, 50), 
+      closers: sortAndRank(leaderPoints).slice(0, 50),
+      participants: sortAndRank(memberPoints).slice(0, 50),
       globalPoints
     }
   } catch (error) {
