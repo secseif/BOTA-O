@@ -111,7 +111,6 @@ model User {
   birthDate     DateTime?
   admissionDate DateTime?
   setor         String?
-  area          String?
   shift         String?   // Turno A, B, C, ADM
   points        Int       @default(0)
   xp            Int       @default(0)
