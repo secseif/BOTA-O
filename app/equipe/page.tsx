@@ -39,6 +39,8 @@ import { getLoggedBadgeUser, logoutBadge } from '@/app/actions/auth';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 
+import { COMPANY_AREAS } from '@/lib/constants';
+
 export default function TeamPage() {
   const router = useRouter();
   const [team, setTeam] = useState<any[]>([]);
@@ -502,18 +504,29 @@ export default function TeamPage() {
         ) : (
           <div className="space-y-8">
             <div className="flex gap-2 overflow-x-auto pb-4 no-scrollbar">
-              {['Todos', 'Operação', 'Laboratório', 'Carregamento', 'Manutenção', 'Engenharia', 'Gestão'].map((sector) => (
+              <button
+                onClick={() => setActiveSector('Todos')}
+                className={cn(
+                  "px-6 py-2.5 rounded-xl font-bold text-xs transition-all whitespace-nowrap uppercase tracking-widest border",
+                  activeSector === 'Todos' 
+                    ? "bg-blue-600 border-blue-500 text-white shadow-lg shadow-blue-600/20" 
+                    : "bg-white/5 border-white/10 text-white/40 hover:text-white hover:border-white/20"
+                )}
+              >
+                Todos
+              </button>
+              {COMPANY_AREAS.map((area) => (
                 <button
-                  key={sector}
-                  onClick={() => setActiveSector(sector)}
+                  key={area.id}
+                  onClick={() => setActiveSector(area.name)}
                   className={cn(
                     "px-6 py-2.5 rounded-xl font-bold text-xs transition-all whitespace-nowrap uppercase tracking-widest border",
-                    activeSector === sector 
+                    activeSector === area.name 
                       ? "bg-blue-600 border-blue-500 text-white shadow-lg shadow-blue-600/20" 
                       : "bg-white/5 border-white/10 text-white/40 hover:text-white hover:border-white/20"
                   )}
                 >
-                  {sector}
+                  {area.name}
                 </button>
               ))}
             </div>
@@ -761,18 +774,29 @@ export default function TeamPage() {
                 />
               </div>
               <div className="flex gap-2 overflow-x-auto pb-2 md:pb-0 no-scrollbar">
-                {['Todos', 'Operação', 'Laboratório', 'Carregamento', 'Manutenção', 'Engenharia', 'Gestão'].map((sector) => (
+                <button
+                  onClick={() => setActiveSector('Todos')}
+                  className={cn(
+                    "px-4 py-2.5 rounded-xl font-bold text-xs transition-all whitespace-nowrap",
+                    activeSector === 'Todos' 
+                      ? "bg-blue-600 text-white shadow-lg shadow-blue-600/20" 
+                      : "bg-black/40 text-white/40 hover:text-white border border-white/5"
+                  )}
+                >
+                  Todos
+                </button>
+                {COMPANY_AREAS.map((area) => (
                   <button
-                    key={sector}
-                    onClick={() => setActiveSector(sector)}
+                    key={area.id}
+                    onClick={() => setActiveSector(area.name)}
                     className={cn(
                       "px-4 py-2.5 rounded-xl font-bold text-xs transition-all whitespace-nowrap",
-                      activeSector === sector 
+                      activeSector === area.name 
                         ? "bg-blue-600 text-white shadow-lg shadow-blue-600/20" 
                         : "bg-black/40 text-white/40 hover:text-white border border-white/5"
                     )}
                   >
-                    {sector}
+                    {area.name}
                   </button>
                 ))}
               </div>
@@ -1083,12 +1107,11 @@ export default function TeamPage() {
                 onChange={(e) => setFormData({...formData, setor: e.target.value})}
                 className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-blue-600/40 outline-none appearance-none"
               >
-                <option value="Operação" className="bg-[#0f1115]">Operação</option>
-                <option value="Laboratório" className="bg-[#0f1115]">Laboratório</option>
-                <option value="Carregamento" className="bg-[#0f1115]">Carregamento</option>
-                <option value="Manutenção" className="bg-[#0f1115]">Manutenção</option>
-                <option value="Engenharia" className="bg-[#0f1115]">Engenharia</option>
-                <option value="Gestão" className="bg-[#0f1115]">Gestão</option>
+                {COMPANY_AREAS.map((area) => (
+                  <option key={area.id} value={area.name} className="bg-[#0f1115]">
+                    {area.name}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
