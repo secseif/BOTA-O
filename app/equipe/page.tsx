@@ -73,6 +73,7 @@ export default function TeamPage() {
     isManagement: false,
     role: 'Operador I',
     setor: 'Operação',
+    area: 'Biodiesel',
     age: undefined,
     whatsapp: '',
     email: '',
@@ -149,7 +150,7 @@ export default function TeamPage() {
   }, []);
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, [loadData]);
 
   const openCreateModal = () => {
@@ -162,6 +163,7 @@ export default function TeamPage() {
       isManagement: false,
       role: 'Operador I',
       setor: 'Operação',
+      area: 'Biodiesel',
       age: undefined,
       whatsapp: '',
       email: '',
@@ -183,6 +185,7 @@ export default function TeamPage() {
       isManagement: member.isManagement || false,
       role: member.role || 'Operador I',
       setor: member.setor || 'Operação',
+      area: member.area || (member.setor === 'Biodiesel' ? 'Biodiesel' : 'Operação'),
       age: member.age,
       whatsapp: member.whatsapp || '',
       email: member.email || '',
@@ -1107,6 +1110,21 @@ export default function TeamPage() {
                 onChange={(e) => setFormData({...formData, setor: e.target.value})}
                 className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-blue-600/40 outline-none appearance-none"
               >
+                {COMPANY_AREAS.map((area) => (
+                  <option key={area.id} value={area.name} className="bg-[#0f1115]">
+                    {area.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-white/70 mb-2">Área (Filtro Gamificação)</label>
+              <select 
+                value={formData.area}
+                onChange={(e) => setFormData({...formData, area: e.target.value})}
+                className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-blue-600/40 outline-none appearance-none"
+              >
+                <option value="" className="bg-[#0f1115]">Selecione uma área</option>
                 {COMPANY_AREAS.map((area) => (
                   <option key={area.id} value={area.name} className="bg-[#0f1115]">
                     {area.name}
