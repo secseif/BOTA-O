@@ -2,7 +2,6 @@
 
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
-import { Area } from '@prisma/client'
 import { startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear, subMonths } from 'date-fns'
 import { getLoggedBadgeUser } from './auth'
 
@@ -281,18 +280,27 @@ export async function getGamificationLeaderboard(area?: string) {
     })
 
     const orgId = userData?.organizationId
-    if (!orgId) return null
+    if (!orgId) {
+      console.log(`[LEADERBOARD] Erro: Usuário logado (${userSession.id}) não tem organizationId`)
+      return null
+    }
 
-    const areaFilter = area && area !== 'Todos'
-      ? { area: area as Area }
-      : {}
+    console.log(`[LEADERBOARD] Buscando para orgId=${orgId} e area=${area}`)
 
     const allAreaUsers = await prisma.user.findMany({
-      where: { organizationId: orgId, ...areaFilter },
+      where: { 
+        organizationId: orgId,
+        ...(area && area !== 'Todos' ? {
+          OR: [
+            { area: { equals: area, mode: 'insensitive' as any } },
+            { area: { equals: area.trim(), mode: 'insensitive' as any } }
+          ]
+        } : {})
+      },
       select: { id: true, name: true, firstName: true, lastName: true, area: true, setor: true, image: true }
     })
 
-    console.log(`[LEADERBOARD] area=${area} | encontrados=${allAreaUsers.length}`)
+    console.log(`[LEADERBOARD] Encontrados ${allAreaUsers.length} usuários na área ${area || 'Todos'}`)
 
     const formatName = (user: any) => user.name || `${user.firstName || ''} ${user.lastName || ''}`.trim()
 
