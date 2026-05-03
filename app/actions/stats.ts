@@ -413,12 +413,10 @@ export async function getGamificationLeaderboard(area?: string) {
     const orgId = userData?.organizationId
     if (!orgId) return null
 
-    // 1. Fetch ALL users from this organization (and filtered by area if provided)
-    // This ensures everyone shows up even with 0 points.
     const userFilter: any = { organizationId: orgId }
-    if (area) {
-      userFilter.area = area
-    }
+if (area) {
+  userFilter.area = area as any  // funciona pois 'Biodiesel' é o nome do enum
+}
 
     const allAreaUsers = await prisma.user.findMany({
       where: userFilter,
