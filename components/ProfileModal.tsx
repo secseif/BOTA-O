@@ -21,12 +21,6 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    if (isOpen) {
-      loadProfile();
-    }
-  }, [isOpen]);
-
   const loadProfile = async () => {
     setIsLoading(true);
     try {
@@ -38,6 +32,12 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
       setIsLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (isOpen) {
+      void loadProfile();
+    }
+  }, [isOpen]);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
