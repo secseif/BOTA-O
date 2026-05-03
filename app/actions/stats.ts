@@ -287,10 +287,9 @@ export async function getGamificationLeaderboard(area?: string) {
     // O enum Area do Prisma usa o nome TypeScript (ex: 'Biodiesel', 'Mecanica')
     // O banco armazena o @map (ex: 'Mecânica'), mas o Prisma converte automaticamente
     // quando passamos o nome do enum como string
-    const areaFilter = area && Object.values(Area).includes(area as Area)
-      ? { area: area as Area }
-      : {}
-
+   const areaFilter = area && area !== 'Todos'
+  ? { area: area as Area }
+  : {}
     const allAreaUsers = await prisma.user.findMany({
       where: { organizationId: orgId, ...areaFilter },
       select: { id: true, name: true, firstName: true, lastName: true, area: true, setor: true, image: true }
