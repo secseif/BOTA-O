@@ -3,18 +3,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { MainLayout } from '@/components/MainLayout';
 import { 
-  Trophy, 
-  Rocket, 
-  CheckCircle2, 
-  Users, 
-  Medal, 
-  ShieldCheck, 
-  Star, 
-  Lock, 
-  Info,
-  BookOpen,
-  Filter,
-  Loader2
+  Trophy, Rocket, CheckCircle2, Users, Medal, 
+  ShieldCheck, Star, Lock, Info, BookOpen, Filter, Loader2
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getGamificationLeaderboard } from '@/app/actions/stats';
@@ -28,12 +18,9 @@ export default function GamificationPage() {
 
   const loadLeaderboard = useCallback(async () => {
     setLoading(true);
-   // passa o id (valor do enum) não o name
-const area = COMPANY_AREAS.find(a => a.name === activeSector)?.id
-const leaderboard = await getGamificationLeaderboard(
-  activeSector === 'Todos' ? undefined : area
-)
-    const leaderboard = await getGamificationLeaderboard(sector);
+    const leaderboard = await getGamificationLeaderboard(
+      activeSector === 'Todos' ? undefined : activeSector
+    );
     setData(leaderboard);
     setLoading(false);
   }, [activeSector]);
@@ -48,12 +35,15 @@ const leaderboard = await getGamificationLeaderboard(
     <MainLayout>
       <section className="flex flex-col xl:flex-row xl:items-end justify-between gap-6 mb-8">
         <div>
-          <h2 className="text-[3.5rem] font-black tracking-tighter text-on-surface leading-none uppercase italic animate-in fade-in slide-in-from-left duration-700">Gamificação <span className="text-blue-500">BOTACAO</span></h2>
-          <p className="text-on-surface-variant text-base mt-2 max-w-2xl font-bold uppercase tracking-widest opacity-60">Engajamento e reconhecimento da equipe através de performance.</p>
+          <h2 className="text-[3.5rem] font-black tracking-tighter text-on-surface leading-none uppercase italic animate-in fade-in slide-in-from-left duration-700">
+            Gamificação <span className="text-blue-500">BOTACAO</span>
+          </h2>
+          <p className="text-on-surface-variant text-base mt-2 max-w-2xl font-bold uppercase tracking-widest opacity-60">
+            Engajamento e reconhecimento da equipe através de performance.
+          </p>
         </div>
         
         <div className="flex flex-wrap items-center gap-4">
-          {/* Sector Filter */}
           <div className="flex items-center gap-2 bg-white/5 border border-white/10 p-1 rounded-2xl">
             <div className="flex items-center gap-2 px-3 py-1 text-blue-500">
               <Filter className="w-3.5 h-3.5" />
@@ -64,10 +54,12 @@ const leaderboard = await getGamificationLeaderboard(
               onChange={(e) => setActiveSector(e.target.value)}
               className="bg-transparent text-white text-[10px] font-black uppercase tracking-wider px-3 py-1.5 outline-none cursor-pointer"
             >
-            <option value="Todos">Todos</option>
-{COMPANY_AREAS.map(area => (
-  <option key={area.id} value={area.id}>{area.name}</option>
-))}
+              <option value="Todos" className="bg-[#0f1115]">Todos</option>
+              {COMPANY_AREAS.map(area => (
+                <option key={area.id} value={area.id} className="bg-[#0f1115]">
+                  {area.name}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -77,7 +69,9 @@ const leaderboard = await getGamificationLeaderboard(
             </div>
             <div>
               <p className="text-[10px] uppercase tracking-widest text-white/40 font-black">Pontos Globais</p>
-              <p className="text-2xl font-black text-white tracking-tighter line-clamp-1">{totalPoints.toLocaleString()} <span className="text-xs text-blue-500 ml-1 italic">PTS</span></p>
+              <p className="text-2xl font-black text-white tracking-tighter line-clamp-1">
+                {totalPoints.toLocaleString()} <span className="text-xs text-blue-500 ml-1 italic">PTS</span>
+              </p>
             </div>
           </div>
         </div>
@@ -91,9 +85,9 @@ const leaderboard = await getGamificationLeaderboard(
       ) : (
         <>
           <section className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-12">
-            <Leaderboard title="Líderes Abertores" icon={Rocket} data={data?.openers || []} badge="MÊS ATUAL" color="#3b82f6" />
-            <Leaderboard title="Líderes Finalizadores" icon={CheckCircle2} data={data?.closers || []} badge="MÊS ATUAL" color="#10b981" />
-            <Leaderboard title="Participação Membros" icon={Users} data={data?.participants || []} badge="MÊS ATUAL" color="#8b5cf6" />
+            <Leaderboard title="Líderes Abertores"    icon={Rocket}       data={data?.openers      || []} badge="MÊS ATUAL" color="#3b82f6" />
+            <Leaderboard title="Líderes Finalizadores" icon={CheckCircle2} data={data?.closers      || []} badge="MÊS ATUAL" color="#10b981" />
+            <Leaderboard title="Participação Membros"  icon={Users}        data={data?.participants || []} badge="MÊS ATUAL" color="#8b5cf6" />
           </section>
 
           <section className="grid grid-cols-1 xl:grid-cols-4 gap-8">
@@ -105,14 +99,16 @@ const leaderboard = await getGamificationLeaderboard(
                   </div>
                   Conquistas Recentes
                 </h3>
-                <button className="text-[10px] font-black text-blue-500 hover:text-blue-400 uppercase tracking-widest transition-all">Ver Galeria Completa</button>
+                <button className="text-[10px] font-black text-blue-500 hover:text-blue-400 uppercase tracking-widest transition-all">
+                  Ver Galeria Completa
+                </button>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-6">
-                <AchievementCard title="Líder do Mês" desc="Foco em Resultados" icon={Trophy} color="#eab308" />
-                <AchievementCard title="Mestre 5W1H" desc="10 Planos Criados" icon={ShieldCheck} color="#3b82f6" />
-                <AchievementCard title="Fiel Cumpridor" desc="100% Rotinas" icon={CheckCircle2} color="#10b981" />
-                <AchievementCard title="Engajado" desc="5 Colaborações" icon={Star} color="#f59e0b" />
-                <AchievementCard title="Gargalo Killer" desc="Bloqueado" icon={Lock} color="#374151" locked />
+                <AchievementCard title="Líder do Mês"    desc="Foco em Resultados" icon={Trophy}      color="#eab308" />
+                <AchievementCard title="Mestre 5W1H"     desc="10 Planos Criados"  icon={ShieldCheck}  color="#3b82f6" />
+                <AchievementCard title="Fiel Cumpridor"  desc="100% Rotinas"       icon={CheckCircle2} color="#10b981" />
+                <AchievementCard title="Engajado"        desc="5 Colaborações"     icon={Star}         color="#f59e0b" />
+                <AchievementCard title="Gargalo Killer"  desc="Bloqueado"          icon={Lock}         color="#374151" locked />
               </div>
             </div>
 
@@ -125,10 +121,10 @@ const leaderboard = await getGamificationLeaderboard(
                 Regulamento
               </h3>
               <ul className="space-y-6 relative z-10">
-                <ScoreItem label="Abertura de Plano" points="+50 pts" color="text-blue-500" />
-                <ScoreItem label="Fechamento de Plano" points="+100 pts" color="text-emerald-500" />
-                <ScoreItem label="Participação em Equipe" points="+25 pts" color="text-violet-500" />
-                <ScoreItem label="Rotina Concluída" points="+10 pts" color="text-white/60" />
+                <ScoreItem label="Abertura de Plano"       points="+50 pts"  color="text-blue-500"   />
+                <ScoreItem label="Fechamento de Plano"     points="+100 pts" color="text-emerald-500" />
+                <ScoreItem label="Participação em Equipe"  points="+25 pts"  color="text-violet-500"  />
+                <ScoreItem label="Rotina Concluída"        points="+10 pts"  color="text-white/60"    />
               </ul>
               <button className="w-full mt-10 py-4 bg-white text-black text-[10px] font-black rounded-2xl hover:scale-[1.02] active:scale-[0.98] transition-all uppercase tracking-widest shadow-xl shadow-white/5">
                 Download PDF
@@ -151,7 +147,9 @@ function Leaderboard({ title, icon: Icon, data, badge, color }: any) {
           </div>
           {title}
         </h3>
-        <span className="text-[8px] font-black px-2 py-1 rounded-lg uppercase tracking-widest" style={{ backgroundColor: `${color}20`, color }}>{badge}</span>
+        <span className="text-[8px] font-black px-2 py-1 rounded-lg uppercase tracking-widest" style={{ backgroundColor: `${color}20`, color }}>
+          {badge}
+        </span>
       </div>
       <div className="flex-1 overflow-x-auto">
         <table className="w-full">
@@ -188,7 +186,9 @@ function Leaderboard({ title, icon: Icon, data, badge, color }: any) {
               </tr>
             )) : (
               <tr>
-                <td colSpan={3} className="px-6 py-12 text-center opacity-20 italic text-[10px] uppercase font-black tracking-widest">Sem dados este mês</td>
+                <td colSpan={3} className="px-6 py-12 text-center opacity-20 italic text-[10px] uppercase font-black tracking-widest">
+                  Sem dados este mês
+                </td>
               </tr>
             )}
           </tbody>
@@ -208,7 +208,7 @@ function AchievementCard({ title, desc, icon: Icon, color, locked }: any) {
         <div className="p-4 rounded-2xl bg-white/5 group-hover:bg-blue-600/10 transition-colors">
           <Icon className="w-8 h-8 mx-auto transition-transform group-hover:scale-110" style={{ color: locked ? '#4b5563' : color }} />
         </div>
-        {!locked && <div className="absolute -top-1 -right-1 bg-emerald-500 w-3 h-3 rounded-full border-2 border-[#0f1115] shadow-lg"></div>}
+        {!locked && <div className="absolute -top-1 -right-1 bg-emerald-500 w-3 h-3 rounded-full border-2 border-[#0f1115] shadow-lg" />}
       </div>
       <div>
         <h4 className="text-[10px] font-black text-white uppercase tracking-widest leading-tight mb-1">{title}</h4>
