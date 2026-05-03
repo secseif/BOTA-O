@@ -52,7 +52,7 @@ export default function GamificationPage() {
             <select 
               value={activeSector}
               onChange={(e) => setActiveSector(e.target.value)}
-              className="bg-transparent text-white text-[10px] font-black uppercase tracking-wider px-3 py-1.5 outline-none cursor-pointer"
+              className="bg-transparent text-white text-[10px] font-black tracking-wider px-3 py-1.5 outline-none cursor-pointer"
             >
               <option value="Todos" className="bg-[#0f1115]">Todos</option>
               {COMPANY_AREAS.map(area => (
@@ -177,7 +177,7 @@ function Leaderboard({ title, icon: Icon, data, badge, color }: any) {
                         item.name.charAt(0)
                       )}
                     </div>
-                    <span className="text-xs font-bold text-white uppercase tracking-tight">{item.name}</span>
+                    <span className="text-xs font-bold text-white tracking-tight">{item.name}</span>
                   </div>
                 </td>
                 <td className="px-6 py-5 text-right">
