@@ -37,9 +37,26 @@ export default function RoutinesPage() {
   const [selectedRoutine, setSelectedRoutine] = useState<any>(null);
   const [searchQuery, setSearchQuery] = useState('');
 
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      const [routinesData, membersData] = await Promise.all([
+        getRoutines(),
+        getAllTeamMembers()
+      ]);
+      setRoutines(routinesData);
+      setTeamMembers(membersData);
+    } catch (error) {
+      console.error('Error loading data:', error);
+      toast.error('Erro ao carregar dados');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const { isOnline, pendingCount, addToQueue, processQueue } = useOfflineSync(() => {
     toast.success('Dados sincronizados com sucesso!');
-    loadData();
+    void loadData();
   });
 
   useEffect(() => {
@@ -65,28 +82,11 @@ export default function RoutinesPage() {
   });
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, []);
 
-  usePusher('main-updates', 'new-routine', () => loadData())
-  usePusher('main-updates', 'routine-updated', () => loadData())
-
-  const loadData = async () => {
-    setLoading(true);
-    try {
-      const [routinesData, membersData] = await Promise.all([
-        getRoutines(),
-        getAllTeamMembers()
-      ]);
-      setRoutines(routinesData);
-      setTeamMembers(membersData);
-    } catch (error) {
-      console.error('Error loading data:', error);
-      toast.error('Erro ao carregar dados');
-    } finally {
-      setLoading(false);
-    }
-  };
+  usePusher('main-updates', 'new-routine', () => void loadData())
+  usePusher('main-updates', 'routine-updated', () => void loadData())
 
   const handleOpenModal = (routine?: any) => {
     if (routine) {
