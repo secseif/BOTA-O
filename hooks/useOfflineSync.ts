@@ -79,7 +79,9 @@ export function useOfflineSync(
   const [lastError, setLastError]       = useState<string | null>(null)
 
   const onSyncCompleteRef = useRef(onSyncComplete)
-  onSyncCompleteRef.current = onSyncComplete
+  useEffect(() => {
+    onSyncCompleteRef.current = onSyncComplete
+  }, [onSyncComplete])
 
   // ── Sync pending count from storage ────────────────────────────────────────
   const refreshCount = useCallback(() => {
