@@ -27,7 +27,7 @@ import {
   Paperclip,
   ChevronDown,
   WifiOff,
-  CloudSync
+  RefreshCw
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { TeamMember, initialTeam } from '@/lib/data';
@@ -359,7 +359,7 @@ export default function ActionPlansPage() {
             )}
             {pendingCount > 0 && (
               <div className="bg-primary/20 text-primary px-3 py-1 rounded-full text-[10px] font-black uppercase flex items-center gap-1.5">
-                <CloudSync className="w-3 h-3 animate-spin" />
+                <RefreshCw className="w-3 h-3 animate-spin" />
                 {pendingCount} Pendentes
               </div>
             )}
