@@ -2,6 +2,7 @@
 
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
+import { Area } from '@prisma/client'
 import { startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear, subMonths } from 'date-fns'
 import { getLoggedBadgeUser } from './auth'
 
@@ -280,81 +281,126 @@ export async function getGamificationLeaderboard(area?: string) {
     })
 
     const orgId = userData?.organizationId
-    if (!orgId) {
-      console.log(`[LEADERBOARD] Erro: Usuário logado (${userSession.id}) não tem organizationId`)
-      return null
-    }
+    if (!orgId) return null
 
-    console.log(`[LEADERBOARD] Buscando para orgId=${orgId} e area=${area}`)
+    // Flexible area filter
+    const areaFilter = area && area !== 'Todos'
+      ? { area: { equals: area as any, mode: 'insensitive' as const } }
+      : {}
 
     const allAreaUsers = await prisma.user.findMany({
-      where: { 
-        organizationId: orgId,
-        ...(area && area !== 'Todos' ? {
-          OR: [
-            { area: { equals: area, mode: 'insensitive' as any } },
-            { area: { equals: area.trim(), mode: 'insensitive' as any } }
-          ]
-        } : {})
-      },
-      select: { id: true, name: true, firstName: true, lastName: true, area: true, setor: true, image: true }
+      where: { organizationId: orgId, ...areaFilter },
+      select: { id: true, name: true, firstName: true, lastName: true, area: true, setor: true, image: true, shift: true }
     })
 
-    console.log(`[LEADERBOARD] Encontrados ${allAreaUsers.length} usuários na área ${area || 'Todos'}`)
+    console.log(`[LEADERBOARD] area=${area} | encontrados=${allAreaUsers.length}`)
 
     const formatName = (user: any) => user.name || `${user.firstName || ''} ${user.lastName || ''}`.trim()
 
-    const leaderPoints:  Record<string, any> = {}
-    const memberPoints:  Record<string, any> = {}
-    const leaderOpeners: Record<string, any> = {}
+    // Initialize data structures
+    const userStats: Record<string, any> = {}
+    const shiftStats: Record<string, any> = {
+      'A':   { name: 'Turno A', opened: 0, closed: 0, points: 0 },
+      'B':   { name: 'Turno B', opened: 0, closed: 0, points: 0 },
+      'C':   { name: 'Turno C', opened: 0, closed: 0, points: 0 },
+      'ADM': { name: 'ADM',     opened: 0, closed: 0, points: 0 },
+    }
 
     allAreaUsers.forEach(user => {
-      const uId   = user.id
-      const uName = formatName(user)
-      leaderPoints [uId] = { id: uId, name: uName, count: 0, image: user.image }
-      memberPoints [uId] = { id: uId, name: uName, count: 0, image: user.image }
-      leaderOpeners[uId] = { id: uId, name: uName, count: 0, image: user.image }
+      const uId = user.id
+      userStats[uId] = { 
+        id: uId, 
+        name: formatName(user), 
+        image: user.image, 
+        opened: 0, 
+        closed: 0, 
+        points: 0,
+        shift: user.shift || 'N/A'
+      }
     })
 
     const startOfCurrentMonth = startOfMonth(new Date())
 
     const plans = await prisma.actionPlan.findMany({
-      where: { organizationId: orgId, createdAt: { gte: startOfCurrentMonth } },
+      where: { 
+        organizationId: orgId, 
+        createdAt: { gte: startOfCurrentMonth } 
+      },
       include: {
-        leader: { select: { id: true, area: true } },
-        who:    { select: { id: true, area: true } },
+        leader: { select: { id: true, area: true, shift: true } },
+        who:    { select: { id: true, area: true, shift: true } },
       }
     })
 
     plans.forEach(plan => {
-      if (leaderOpeners[plan.leaderId]) {
-        leaderOpeners[plan.leaderId].count++
+      // Metric 1: Opened Plans (Leader)
+      if (userStats[plan.leaderId]) {
+        userStats[plan.leaderId].opened++
+        userStats[plan.leaderId].points += 50
+        
+        const shift = plan.leader.shift
+        if (shift && shiftStats[shift]) {
+          shiftStats[shift].opened++
+          shiftStats[shift].points += 50
+        }
       }
 
+      // Metric 2: Closed Plans (Leader and Responsible)
       if (plan.status === 'CONCLUIDA' && plan.completedAt && plan.completedAt >= startOfCurrentMonth) {
-        if (leaderPoints[plan.leaderId]) leaderPoints[plan.leaderId].count += 100
-        if (memberPoints[plan.whoId])   memberPoints[plan.whoId].count   += 100
+        // Leader gets points for closing
+        if (userStats[plan.leaderId]) {
+          userStats[plan.leaderId].closed++
+          userStats[plan.leaderId].points += 100
+          
+          const shift = plan.leader.shift
+          if (shift && shiftStats[shift]) {
+            shiftStats[shift].closed++
+            shiftStats[shift].points += 100
+          }
+        }
+        
+        // Responsible gets points for closing
+        if (userStats[plan.whoId]) {
+          userStats[plan.whoId].points += 100
+          
+          const shift = plan.who.shift
+          if (shift && shiftStats[shift]) {
+            shiftStats[shift].points += 100
+          }
+        }
+
+        // Participants get points
         plan.participants.forEach(pId => {
-          if (memberPoints[pId]) memberPoints[pId].count += 25
+          if (userStats[pId]) {
+            userStats[pId].points += 25
+            
+            // Note: participants shift might be different but we use user's current shift
+            const pShift = userStats[pId].shift
+            if (pShift && shiftStats[pShift]) {
+              shiftStats[pShift].points += 25
+            }
+          }
         })
       }
     })
 
-    const sortAndRank = (obj: Record<string, any>) =>
-      Object.values(obj)
-        .sort((a: any, b: any) =>
-          b.count !== a.count ? b.count - a.count : a.name.localeCompare(b.name)
-        )
-        .map((item: any, index: number) => ({ ...item, rank: index + 1 }))
+    // Individual Sorting
+    const individualRanking = Object.values(userStats)
+      .sort((a: any, b: any) => b.points - a.points || b.closed - a.closed || a.name.localeCompare(b.name))
+      .map((item: any, index: number) => ({ ...item, rank: index + 1 }))
 
-    const globalPoints =
-      Object.values(memberPoints).reduce((acc: number, curr: any) => acc + curr.count, 0) +
-      Object.values(leaderPoints).reduce((acc: number, curr: any) => acc + curr.count, 0)
+    // Shift Sorting
+    const shiftRanking = Object.values(shiftStats)
+      .sort((a: any, b: any) => b.points - a.points || b.closed - a.closed)
+      .map((item: any, index: number) => ({ ...item, rank: index + 1 }))
+
+    const globalPoints = individualRanking.reduce((acc: number, curr: any) => acc + curr.points, 0)
 
     return {
-      openers:      sortAndRank(leaderOpeners).slice(0, 50),
-      closers:      sortAndRank(leaderPoints).slice(0, 50),
-      participants: sortAndRank(memberPoints).slice(0, 50),
+      individualRanking,
+      shiftRanking,
+      top3: individualRanking.slice(0, 3),
+      winnerShift: shiftRanking[0],
       globalPoints
     }
   } catch (error) {
