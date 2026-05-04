@@ -57,26 +57,6 @@ export default function ActionPlansPage() {
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const [isAIHowLoading, setIsAIHowLoading] = useState(false);
 
-  // ✅ silent=true → busca dados no banco SEM ativar o loader (tela não pisca)
-  // silent=false → comportamento normal com loader (só no carregamento inicial)
-  const loadData = useCallback(async (silent = false) => {
-    if (!silent) setIsLoading(true);
-    try {
-      const [plansData, teamData, responsiblesData] = await Promise.all([
-        getActionPlans(),
-        getAllTeamMembers(),
-        getResponsibles()
-      ]);
-      setPlans(plansData);
-      setTeam(teamData);
-      setResponsibles(responsiblesData);
-    } catch (error) {
-      console.error('Error loading data:', error);
-    } finally {
-      if (!silent) setIsLoading(false);
-    }
-  }, []);
-
   const { isOnline, pendingCount, addToQueue, processQueue } = useOfflineSync(() => {
     loadData(true);
   });
@@ -101,46 +81,66 @@ export default function ActionPlansPage() {
 
   // ✅ OPTIMISTIC UPDATE: muda o status na tela instantaneamente,
   // sem loader, sem recarregar a lista inteira.
-  const handleStatusUpdate = (planId: string, newStatus: string) => {
-    // 1. Atualiza na tela na hora
-    setPlans(prev =>
-      prev.map(p => p.id === planId ? { ...p, status: newStatus } : p)
-    );
-    setStatusMenuOpen(null);
+ const handleStatusUpdate = (planId: string, newStatus: string) => {
+  // 1. Atualiza na tela na hora
+  setPlans(prev =>
+    prev.map(p => p.id === planId ? { ...p, status: newStatus } : p)
+  );
+  setStatusMenuOpen(null);
 
-    // 2. Salva no banco em background
-    startTransition(async () => {
-      try {
-        if (!navigator.onLine) {
-          addToQueue({
-            action: 'update',
-            entity: 'actionPlan',
-            data: { id: planId, updates: { status: newStatus } }
-          });
-        } else {
-          await updateActionPlan(planId, { status: newStatus });
-        }
-      } catch (error) {
-        console.error('Error updating status:', error);
-        // Se falhou por rede, adiciona na fila
-        if (!navigator.onLine) {
-          addToQueue({
-            action: 'update',
-            entity: 'actionPlan',
-            data: { id: planId, updates: { status: newStatus } }
-          });
-        } else {
-          await loadData(true);
-        }
+  // 2. Salva no banco em background
+  startTransition(async () => {
+    try {
+      if (!navigator.onLine) {
+        addToQueue({
+          action: 'update',
+          entity: 'actionPlan',
+          data: { id: planId, updates: { status: newStatus } }
+        });
+      } else {
+        await updateActionPlan(planId, { status: newStatus });
       }
-    });
-  };
+    } catch (error) {
+      console.error('Error updating status:', error);
+      // Se falhou por rede, adiciona na fila
+      if (!navigator.onLine) {
+        addToQueue({
+          action: 'update',
+          entity: 'actionPlan',
+          data: { id: planId, updates: { status: newStatus } }
+        });
+      } else {
+        await loadData(true);
+      }
+    }
+  });
+};
 
   const [formData, setFormData] = useState<any>({
     what: '', why: '', where: '', when: '', who: '', how: '',
     category: 'Geral', priority: 'media', status: 'ABERTA', participants: [],
     difficulty: 'media', risk: 'adequacao'
   });
+
+  // ✅ silent=true → busca dados no banco SEM ativar o loader (tela não pisca)
+  // silent=false → comportamento normal com loader (só no carregamento inicial)
+  const loadData = useCallback(async (silent = false) => {
+    if (!silent) setIsLoading(true);
+    try {
+      const [plansData, teamData, responsiblesData] = await Promise.all([
+        getActionPlans(),
+        getAllTeamMembers(),
+        getResponsibles()
+      ]);
+      setPlans(plansData);
+      setTeam(teamData);
+      setResponsibles(responsiblesData);
+    } catch (error) {
+      console.error('Error loading data:', error);
+    } finally {
+      if (!silent) setIsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     loadData(); // Primeiro carregamento: com loader (silent = false por padrão)
