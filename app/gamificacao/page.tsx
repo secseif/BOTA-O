@@ -5,11 +5,11 @@ import { MainLayout } from '@/components/MainLayout';
 import { 
   Trophy, Rocket, CheckCircle2, Users, Medal, 
   ShieldCheck, Star, Lock, Info, Filter, Loader2,
-  Calendar, ChevronRight, Plus, CheckCircle, XCircle, ArrowRight
+  Calendar, ChevronRight, Plus, XCircle, ArrowRight
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getGamificationLeaderboard } from '@/app/actions/stats';
-import { getEvents, approveEvent, joinEvent, createEvent } from '@/app/actions/events';
+import { getEvents, approveEvent, createEvent } from '@/app/actions/events';
 import { COMPANY_AREAS } from '@/lib/constants';
 import Image from 'next/image';
 import { useSession } from 'next-auth/react';
@@ -69,7 +69,6 @@ export default function GamificationPage() {
   };
 
   const isManager = ['SUPERVISOR', 'COORDENADOR', 'COORDENACAO', 'DIRETOR', 'ADMIN'].includes(session?.user?.role as string);
-
   const totalPoints = data?.globalPoints || 0;
 
   return (
@@ -129,7 +128,7 @@ export default function GamificationPage() {
               <Star className="w-6 h-6 text-blue-500 fill-blue-500" />
             </div>
             <div>
-              <p className="text-[10px] uppercase tracking-widest text-white/40 font-black">Xp Acumulado</p>
+              <p className="text-[10px] uppercase tracking-widest text-white/40 font-black">XP Acumulado</p>
               <p className="text-2xl font-black text-white tracking-tighter line-clamp-1">
                 {totalPoints.toLocaleString()} <span className="text-xs text-blue-500 ml-1 italic">PTS</span>
               </p>
@@ -253,7 +252,7 @@ export default function GamificationPage() {
                       <th className="px-6 py-4 font-black text-[9px] uppercase tracking-[0.2em] text-white/20 text-center">Abertos</th>
                       <th className="px-6 py-4 font-black text-[9px] uppercase tracking-[0.2em] text-white/20 text-center">Fec.</th>
                       <th className="px-6 py-4 font-black text-[9px] uppercase tracking-[0.2em] text-white/20 text-right">XP</th>
-                    </tr>
+                    </td>
                   </thead>
                   <tbody className="divide-y divide-white/5">
                     {data?.individualRanking?.length > 0 ? data.individualRanking.slice(0, 50).map((item: any) => (
@@ -368,127 +367,145 @@ export default function GamificationPage() {
               </div>
             </div>
           </section>
+
+          {/* ACHIEVEMENTS SECTION */}
+          <section className="bg-[#0f1115] p-8 rounded-[2.5rem] border border-white/5 shadow-2xl">
+            <h3 className="text-xl font-black text-white uppercase italic tracking-tighter flex items-center gap-3 mb-8">
+              <div className="p-2 bg-blue-500/10 rounded-xl">
+                <ShieldCheck className="w-6 h-6 text-blue-500" />
+              </div>
+              Conquistas em Destaque
+            </h3>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-6">
+              <AchievementCard title="Líder do Mês" desc="Foco em Resultados" icon={Trophy} color="#eab308" />
+              <AchievementCard title="Mestre 5W1H" desc="10 Planos Criados" icon={ShieldCheck} color="#3b82f6" />
+              <AchievementCard title="Fiel Cumpridor" desc="100% Rotinas" icon={CheckCircle2} color="#10b981" />
+              <AchievementCard title="Engajado" desc="5 Colaborações" icon={Star} color="#f59e0b" />
+              <AchievementCard title="Foco Absoluto" desc="Zero Atrasos" icon={Rocket} color="#ec4899" />
+              <AchievementCard title="Gargalo Killer" desc="Em breve" icon={Lock} color="#374151" locked />
+            </div>
+          </section>
         </>
       ) : (
         <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-           {/* EVENTS TAB CONTENT */}
-           <div className="flex flex-col sm:flex-row items-center justify-between gap-6 mb-8">
-              <h3 className="text-2xl font-black text-white uppercase italic tracking-tighter flex items-center gap-4">
-                <div className="p-3 bg-blue-500/10 rounded-2xl">
-                  <Calendar className="w-6 h-6 text-blue-500" />
-                </div>
-                Portal de Campanhas Ativas
-              </h3>
-              <button 
-                onClick={() => setShowEventModal(true)}
-                className="bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-black uppercase tracking-widest px-6 py-3 rounded-xl transition-all flex items-center gap-2 shadow-xl shadow-blue-500/10 w-full sm:w-auto text-center justify-center"
-              >
-                <Plus className="w-4 h-4" /> Propor Novo Evento
-              </button>
-           </div>
+          {/* EVENTS TAB CONTENT */}
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-6 mb-8">
+            <h3 className="text-2xl font-black text-white uppercase italic tracking-tighter flex items-center gap-4">
+              <div className="p-3 bg-blue-500/10 rounded-2xl">
+                <Calendar className="w-6 h-6 text-blue-500" />
+              </div>
+              Portal de Campanhas Ativas
+            </h3>
+            <button 
+              onClick={() => setShowEventModal(true)}
+              className="bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-black uppercase tracking-widest px-6 py-3 rounded-xl transition-all flex items-center gap-2 shadow-xl shadow-blue-500/10 w-full sm:w-auto text-center justify-center"
+            >
+              <Plus className="w-4 h-4" /> Propor Novo Evento
+            </button>
+          </div>
 
-           {/* APPROVALS SECTION FOR MANAGERS */}
-           {isManager && events.some(e => e.status === 'PENDING') && (
-             <div className="mb-12">
-               <h4 className="text-[10px] font-black text-red-500 uppercase tracking-[0.3em] mb-4 flex items-center gap-2">
-                 <Rocket className="w-3 h-3" /> Pendente de Aprovação Administrativa
-               </h4>
-               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                 {events.filter(e => e.status === 'PENDING').map(event => (
-                   <div key={event.id} className="bg-[#0f1115] p-6 rounded-3xl border border-red-500/20 shadow-xl relative overflow-hidden">
-                     <div className="absolute top-0 right-0 p-3">
-                        <span className="text-[8px] font-black bg-red-500/20 text-red-500 px-2 py-1 rounded-lg uppercase tracking-widest">Aguardando</span>
-                     </div>
-                     <h5 className="text-lg font-black text-white uppercase italic tracking-tight mb-2 pr-12">{event.title}</h5>
-                     <p className="text-xs text-white/40 line-clamp-2 mb-6 font-medium">{event.description || 'Sem descrição detalhada.'}</p>
-                     <div className="flex items-center justify-between border-t border-white/5 pt-4">
-                        <div className="flex items-center gap-2">
-                           <div className="w-6 h-6 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-[10px] font-black text-blue-500 uppercase">
-                              {event.creator.name?.charAt(0)}
-                           </div>
-                           <span className="text-[9px] font-black text-white/30 uppercase tracking-widest">{event.creator.area}</span>
+          {/* APPROVALS SECTION FOR MANAGERS */}
+          {isManager && events.some(e => e.status === 'PENDING') && (
+            <div className="mb-12">
+              <h4 className="text-[10px] font-black text-red-500 uppercase tracking-[0.3em] mb-4 flex items-center gap-2">
+                <Rocket className="w-3 h-3" /> Pendente de Aprovação Administrativa
+              </h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {events.filter(e => e.status === 'PENDING').map(event => (
+                  <div key={event.id} className="bg-[#0f1115] p-6 rounded-3xl border border-red-500/20 shadow-xl relative overflow-hidden">
+                    <div className="absolute top-0 right-0 p-3">
+                      <span className="text-[8px] font-black bg-red-500/20 text-red-500 px-2 py-1 rounded-lg uppercase tracking-widest">Aguardando</span>
+                    </div>
+                    <h5 className="text-lg font-black text-white uppercase italic tracking-tight mb-2 pr-12">{event.title}</h5>
+                    <p className="text-xs text-white/40 line-clamp-2 mb-6 font-medium">{event.description || 'Sem descrição detalhada.'}</p>
+                    <div className="flex items-center justify-between border-t border-white/5 pt-4">
+                      <div className="flex items-center gap-2">
+                        <div className="w-6 h-6 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-[10px] font-black text-blue-500 uppercase">
+                          {event.creator.name?.charAt(0)}
                         </div>
-                        <button 
-                          onClick={() => handleApprove(event.id)}
-                          className="bg-emerald-500 hover:bg-emerald-400 text-black text-[9px] font-black uppercase tracking-widest px-4 py-2 rounded-lg transition-all"
-                        >
-                          Aprovar Evento
-                        </button>
-                     </div>
-                   </div>
-                 ))}
-               </div>
-             </div>
-           )}
-
-           {/* ACTIVE EVENTS LIST */}
-           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-              {events.filter(e => e.status === 'ACTIVE').length > 0 ? (
-                events.filter(e => e.status === 'ACTIVE').map(event => {
-                  const total = event._count.actionPlans;
-                  const completed = event.actionPlans.filter((p: any) => p.status === 'CONCLUIDA').length;
-                  const progress = total > 0 ? (completed / total) * 100 : 0;
-
-                  return (
-                    <div key={event.id} className="bg-[#0f1115] p-8 rounded-[2.5rem] border border-white/5 shadow-2xl group hover:border-blue-500/30 transition-all flex flex-col h-full overflow-hidden relative">
-                      <div className="flex items-start justify-between mb-6">
-                        <div className={cn(
-                          "px-3 py-1 rounded-lg text-[8px] font-black uppercase tracking-[0.2em]",
-                          event.isPublic ? "bg-blue-500/20 text-blue-500" : "bg-violet-500/20 text-violet-500"
-                        )}>
-                          {event.isPublic ? 'Corporativo' : `Área: ${event.area}`}
-                        </div>
-                        <div className="text-blue-500 opacity-20 group-hover:opacity-100 transition-opacity">
-                          <ArrowRight className="w-5 h-5" />
-                        </div>
+                        <span className="text-[9px] font-black text-white/30 uppercase tracking-widest">{event.creator.area}</span>
                       </div>
-                      
-                      <h4 className="text-xl font-black text-white uppercase italic tracking-tighter mb-3 leading-tight">{event.title}</h4>
-                      <p className="text-sm text-white/40 mb-8 flex-1 font-medium leading-relaxed">{event.description}</p>
+                      <button 
+                        onClick={() => handleApprove(event.id)}
+                        className="bg-emerald-500 hover:bg-emerald-400 text-black text-[9px] font-black uppercase tracking-widest px-4 py-2 rounded-lg transition-all"
+                      >
+                        Aprovar Evento
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
-                      <div className="space-y-4">
-                        <div className="flex justify-between items-end">
-                          <p className="text-[10px] font-black text-white/20 uppercase tracking-widest">Execução Consolidada</p>
-                          <p className="text-lg font-black text-white italic tracking-tighter">
-                            {completed}/{total} <span className="text-[10px] text-blue-500 not-italic">ACOES</span>
-                          </p>
-                        </div>
-                        <div className="h-2.5 bg-white/5 rounded-full overflow-hidden border border-white/5 p-0.5">
-                          <div 
-                            className="h-full bg-gradient-to-r from-blue-600 to-indigo-500 rounded-full transition-all duration-1000 shadow-[0_0_15px_rgba(59,130,246,0.3)]"
-                            style={{ width: `${progress}%` }}
-                          />
-                        </div>
+          {/* ACTIVE EVENTS LIST */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            {events.filter(e => e.status === 'ACTIVE').length > 0 ? (
+              events.filter(e => e.status === 'ACTIVE').map(event => {
+                const total = event._count.actionPlans;
+                const completed = event.actionPlans?.filter((p: any) => p.status === 'CONCLUIDA').length || 0;
+                const progress = total > 0 ? (completed / total) * 100 : 0;
+
+                return (
+                  <div key={event.id} className="bg-[#0f1115] p-8 rounded-[2.5rem] border border-white/5 shadow-2xl group hover:border-blue-500/30 transition-all flex flex-col h-full overflow-hidden relative">
+                    <div className="flex items-start justify-between mb-6">
+                      <div className={cn(
+                        "px-3 py-1 rounded-lg text-[8px] font-black uppercase tracking-[0.2em]",
+                        event.isPublic ? "bg-blue-500/20 text-blue-500" : "bg-violet-500/20 text-violet-500"
+                      )}>
+                        {event.isPublic ? 'Corporativo' : `Área: ${event.area}`}
                       </div>
-
-                      <div className="mt-8 pt-6 border-t border-white/5 flex items-center justify-between">
-                         <div className="flex -space-x-2">
-                           <div className="w-8 h-8 rounded-full border-2 border-[#0f1115] bg-blue-500/20 flex items-center justify-center text-[10px] font-black text-blue-500">
-                             AP
-                           </div>
-                           <div className="w-8 h-8 rounded-full border-2 border-[#0f1115] bg-emerald-500/20 flex items-center justify-center text-[10px] font-black text-emerald-500">
-                             OK
-                           </div>
-                         </div>
-                         <button 
-                           onClick={() => toast.info("Para participar, vincule uma ação a este evento ou selecione 'Risco: " + event.title + "' no seu plano.")}
-                           className="text-[10px] font-black text-white/40 uppercase tracking-widest hover:text-white transition-colors flex items-center gap-2"
-                         >
-                           Visualizar <ChevronRight className="w-3 h-3" />
-                         </button>
+                      <div className="text-blue-500 opacity-20 group-hover:opacity-100 transition-opacity">
+                        <ArrowRight className="w-5 h-5" />
                       </div>
                     </div>
-                  );
-                })
-              ) : (
-                <div className="col-span-full py-24 text-center">
-                   <div className="w-20 h-20 bg-white/5 rounded-[2rem] flex items-center justify-center mx-auto mb-6">
-                      <Lock className="w-8 h-8 text-white/10" />
-                   </div>
-                   <p className="text-xs font-black uppercase text-white/20 tracking-[0.3em]">Nenhuma campanha ativa no momento</p>
+                    
+                    <h4 className="text-xl font-black text-white uppercase italic tracking-tighter mb-3 leading-tight">{event.title}</h4>
+                    <p className="text-sm text-white/40 mb-8 flex-1 font-medium leading-relaxed">{event.description}</p>
+
+                    <div className="space-y-4">
+                      <div className="flex justify-between items-end">
+                        <p className="text-[10px] font-black text-white/20 uppercase tracking-widest">Execução Consolidada</p>
+                        <p className="text-lg font-black text-white italic tracking-tighter">
+                          {completed}/{total} <span className="text-[10px] text-blue-500 not-italic">AÇÕES</span>
+                        </p>
+                      </div>
+                      <div className="h-2.5 bg-white/5 rounded-full overflow-hidden border border-white/5 p-0.5">
+                        <div 
+                          className="h-full bg-gradient-to-r from-blue-600 to-indigo-500 rounded-full transition-all duration-1000 shadow-[0_0_15px_rgba(59,130,246,0.3)]"
+                          style={{ width: `${progress}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="mt-8 pt-6 border-t border-white/5 flex items-center justify-between">
+                      <div className="flex -space-x-2">
+                        <div className="w-8 h-8 rounded-full border-2 border-[#0f1115] bg-blue-500/20 flex items-center justify-center text-[10px] font-black text-blue-500">
+                          AP
+                        </div>
+                        <div className="w-8 h-8 rounded-full border-2 border-[#0f1115] bg-emerald-500/20 flex items-center justify-center text-[10px] font-black text-emerald-500">
+                          OK
+                        </div>
+                      </div>
+                      <button 
+                        onClick={() => toast.info("Para participar, vincule uma ação a este evento ou selecione 'Risco' no seu plano.")}
+                        className="text-[10px] font-black text-white/40 uppercase tracking-widest hover:text-white transition-colors flex items-center gap-2"
+                      >
+                        Visualizar <ChevronRight className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            ) : (
+              <div className="col-span-full py-24 text-center">
+                <div className="w-20 h-20 bg-white/5 rounded-[2rem] flex items-center justify-center mx-auto mb-6">
+                  <Lock className="w-8 h-8 text-white/10" />
                 </div>
-              )}
-           </div>
+                <p className="text-xs font-black uppercase text-white/20 tracking-[0.3em]">Nenhuma campanha ativa no momento</p>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -579,5 +596,25 @@ function ScoreItem({ label, points, color }: any) {
         <span className={cn("font-black text-sm tracking-tighter", color)}>{points}</span>
       </div>
     </li>
+  );
+}
+
+function AchievementCard({ title, desc, icon: Icon, color, locked }: any) {
+  return (
+    <div className={cn(
+      "bg-white/5 p-6 rounded-[2rem] text-center space-y-4 border border-white/5 hover:border-blue-600/30 transition-all group cursor-pointer",
+      locked && "opacity-40 grayscale pointer-events-none"
+    )}>
+      <div className="relative inline-block">
+        <div className="p-4 rounded-2xl bg-white/5 group-hover:bg-blue-600/10 transition-colors">
+          <Icon className="w-8 h-8 mx-auto transition-transform group-hover:scale-110" style={{ color: locked ? '#4b5563' : color }} />
+        </div>
+        {!locked && <div className="absolute -top-1 -right-1 bg-emerald-500 w-3 h-3 rounded-full border-2 border-[#0f1115] shadow-lg" />}
+      </div>
+      <div>
+        <h4 className="text-[10px] font-black text-white uppercase tracking-widest leading-tight mb-1">{title}</h4>
+        <p className="text-[8px] text-white/30 font-bold uppercase tracking-tighter">{desc}</p>
+      </div>
+    </div>
   );
 }
