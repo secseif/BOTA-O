@@ -262,6 +262,7 @@ export async function getAvailableActions() {
   }
 }
 
+
 export async function assignActionToTeam(actionId: string, teamId: string | null) {
   const userSession = await getCurrentUser()
   if (!userSession) throw new Error('Não autorizado')
