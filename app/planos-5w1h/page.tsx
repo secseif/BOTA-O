@@ -58,21 +58,6 @@ export default function ActionPlansPage() {
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const [isAIHowLoading, setIsAIHowLoading] = useState(false);
 
-  const { isOnline, pendingCount, addToQueue, processQueue } = useOfflineSync(() => {
-    loadData(true);
-  });
-
-  // Tenta sincronizar sempre que o status de conexão muda para online
-  useEffect(() => {
-    if (isOnline && pendingCount > 0) {
-      processQueue({
-        create: (data) => createActionPlan(data),
-        update: (data) => updateActionPlan(data.id, data.updates),
-        delete: (id) => deleteActionPlan(id)
-      });
-    }
-  }, [isOnline, pendingCount, processQueue]);
-
   const STATUS_CONFIG: Record<string, { label: string, color: string }> = {
     ABERTA: { label: 'Aberta', color: 'bg-yellow-500 animate-pulse' },
     EM_ANDAMENTO: { label: 'Em Andamento', color: 'bg-surface-container-highest animate-pulse' },
@@ -80,51 +65,6 @@ export default function ActionPlansPage() {
     CANCELADA: { label: 'Cancelada', color: 'bg-error-container/20 text-error opacity-50' },
   };
 
-  // ✅ OPTIMISTIC UPDATE: muda o status na tela instantaneamente,
-  // sem loader, sem recarregar a lista inteira.
- const handleStatusUpdate = (planId: string, newStatus: string) => {
-  // 1. Atualiza na tela na hora
-  setPlans(prev =>
-    prev.map(p => p.id === planId ? { ...p, status: newStatus } : p)
-  );
-  setStatusMenuOpen(null);
-
-  // 2. Salva no banco em background
-  startTransition(async () => {
-    try {
-      if (!navigator.onLine) {
-        addToQueue({
-          action: 'update',
-          entity: 'actionPlan',
-          data: { id: planId, updates: { status: newStatus } }
-        });
-      } else {
-        await updateActionPlan(planId, { status: newStatus });
-      }
-    } catch (error) {
-      console.error('Error updating status:', error);
-      // Se falhou por rede, adiciona na fila
-      if (!navigator.onLine) {
-        addToQueue({
-          action: 'update',
-          entity: 'actionPlan',
-          data: { id: planId, updates: { status: newStatus } }
-        });
-      } else {
-        await loadData(true);
-      }
-    }
-  });
-};
-
-  const [formData, setFormData] = useState<any>({
-    what: '', why: '', where: '', when: '', who: '', how: '',
-    category: 'Geral', priority: 'media', status: 'ABERTA', participants: [],
-    difficulty: 'media', risk: 'adequacao'
-  });
-
-  // ✅ silent=true → busca dados no banco SEM ativar o loader (tela não pisca)
-  // silent=false → comportamento normal com loader (só no carregamento inicial)
   const loadData = useCallback(async (silent = false) => {
     if (!silent) setIsLoading(true);
     try {
@@ -142,6 +82,58 @@ export default function ActionPlansPage() {
       if (!silent) setIsLoading(false);
     }
   }, []);
+
+  const { isOnline, pendingCount, addToQueue, processQueue } = useOfflineSync(() => {
+    loadData(true);
+  });
+
+  useEffect(() => {
+    if (isOnline && pendingCount > 0) {
+      processQueue({
+        create: (data) => createActionPlan(data),
+        update: (data) => updateActionPlan(data.id, data.updates),
+        delete: (id) => deleteActionPlan(id)
+      });
+    }
+  }, [isOnline, pendingCount, processQueue]);
+
+  const handleStatusUpdate = (planId: string, newStatus: string) => {
+    setPlans(prev =>
+      prev.map(p => p.id === planId ? { ...p, status: newStatus } : p)
+    );
+    setStatusMenuOpen(null);
+
+    startTransition(async () => {
+      try {
+        if (!navigator.onLine) {
+          addToQueue({
+            action: 'update',
+            entity: 'actionPlan',
+            data: { id: planId, updates: { status: newStatus } }
+          });
+        } else {
+          await updateActionPlan(planId, { status: newStatus });
+        }
+      } catch (error) {
+        console.error('Error updating status:', error);
+        if (!navigator.onLine) {
+          addToQueue({
+            action: 'update',
+            entity: 'actionPlan',
+            data: { id: planId, updates: { status: newStatus } }
+          });
+        } else {
+          await loadData(true);
+        }
+      }
+    });
+  };
+
+  const [formData, setFormData] = useState<any>({
+    what: '', why: '', where: '', when: '', who: '', how: '',
+    category: 'Geral', priority: 'media', status: 'ABERTA', participants: [],
+    difficulty: 'media', risk: 'adequacao'
+  });
 
   useEffect(() => {
     loadData(); // Primeiro carregamento: com loader (silent = false por padrão)
@@ -527,36 +519,34 @@ export default function ActionPlansPage() {
                       className="hover:bg-primary-container/5 transition-colors group cursor-pointer"
                     >
                       <td className="px-6 py-5">
-  <div className="flex flex-col">
-    <div className="flex items-center gap-3">
-      <div className={cn(
-        "w-1.5 h-1.5 rounded-full",
-        plan.priority === 'URGENTE' ? "bg-error animate-pulse" : "bg-tertiary"
-      )} />
-      <div className="flex flex-col">
-        <span className="text-[10px] text-primary font-black tracking-widest opacity-70">
-          #{plan.code || '---'}
-        </span>
-        <span className="text-sm font-semibold text-on-surface">{plan.what}</span>
-      </div>
-    </div>
-
-    {plan.risk && (
-      <span className="text-[10px] text-on-surface-variant/50 ml-[1.125rem] mt-1 font-medium uppercase tracking-wider">
-        Risco: {plan.risk}
-      </span>
-    )}
-
-    {plan.event && (
-      <div className="flex items-center gap-1.5 ml-[1.125rem] mt-1">
-        <Trophy className="w-2.5 h-2.5 text-blue-500" />
-        <span className="text-[9px] text-blue-500 font-black uppercase tracking-widest bg-blue-500/10 px-1.5 py-0.5 rounded">
-          Evento: {plan.event.title}
-        </span>
-      </div>
-    )}
-  </div>
-</td>
+                        <div className="flex flex-col">
+                          <div className="flex items-center gap-3">
+                            <div className={cn(
+                              "w-1.5 h-1.5 rounded-full",
+                              plan.priority === 'URGENTE' ? "bg-error animate-pulse" : "bg-tertiary"
+                            )}></div>
+                            <div className="flex flex-col">
+                              <span className="text-[10px] text-primary font-black tracking-widest opacity-70">#{plan.code || '---'}</span>
+                              <span className="text-sm font-semibold text-on-surface">{plan.what}</span>
+                            </div>
+                          </div>
+                          <div className="flex flex-col gap-1 ml-[1.125rem] mt-1">
+                            {plan.risk && (
+                              <span className="text-[10px] text-on-surface-variant/50 font-medium uppercase tracking-wider">
+                                Risco: {plan.risk}
+                              </span>
+                            )}
+                            {plan.event && (
+                              <div className="flex items-center gap-1.5">
+                                <Trophy className="w-2.5 h-2.5 text-blue-500" />
+                                <span className="text-[9px] text-blue-500 font-black uppercase tracking-widest bg-blue-500/10 px-1.5 py-0.5 rounded">
+                                  Evento: {plan.event.title}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </td>
                       <td className="px-6 py-5">
                         <div className="flex items-center gap-2">
                           <div className="relative w-7 h-7 rounded-full bg-surface-container-highest flex items-center justify-center text-[10px] font-bold text-primary overflow-hidden shrink-0">
