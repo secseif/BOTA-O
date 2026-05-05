@@ -27,7 +27,7 @@ import {
   Paperclip,
   ChevronDown,
   WifiOff,
-  CloudSync
+  RefreshCw
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { TeamMember, initialTeam } from '@/lib/data';
@@ -35,14 +35,12 @@ import { usePusher } from '@/hooks/usePusher';
 import { useOfflineSync } from '@/hooks/useOfflineSync';
 import { getActionPlans, createActionPlan, updateActionPlan, deleteActionPlan } from '@/app/actions/plans';
 import { getResponsibles, getAllTeamMembers } from '@/app/actions/users';
-import { getEvents } from '@/app/actions/events';
 import { FormattedDate } from '@/components/FormattedDate';
 import { GoogleGenAI } from '@google/genai';
 
 export default function ActionPlansPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [plans, setPlans] = useState<any[]>([]);
-  const [events, setEvents] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isPending, startTransition] = useTransition();
   const [editingPlan, setEditingPlan] = useState<any | null>(null);
@@ -58,28 +56,6 @@ export default function ActionPlansPage() {
   const [filterDate, setFilterDate] = useState<string>('');
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const [isAIHowLoading, setIsAIHowLoading] = useState(false);
-
-  // ✅ silent=true → busca dados no banco SEM ativar o loader (tela não pisca)
-  // silent=false → comportamento normal com loader (só no carregamento inicial)
-  const loadData = useCallback(async (silent = false) => {
-    if (!silent) setIsLoading(true);
-    try {
-      const [plansData, teamData, responsiblesData, eventsData] = await Promise.all([
-        getActionPlans(),
-        getAllTeamMembers(),
-        getResponsibles(),
-        getEvents()
-      ]);
-      setPlans(plansData);
-      setTeam(teamData);
-      setResponsibles(responsiblesData);
-      setEvents(eventsData.filter((e: any) => e.status === 'ACTIVE'));
-    } catch (error) {
-      console.error('Error loading data:', error);
-    } finally {
-      if (!silent) setIsLoading(false);
-    }
-  }, []);
 
   const { isOnline, pendingCount, addToQueue, processQueue } = useOfflineSync(() => {
     loadData(true);
@@ -105,47 +81,66 @@ export default function ActionPlansPage() {
 
   // ✅ OPTIMISTIC UPDATE: muda o status na tela instantaneamente,
   // sem loader, sem recarregar a lista inteira.
-  const handleStatusUpdate = (planId: string, newStatus: string) => {
-    // 1. Atualiza na tela na hora
-    setPlans(prev =>
-      prev.map(p => p.id === planId ? { ...p, status: newStatus } : p)
-    );
-    setStatusMenuOpen(null);
+ const handleStatusUpdate = (planId: string, newStatus: string) => {
+  // 1. Atualiza na tela na hora
+  setPlans(prev =>
+    prev.map(p => p.id === planId ? { ...p, status: newStatus } : p)
+  );
+  setStatusMenuOpen(null);
 
-    // 2. Salva no banco em background
-    startTransition(async () => {
-      try {
-        if (!navigator.onLine) {
-          addToQueue({
-            action: 'update',
-            entity: 'actionPlan',
-            data: { id: planId, updates: { status: newStatus } }
-          });
-        } else {
-          await updateActionPlan(planId, { status: newStatus });
-        }
-      } catch (error) {
-        console.error('Error updating status:', error);
-        // Se falhou por rede, adiciona na fila
-        if (!navigator.onLine) {
-          addToQueue({
-            action: 'update',
-            entity: 'actionPlan',
-            data: { id: planId, updates: { status: newStatus } }
-          });
-        } else {
-          await loadData(true);
-        }
+  // 2. Salva no banco em background
+  startTransition(async () => {
+    try {
+      if (!navigator.onLine) {
+        addToQueue({
+          action: 'update',
+          entity: 'actionPlan',
+          data: { id: planId, updates: { status: newStatus } }
+        });
+      } else {
+        await updateActionPlan(planId, { status: newStatus });
       }
-    });
-  };
+    } catch (error) {
+      console.error('Error updating status:', error);
+      // Se falhou por rede, adiciona na fila
+      if (!navigator.onLine) {
+        addToQueue({
+          action: 'update',
+          entity: 'actionPlan',
+          data: { id: planId, updates: { status: newStatus } }
+        });
+      } else {
+        await loadData(true);
+      }
+    }
+  });
+};
 
   const [formData, setFormData] = useState<any>({
     what: '', why: '', where: '', when: '', who: '', how: '',
-    budget: 'R$ 0,00',
     category: 'Geral', priority: 'media', status: 'ABERTA', participants: [],
-    difficulty: 'media', risk: 'adequacao', eventId: ''
+    difficulty: 'media', risk: 'adequacao'
   });
+
+  // ✅ silent=true → busca dados no banco SEM ativar o loader (tela não pisca)
+  // silent=false → comportamento normal com loader (só no carregamento inicial)
+  const loadData = useCallback(async (silent = false) => {
+    if (!silent) setIsLoading(true);
+    try {
+      const [plansData, teamData, responsiblesData] = await Promise.all([
+        getActionPlans(),
+        getAllTeamMembers(),
+        getResponsibles()
+      ]);
+      setPlans(plansData);
+      setTeam(teamData);
+      setResponsibles(responsiblesData);
+    } catch (error) {
+      console.error('Error loading data:', error);
+    } finally {
+      if (!silent) setIsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     loadData(); // Primeiro carregamento: com loader (silent = false por padrão)
@@ -221,7 +216,6 @@ export default function ActionPlansPage() {
     setEditingPlan(null);
     setFormData({
       what: '', why: '', where: '', when: '', who: '', how: '',
-      budget: 'R$ 0,00',
       category: 'Geral', priority: 'media', status: 'ABERTA', participants: [],
       difficulty: 'media', risk: 'adequacao'
     });
@@ -365,7 +359,7 @@ export default function ActionPlansPage() {
             )}
             {pendingCount > 0 && (
               <div className="bg-primary/20 text-primary px-3 py-1 rounded-full text-[10px] font-black uppercase flex items-center gap-1.5">
-                <CloudSync className="w-3 h-3 animate-spin" />
+                <RefreshCw className="w-3 h-3 animate-spin" />
                 {pendingCount} Pendentes
               </div>
             )}
@@ -539,27 +533,15 @@ export default function ActionPlansPage() {
                               plan.priority === 'URGENTE' ? "bg-error animate-pulse" : "bg-tertiary"
                             )}></div>
                             <div className="flex flex-col">
-                              <div className="flex items-center gap-2">
-                                <span className="text-[10px] text-primary font-black tracking-widest opacity-70">#{plan.code || '---'}</span>
-                                {plan.event && (
-                                  <span className="text-[8px] font-black bg-blue-500/10 text-blue-500 px-1.5 py-0.5 rounded border border-blue-500/20 uppercase tracking-tighter">
-                                    Campanha: {plan.event.title}
-                                  </span>
-                                )}
-                              </div>
+                              <span className="text-[10px] text-primary font-black tracking-widest opacity-70">#{plan.code || '---'}</span>
                               <span className="text-sm font-semibold text-on-surface">{plan.what}</span>
-                              {plan.budget && (
-                                <span className="text-[10px] text-green-500 font-bold">Custo: {plan.budget}</span>
-                              )}
                             </div>
                           </div>
-                          <div className="flex items-center gap-2 mt-1">
-                            {plan.risk && (
-                              <span className="text-[10px] text-on-surface-variant/50 ml-[1.125rem] font-medium uppercase tracking-wider">
-                                Risco: {plan.risk}
-                              </span>
-                            )}
-                          </div>
+                          {plan.risk && (
+                            <span className="text-[10px] text-on-surface-variant/50 ml-[1.125rem] mt-1 font-medium uppercase tracking-wider">
+                              Risco: {plan.risk}
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td className="px-6 py-5">
@@ -720,16 +702,6 @@ export default function ActionPlansPage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-white/70 mb-2">Quanto Custa? (How Much)</label>
-              <input 
-                type="text" 
-                className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none border-green-500/20" 
-                placeholder="Ex: R$ 1.500,00" 
-                value={formData.budget}
-                onChange={(e) => setFormData({...formData, budget: e.target.value})}
-              />
-            </div>
-            <div>
               <label className="block text-sm font-semibold text-white/70 mb-2">Status</label>
               <select 
                 className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none appearance-none cursor-pointer"
@@ -744,21 +716,6 @@ export default function ActionPlansPage() {
                 <option value="AGUARDANDO_OS" className="bg-[#0f1115]">AGUARDANDO OS</option>
                 <option value="ATRASADA" className="bg-[#0f1115]">ATRASADA</option>
                 <option value="CANCELADA" className="bg-[#0f1115]">CANCELADA</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-semibold text-white/70 mb-2">Campanha / Evento Público</label>
-              <select 
-                className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none appearance-none cursor-pointer"
-                value={formData.eventId || ''}
-                onChange={(e) => setFormData({...formData, eventId: e.target.value})}
-              >
-                <option value="" className="bg-[#0f1115]">Nenhum Evento Vinculado</option>
-                {events.map(event => (
-                  <option key={event.id} value={event.id} className="bg-[#0f1115]">
-                    {event.title} {event.isPublic ? '(Público)' : `(Privado - ${event.area})`}
-                  </option>
-                ))}
               </select>
             </div>
           </div>
@@ -948,8 +905,6 @@ export default function ActionPlansPage() {
               </div>
             )}
           </div>
-          
-          
 
           <div className="pt-4 flex justify-end gap-4">
             <button 
