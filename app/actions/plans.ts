@@ -17,12 +17,6 @@ async function getCurrentUser() {
 
   return null
 }
-const FALLBACK_ORG = 'cmnenuh3z0000s6at7vf62i7b'
-
-function resolveOrg(organizationId?: string | null, forceFallback = false) {
-  if (organizationId && organizationId.length > 5) return organizationId
-  return forceFallback ? FALLBACK_ORG : null
-}
 
 export async function getActionPlans() {
   const userSession = await getCurrentUser()
