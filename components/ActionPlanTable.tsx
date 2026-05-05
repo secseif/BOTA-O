@@ -12,15 +12,12 @@ interface ActionPlan {
   category: string;
   who: string;
   priority: 'URGENTE' | 'MÉDIO' | 'BAIXO';
-  status: 'ABERTA' | 'EM_ANDAMENTO' | 'CONCLUÍDA' | 'ATRASADA' | 'CANCELADA';
+  status: 'EM_ANDAMENTO' | 'CONCLUÍDA' | 'ATRASADA' | 'CANCELADA';
   why?: string;
   where?: string;
   when?: string;
   how?: string;
-  custo?: string;
   participants?: string[];
-  eventId?: string;
-  eventName?: string;
 }
 
 const initialPlans: ActionPlan[] = [
@@ -50,13 +47,10 @@ export function ActionPlanTable() {
           when: p.when?.split('T')[0],
           who: p.who?.name || 'N/A',
           how: p.how,
-          custo: p.custo || p.budget,
           category: 'Geral', // Default
           priority: p.prioritySLA === 'URGENTE_24H' ? 'URGENTE' : p.prioritySLA === 'IMPORTANTE_7D' ? 'MÉDIO' : 'BAIXO',
-          status: p.status === 'CONCLUIDA' ? 'CONCLUÍDA' : p.status === 'EM_ANDAMENTO' ? 'EM_ANDAMENTO' : p.status === 'ABERTA' ? 'ABERTA' : 'ATRASADA',
-          participants: [],
-          eventId: p.eventId,
-          eventName: p.event?.title
+          status: p.status === 'CONCLUIDA' ? 'CONCLUÍDA' : p.status === 'EM_ANDAMENTO' ? 'EM_ANDAMENTO' : 'ATRASADA',
+          participants: []
         }));
         setPlans(mappedPlans);
       }
@@ -68,25 +62,14 @@ export function ActionPlanTable() {
   };
 
   useEffect(() => {
-    // Load team from DB instead of localStorage to ensure new members appear
-    const loadTeam = async () => {
-      try {
-        const res = await fetch('/api/users');
-        if (res.ok) {
-          const data = await res.json();
-          setTeam(data.map((u: any) => ({
-            id: u.id,
-            name: u.name,
-            position: u.role,
-            whatsapp: u.whatsapp || '',
-            image: u.image
-          })));
-        } else {
-          setTeam(initialTeam);
-        }
-      } catch (error) {
-        console.error('Error loading team:', error);
+    // Load team
+    const loadTeam = () => {
+      const savedTeam = localStorage.getItem('botacao_team');
+      if (savedTeam) {
+        setTeam(JSON.parse(savedTeam));
+      } else {
         setTeam(initialTeam);
+        localStorage.setItem('botacao_team', JSON.stringify(initialTeam));
       }
     };
 
@@ -198,22 +181,8 @@ export function ActionPlanTable() {
             {plans.map((plan) => (
               <tr key={plan.id} className="hover:bg-primary-container/5 transition-colors group">
                 <td className="px-6 py-5">
-                  <div className="flex flex-col">
-                    <p className={cn("text-sm font-bold text-on-surface flex items-center gap-2", plan.status === 'CONCLUÍDA' && "opacity-60")}>
-                      {plan.what}
-                      {plan.eventName && (
-                        <span className="text-[8px] font-black bg-blue-500/10 text-blue-500 px-1.5 py-0.5 rounded border border-blue-500/20 uppercase tracking-tighter">
-                          Evento: {plan.eventName}
-                        </span>
-                      )}
-                    </p>
-                    {plan.custo && (
-                      <span className="text-[10px] text-green-500 font-bold">Custo: {plan.custo}</span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2 mt-0.5">
-                    <p className="text-[10px] text-on-surface-variant font-black uppercase tracking-tighter opacity-50">Risco: {plan.category}</p>
-                  </div>
+                  <p className={cn("text-sm font-bold text-on-surface", plan.status === 'CONCLUÍDA' && "opacity-60")}>{plan.what}</p>
+                  <p className="text-[10px] text-on-surface-variant">{plan.category}</p>
                 </td>
                 <td className="px-6 py-5">
                   <div className={cn("flex items-center gap-2", plan.status === 'CONCLUÍDA' && "opacity-60")}>
@@ -239,21 +208,13 @@ export function ActionPlanTable() {
                         <CheckCircle2 className="w-4 h-4" />
                         Concluída
                       </span>
-                    ) : plan.status === 'EM_ANDAMENTO' ? (
-                       <button 
-                        onClick={() => handleStatusChange(plan.id, 'CONCLUÍDA')}
-                        className="flex items-center gap-1 text-xs font-bold text-emerald-500 hover:scale-105 transition-transform"
-                      >
-                        <Check className="w-4 h-4" />
-                        Finalizar
-                      </button>
                     ) : (
                       <button 
-                        onClick={() => handleStatusChange(plan.id, 'EM_ANDAMENTO')}
-                        className="flex items-center gap-1 text-xs font-bold text-blue-500 hover:scale-105 transition-transform"
+                        onClick={() => handleStatusChange(plan.id, 'CONCLUÍDA')}
+                        className="flex items-center gap-1 text-xs font-bold text-tertiary hover:underline"
                       >
-                        <Play className="w-4 h-4" />
-                        Iniciar
+                        <Check className="w-4 h-4" />
+                        Concluir
                       </button>
                     )}
                     <button 
