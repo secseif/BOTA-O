@@ -1,4 +1,4 @@
-'use server';
+'use server'
 
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
@@ -98,6 +98,7 @@ export async function createActionPlan(data: any) {
         leaderId: userSession.id!,
         participants: data.participants || [],
         attachments: data.attachments || [],
+        custo: data.custo || "R$ 0,00",
         organizationId: user?.organizationId,
         completedAt: data.status === 'CONCLUIDA' ? new Date() : null,
         code
@@ -152,6 +153,7 @@ export async function updateActionPlan(id: string, data: any) {
     if (data.risk !== undefined) updateData.risk = data.risk;
     if (data.whoId !== undefined) updateData.whoId = data.whoId;
     if (data.teamId !== undefined) updateData.teamId = data.teamId;
+    if (data.custo !== undefined) updateData.custo = data.custo;
     if (data.participants !== undefined) updateData.participants = data.participants;
     if (data.attachments !== undefined) updateData.attachments = data.attachments;
 
