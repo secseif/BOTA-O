@@ -7,6 +7,7 @@ import { getLoggedBadgeUser } from './auth'
 import { triggerPusherUpdate } from '@/lib/pusher-server'
 import { supabase } from '@/lib/supabase'
 import { getNextActionCode } from '@/lib/action-codes'
+import { updateEventProgress } from './events'
 
 async function getCurrentUser() {
   const session = await auth()
@@ -46,7 +47,11 @@ export async function getActionPlans() {
     },
     leader: {
       select: { name: true }
-    }
+    },
+    event: {
+      select: { id: true, title: true }
+    },
+    eventOrder: true
   }
 })
   } catch (error) {
@@ -183,6 +188,11 @@ export async function updateActionPlan(id: string, data: any) {
       where: { id },
       data: updateData
     })
+
+    if (data.status === 'CONCLUIDA' && oldPlan.status !== 'CONCLUIDA') {
+      await updateEventProgress(id, plan.whoId)
+    }
+
     revalidatePath('/planos-5w1h')
     revalidatePath('/dashboard')
     await triggerPusherUpdate('main-updates', 'action-updated', { id: plan.id, status: plan.status })
