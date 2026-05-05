@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getGamificationLeaderboard } from '@/app/actions/stats';
+import { getEvents } from '@/app/actions/events';
 import { COMPANY_AREAS } from '@/lib/constants';
 import { ActiveEvents } from '@/components/ActiveEvents';
 import { CreateEventModal } from '@/components/CreateEventModal';
@@ -16,17 +17,25 @@ import Image from 'next/image';
 
 export default function GamificationPage() {
   const [data, setData] = useState<any>(null);
+  const [events, setEvents] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeSector, setActiveSector] = useState<string>('Todos');
   const [isEventModalOpen, setIsEventModalOpen] = useState(false);
 
   const loadLeaderboard = useCallback(async () => {
     setLoading(true);
-    const leaderboard = await getGamificationLeaderboard(
-      activeSector === 'Todos' ? undefined : activeSector
-    );
-    setData(leaderboard);
-    setLoading(false);
+    try {
+      const [leaderboard, eventsData] = await Promise.all([
+        getGamificationLeaderboard(activeSector === 'Todos' ? undefined : activeSector),
+        getEvents()
+      ]);
+      setData(leaderboard);
+      setEvents(eventsData);
+    } catch (error) {
+      console.error('Error loading gamification data:', error);
+    } finally {
+      setLoading(false);
+    }
   }, [activeSector]);
 
   useEffect(() => {
@@ -338,7 +347,7 @@ export default function GamificationPage() {
                 Eventos Ativos
               </h3>
             </div>
-            <ActiveEvents />
+            <ActiveEvents events={events} />
           </section>
 
           <section className="bg-[#0f1115] p-8 rounded-[2.5rem] border border-white/5 shadow-2xl mb-12">
@@ -366,7 +375,7 @@ export default function GamificationPage() {
         isOpen={isEventModalOpen} 
         onClose={() => setIsEventModalOpen(false)} 
         onSuccess={() => {
-          // Os eventos serão recarregados pelo componente interno
+          loadLeaderboard();
         }}
       />
     </MainLayout>
