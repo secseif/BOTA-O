@@ -252,7 +252,7 @@ export default function GamificationPage() {
                       <th className="px-6 py-4 font-black text-[9px] uppercase tracking-[0.2em] text-white/20 text-center">Abertos</th>
                       <th className="px-6 py-4 font-black text-[9px] uppercase tracking-[0.2em] text-white/20 text-center">Fec.</th>
                       <th className="px-6 py-4 font-black text-[9px] uppercase tracking-[0.2em] text-white/20 text-right">XP</th>
-                    </td>
+                    </tr>
                   </thead>
                   <tbody className="divide-y divide-white/5">
                     {data?.individualRanking?.length > 0 ? data.individualRanking.slice(0, 50).map((item: any) => (
@@ -519,7 +519,7 @@ export default function GamificationPage() {
                 Novo Evento / Campanha
               </h3>
               <button onClick={() => setShowEventModal(false)} className="p-2 hover:bg-white/5 rounded-full transition-colors text-white/20 hover:text-white">
-                <XCircle className="w-5 h-5" /> 
+                <XCircle className="w-5 h-5" />
               </button>
             </div>
             
