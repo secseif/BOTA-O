@@ -152,6 +152,24 @@ export async function updateActionPlan(id: string, data: any) {
   try {
     const oldPlan = await prisma.actionPlan.findUnique({ where: { id } })
     if (!oldPlan) throw new Error('Plano não encontrado')
+    
+    // Lógica de Bloqueio (Sequenciamento)
+    
+    if (data.status === 'EM_ANDAMENTO' && oldPlan.eventId) {
+      const participation = await prisma.eventParticipation.findUnique({
+        where: { eventId_userId: { eventId: oldPlan.eventId, userId: userSession.id } }
+      });
+      
+      if (participation?.currentActionId && participation.currentActionId !== id) {
+        throw new Error("Você já possui uma ação em andamento para este evento. Conclua-a primeiro!");
+      }
+
+      // "Tranca" o usuário nesta ação
+      await prisma.eventParticipation.update({
+        where: { eventId_userId: { eventId: oldPlan.eventId, userId: userSession.id } },
+        data: { currentActionId: id }
+      });
+    }
 
     const updateData: any = {}
     if (data.what !== undefined) updateData.what = data.what
@@ -174,6 +192,27 @@ export async function updateActionPlan(id: string, data: any) {
     if (data.status !== undefined) {
       if (data.status === 'CONCLUIDA' && oldPlan.status !== 'CONCLUIDA') {
         updateData.completedAt = new Date()
+
+        if (oldPlan.eventId) {
+          // Libera o "Lock" do usuário
+          await prisma.eventParticipation.update({
+            where: { eventId_userId: { eventId: oldPlan.eventId, userId: userSession.id } },
+            data: { currentActionId: null }
+          });
+
+          // Verifica se o evento atingiu 100% de conclusão
+          const eventActions = await prisma.actionPlan.findMany({
+            where: { eventId: oldPlan.eventId }
+          });
+          
+          const allCompleted = eventActions.every(a => a.id === id || a.status === 'CONCLUIDA');
+          if (allCompleted) {
+            await prisma.event.update({
+              where: { id: oldPlan.eventId },
+              data: { status: 'COMPLETED' }
+            });
+          }
+        }
       } else if (data.status !== 'CONCLUIDA') {
         updateData.completedAt = null
       }
