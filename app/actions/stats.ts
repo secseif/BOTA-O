@@ -2,7 +2,6 @@
 
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
-import { Area } from '@prisma/client'
 import { startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear, subMonths } from 'date-fns'
 import { getLoggedBadgeUser } from './auth'
 
@@ -216,8 +215,8 @@ export async function getOperationalReporting() {
     const memberReport: Record<string, any> = {}
 
     plans.forEach(plan => {
-      const leaderName = plan.leader.name || `${plan.leader.firstName} ${plan.leader.lastName}`
-      const shift = plan.who.shift || 'N/A'
+      const leaderName = plan.leader?.name || (plan.leader ? `${plan.leader.firstName || ''} ${plan.leader.lastName || ''}`.trim() : 'N/A')
+      const shift = plan.who?.shift || 'N/A'
 
       if (plan.createdAt >= sixMonthsAgo) {
         const month = formatMonth(plan.createdAt)
@@ -337,11 +336,11 @@ export async function getGamificationLeaderboard(area?: string) {
       const eventBonus = plan.eventId ? 50 : 0
 
       // Metric 1: Opened Plans (Leader)
-      if (userStats[plan.leaderId]) {
+      if (plan.leaderId && userStats[plan.leaderId]) {
         userStats[plan.leaderId].opened++
         userStats[plan.leaderId].points += (50 + eventBonus)
         
-        const shift = plan.leader.shift
+        const shift = plan.leader?.shift
         if (shift && shiftStats[shift]) {
           shiftStats[shift].opened++
           shiftStats[shift].points += (50 + eventBonus)
@@ -351,11 +350,11 @@ export async function getGamificationLeaderboard(area?: string) {
       // Metric 2: Closed Plans (Leader and Responsible)
       if (plan.status === 'CONCLUIDA' && plan.completedAt && plan.completedAt >= startOfCurrentMonth) {
         // Leader gets points for closing
-        if (userStats[plan.leaderId]) {
+        if (plan.leaderId && userStats[plan.leaderId]) {
           userStats[plan.leaderId].closed++
           userStats[plan.leaderId].points += (100 + eventBonus)
           
-          const shift = plan.leader.shift
+          const shift = plan.leader?.shift
           if (shift && shiftStats[shift]) {
             shiftStats[shift].closed++
             shiftStats[shift].points += (100 + eventBonus)
@@ -363,10 +362,10 @@ export async function getGamificationLeaderboard(area?: string) {
         }
         
         // Responsible gets points for closing
-        if (userStats[plan.whoId]) {
+        if (plan.whoId && userStats[plan.whoId]) {
           userStats[plan.whoId].points += (100 + eventBonus)
           
-          const shift = plan.who.shift
+          const shift = plan.who?.shift
           if (shift && shiftStats[shift]) {
             shiftStats[shift].points += (100 + eventBonus)
           }
