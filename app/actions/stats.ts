@@ -283,8 +283,9 @@ export async function getGamificationLeaderboard(area?: string) {
     const orgId = userData?.organizationId
     if (!orgId) return null
 
+    // Flexible area filter
     const areaFilter = area && area !== 'Todos'
-      ? { area: area as Area }
+      ? { area: { equals: area as any, mode: 'insensitive' as const } }
       : {}
 
     const allAreaUsers = await prisma.user.findMany({
@@ -292,84 +293,114 @@ export async function getGamificationLeaderboard(area?: string) {
       select: { id: true, name: true, firstName: true, lastName: true, area: true, setor: true, image: true, shift: true }
     })
 
+    console.log(`[LEADERBOARD] area=${area} | encontrados=${allAreaUsers.length}`)
+
     const formatName = (user: any) => user.name || `${user.firstName || ''} ${user.lastName || ''}`.trim()
 
-    const individualMap: Record<string, any> = {}
+    // Initialize data structures
+    const userStats: Record<string, any> = {}
+    const shiftStats: Record<string, any> = {
+      'A':   { name: 'Turno A', opened: 0, closed: 0, points: 0 },
+      'B':   { name: 'Turno B', opened: 0, closed: 0, points: 0 },
+      'C':   { name: 'Turno C', opened: 0, closed: 0, points: 0 },
+      'ADM': { name: 'ADM',     opened: 0, closed: 0, points: 0 },
+    }
 
     allAreaUsers.forEach(user => {
-      individualMap[user.id] = {
-        id: user.id,
-        name: formatName(user),
-        image: user.image,
-        shift: user.shift || 'N/A',
-        opened: 0,
-        closed: 0,
-        points: 0
+      const uId = user.id
+      userStats[uId] = { 
+        id: uId, 
+        name: formatName(user), 
+        image: user.image, 
+        opened: 0, 
+        closed: 0, 
+        points: 0,
+        shift: user.shift || 'N/A'
       }
     })
 
     const startOfCurrentMonth = startOfMonth(new Date())
 
     const plans = await prisma.actionPlan.findMany({
-      where: { organizationId: orgId, createdAt: { gte: startOfCurrentMonth } },
+      where: { 
+        organizationId: orgId, 
+        createdAt: { gte: startOfCurrentMonth } 
+      },
       include: {
-        leader: { select: { id: true } },
-        who:    { select: { id: true } },
+        leader: { select: { id: true, area: true, shift: true } },
+        who:    { select: { id: true, area: true, shift: true } },
       }
     })
 
     plans.forEach(plan => {
-      // Abertos pelo líder
-      if (individualMap[plan.leaderId]) {
-        individualMap[plan.leaderId].opened++
-        individualMap[plan.leaderId].points += 50
+      // Metric 1: Opened Plans (Leader)
+      if (userStats[plan.leaderId]) {
+        userStats[plan.leaderId].opened++
+        userStats[plan.leaderId].points += 50
+        
+        const shift = plan.leader.shift
+        if (shift && shiftStats[shift]) {
+          shiftStats[shift].opened++
+          shiftStats[shift].points += 50
+        }
       }
 
-      // Fechados
+      // Metric 2: Closed Plans (Leader and Responsible)
       if (plan.status === 'CONCLUIDA' && plan.completedAt && plan.completedAt >= startOfCurrentMonth) {
-        if (individualMap[plan.leaderId]) {
-          individualMap[plan.leaderId].closed++
-          individualMap[plan.leaderId].points += 100
+        // Leader gets points for closing
+        if (userStats[plan.leaderId]) {
+          userStats[plan.leaderId].closed++
+          userStats[plan.leaderId].points += 100
+          
+          const shift = plan.leader.shift
+          if (shift && shiftStats[shift]) {
+            shiftStats[shift].closed++
+            shiftStats[shift].points += 100
+          }
         }
-        if (individualMap[plan.whoId]) {
-          individualMap[plan.whoId].points += 100
+        
+        // Responsible gets points for closing
+        if (userStats[plan.whoId]) {
+          userStats[plan.whoId].points += 100
+          
+          const shift = plan.who.shift
+          if (shift && shiftStats[shift]) {
+            shiftStats[shift].points += 100
+          }
         }
+
+        // Participants get points
         plan.participants.forEach(pId => {
-          if (individualMap[pId]) individualMap[pId].points += 25
+          if (userStats[pId]) {
+            userStats[pId].points += 25
+            
+            // Note: participants shift might be different but we use user's current shift
+            const pShift = userStats[pId].shift
+            if (pShift && shiftStats[pShift]) {
+              shiftStats[pShift].points += 25
+            }
+          }
         })
       }
     })
 
-    // Ranking individual ordenado
-    const individualRanking = Object.values(individualMap)
-      .sort((a: any, b: any) => b.points - a.points || a.name.localeCompare(b.name))
+    // Individual Sorting
+    const individualRanking = Object.values(userStats)
+      .sort((a: any, b: any) => b.points - a.points || b.closed - a.closed || a.name.localeCompare(b.name))
       .map((item: any, index: number) => ({ ...item, rank: index + 1 }))
 
-    // Top 3 para o pódio
-    const top3 = individualRanking.slice(0, 3)
-
-    // Ranking por turno
-    const shiftMap: Record<string, any> = {}
-    Object.values(individualMap).forEach((user: any) => {
-      const shiftName = `Turno ${user.shift || 'N/A'}`
-      if (!shiftMap[shiftName]) shiftMap[shiftName] = { name: shiftName, points: 0, opened: 0, closed: 0 }
-      shiftMap[shiftName].points += user.points
-      shiftMap[shiftName].opened += user.opened
-      shiftMap[shiftName].closed += user.closed
-    })
-
-    const shiftRanking = Object.values(shiftMap)
-      .sort((a: any, b: any) => b.points - a.points)
-
-    const winnerShift = shiftRanking[0] || null
+    // Shift Sorting
+    const shiftRanking = Object.values(shiftStats)
+      .sort((a: any, b: any) => b.points - a.points || b.closed - a.closed)
+      .map((item: any, index: number) => ({ ...item, rank: index + 1 }))
 
     const globalPoints = individualRanking.reduce((acc: number, curr: any) => acc + curr.points, 0)
 
     return {
       individualRanking,
-      top3,
       shiftRanking,
-      winnerShift,
+      top3: individualRanking.slice(0, 3),
+      winnerShift: shiftRanking[0],
       globalPoints
     }
   } catch (error) {
