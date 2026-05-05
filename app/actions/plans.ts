@@ -1,4 +1,4 @@
-'use server'
+"use server"
 
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
@@ -17,9 +17,10 @@ async function getCurrentUser() {
 
   return null
 }
-export async function getActionPlans() {
+
+export async function createActionPlan(data: any) {
   const userSession = await getCurrentUser()
-  if (!userSession) return []
+  if (!userSession) throw new Error('Não autorizado')
 
   try {
     const user = await prisma.user.findUnique({
@@ -27,28 +28,28 @@ export async function getActionPlans() {
       select: { organizationId: true }
     })
 
-    // Fallback robusto igual ao que você fez no getRoutines
     const organizationId = (user?.organizationId && user.organizationId.length > 5)
       ? user.organizationId
       : 'cmnenuh3z0000s6at7vf62i7b'
 
     return await prisma.actionPlan.findMany({
-  where: {
-    organizationId
-  },
-  orderBy: { createdAt: 'desc' },
-  include: {
-    who: {
-      select: { name: true, image: true }
-    },
-    team: {
-      select: { name: true }
-    },
-    leader: {
-      select: { name: true }
-    }
-  }
-})
+      where: {
+        organizationId
+      },
+      orderBy: { createdAt: 'desc' },
+      include: {
+        who: {
+          select: { name: true, image: true }
+        },
+        team: {
+          select: { name: true }
+        },
+        leader: {
+          select: { name: true }
+        },
+  
+      }
+    })
   } catch (error) {
     console.error('Error fetching plans:', error)
     return []
@@ -65,6 +66,8 @@ export async function createActionPlan(data: any) {
       select: { organizationId: true }
     })
 
+    const organizationId = resolveOrg(user?.organizationId, !!data.eventId)
+    
     // ⭐⭐⭐ ALTERADO: Usar a função SQL do Supabase em vez do Prisma local ⭐⭐⭐
     let code = null
     let codeError = null
@@ -110,7 +113,7 @@ export async function createActionPlan(data: any) {
         leaderId: userSession.id!,
         participants: data.participants || [],
         attachments: data.attachments || [],
-        organizationId: user?.organizationId,
+        organizationId,
         completedAt: data.status === 'CONCLUIDA' ? new Date() : null,
         code // ⭐ Usar o código gerado via Supabase
       }
@@ -153,6 +156,23 @@ export async function updateActionPlan(id: string, data: any) {
     const oldPlan = await prisma.actionPlan.findUnique({ where: { id } })
     if (!oldPlan) throw new Error('Plano não encontrado')
 
+    // Lógica de Bloqueio (Sequenciamento)
+    if (data.status === 'EM_ANDAMENTO' && oldPlan.eventId) {
+      const participation = await prisma.eventParticipation.findUnique({
+        where: { eventId_userId: { eventId: oldPlan.eventId, userId: userSession.id } }
+      })
+
+      if (participation?.currentActionId && participation.currentActionId !== id) {
+        throw new Error('Você já possui uma ação em andamento para este evento. Conclua-a primeiro!')
+      }
+
+      // "Tranca" o usuário nesta ação
+      await prisma.eventParticipation.update({
+        where: { eventId_userId: { eventId: oldPlan.eventId, userId: userSession.id } },
+        data: { currentActionId: id }
+      })
+    }
+
     const updateData: any = {}
     if (data.what !== undefined) updateData.what = data.what
     if (data.why !== undefined) updateData.why = data.why
@@ -170,10 +190,31 @@ export async function updateActionPlan(id: string, data: any) {
     if (data.participants !== undefined) updateData.participants = data.participants
     if (data.attachments !== undefined) updateData.attachments = data.attachments
 
-    // Lógica de completedAt
+    // Lógica de completedAt e desbloqueio
     if (data.status !== undefined) {
       if (data.status === 'CONCLUIDA' && oldPlan.status !== 'CONCLUIDA') {
         updateData.completedAt = new Date()
+
+        if (oldPlan.eventId) {
+          // Libera o "Lock" do usuário
+          await prisma.eventParticipation.update({
+            where: { eventId_userId: { eventId: oldPlan.eventId, userId: userSession.id } },
+            data: { currentActionId: null }
+          })
+
+          // Verifica se o evento atingiu 100% de conclusão
+          const eventActions = await prisma.actionPlan.findMany({
+            where: { eventId: oldPlan.eventId }
+          })
+          
+          const allCompleted = eventActions.every(a => a.id === id || a.status === 'CONCLUIDA')
+          if (allCompleted) {
+            await prisma.event.update({
+              where: { id: oldPlan.eventId },
+              data: { status: 'COMPLETED' }
+            })
+          }
+        }
       } else if (data.status !== 'CONCLUIDA') {
         updateData.completedAt = null
       }
@@ -221,7 +262,7 @@ export async function getAvailableActions() {
 
     return await prisma.actionPlan.findMany({
       where: {
-        organizationId: user?.organizationId,
+        organizationId: resolveOrg(user?.organizationId),
         OR: [
           { teamId: null },
           { teamId: "" }
