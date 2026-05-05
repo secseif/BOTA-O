@@ -17,8 +17,42 @@ export async function createEvent(data: {
   const user = await prisma.user.findUnique({
     where: { email: session.user.email! }
   })
+  
+  if (!user) throw new Error("Usuário não encontrado")
+export async function createEvent(data: {
+  title: string,
+  description?: string,
+  isPublic: boolean,
+  area?: string
+}) {
+  const session = await getServerSession(authOptions)
+  if (!session?.user) throw new Error("Não autorizado")
+
+  const user = await prisma.user.findUnique({
+    where: { email: session.user.email! }
+  })
   if (!user) throw new Error("Usuário não encontrado")
 
+  // ✅ Validação que provavelmente falta
+  if (!user.organizationId) {
+    throw new Error("Usuário não está vinculado a nenhuma organização")
+  }
+
+  const event = await prisma.event.create({
+    data: {
+      title: data.title,
+      description: data.description,
+      isPublic: data.isPublic,
+      area: data.isPublic ? null : (data.area || user.area),
+      organizationId: user.organizationId,
+      creatorId: user.id,
+      status: 'PENDING'
+    }
+  })
+
+  revalidatePath('/gamificacao')
+  return event
+}
   const event = await prisma.event.create({
     data: {
       title: data.title,
