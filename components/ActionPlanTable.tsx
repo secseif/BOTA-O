@@ -17,6 +17,7 @@ interface ActionPlan {
   where?: string;
   when?: string;
   how?: string;
+  custo?: string;
   participants?: string[];
   eventId?: string;
   eventName?: string;
@@ -49,6 +50,7 @@ export function ActionPlanTable() {
           when: p.when?.split('T')[0],
           who: p.who?.name || 'N/A',
           how: p.how,
+          custo: p.custo || p.budget,
           category: 'Geral', // Default
           priority: p.prioritySLA === 'URGENTE_24H' ? 'URGENTE' : p.prioritySLA === 'IMPORTANTE_7D' ? 'MÉDIO' : 'BAIXO',
           status: p.status === 'CONCLUIDA' ? 'CONCLUÍDA' : p.status === 'EM_ANDAMENTO' ? 'EM_ANDAMENTO' : p.status === 'ABERTA' ? 'ABERTA' : 'ATRASADA',
@@ -66,14 +68,25 @@ export function ActionPlanTable() {
   };
 
   useEffect(() => {
-    // Load team
-    const loadTeam = () => {
-      const savedTeam = localStorage.getItem('botacao_team');
-      if (savedTeam) {
-        setTeam(JSON.parse(savedTeam));
-      } else {
+    // Load team from DB instead of localStorage to ensure new members appear
+    const loadTeam = async () => {
+      try {
+        const res = await fetch('/api/users');
+        if (res.ok) {
+          const data = await res.json();
+          setTeam(data.map((u: any) => ({
+            id: u.id,
+            name: u.name,
+            position: u.role,
+            whatsapp: u.whatsapp || '',
+            image: u.image
+          })));
+        } else {
+          setTeam(initialTeam);
+        }
+      } catch (error) {
+        console.error('Error loading team:', error);
         setTeam(initialTeam);
-        localStorage.setItem('botacao_team', JSON.stringify(initialTeam));
       }
     };
 
@@ -185,14 +198,19 @@ export function ActionPlanTable() {
             {plans.map((plan) => (
               <tr key={plan.id} className="hover:bg-primary-container/5 transition-colors group">
                 <td className="px-6 py-5">
-                  <p className={cn("text-sm font-bold text-on-surface flex items-center gap-2", plan.status === 'CONCLUÍDA' && "opacity-60")}>
-                    {plan.what}
-                    {plan.eventName && (
-                      <span className="text-[8px] font-black bg-blue-500/10 text-blue-500 px-1.5 py-0.5 rounded border border-blue-500/20 uppercase tracking-tighter">
-                        Evento: {plan.eventName}
-                      </span>
+                  <div className="flex flex-col">
+                    <p className={cn("text-sm font-bold text-on-surface flex items-center gap-2", plan.status === 'CONCLUÍDA' && "opacity-60")}>
+                      {plan.what}
+                      {plan.eventName && (
+                        <span className="text-[8px] font-black bg-blue-500/10 text-blue-500 px-1.5 py-0.5 rounded border border-blue-500/20 uppercase tracking-tighter">
+                          Evento: {plan.eventName}
+                        </span>
+                      )}
+                    </p>
+                    {plan.custo && (
+                      <span className="text-[10px] text-green-500 font-bold">Custo: {plan.custo}</span>
                     )}
-                  </p>
+                  </div>
                   <div className="flex items-center gap-2 mt-0.5">
                     <p className="text-[10px] text-on-surface-variant font-black uppercase tracking-tighter opacity-50">Risco: {plan.category}</p>
                   </div>
