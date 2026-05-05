@@ -101,6 +101,7 @@ model Organization {
   users       User[]
   teams       Team[]
   actionPlans ActionPlan[]
+  events      Event[]
 }
 
 model Team {
@@ -152,6 +153,9 @@ model User {
   ledPlans          ActionPlan[]  @relation("Leader")
   routines          Routine[]
   achievements      Achievement[]
+  createdEvents     Event[]              @relation("EventCreator")
+  approvedEvents    Event[]              @relation("EventApprover")
+  participations    EventParticipation[]
 }
 
 model Account {
@@ -188,32 +192,75 @@ model VerificationToken {
   @@unique([identifier, token])
 }
 
+enum EventStatus {
+  PENDING
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+model Event {
+  id             String                @id @default(cuid())
+  title          String
+  description    String?
+  status         EventStatus           @default(PENDING)
+  isPublic       Boolean               @default(false)
+  area           area?
+  organizationId String
+  organization   Organization          @relation(fields: [organizationId], references: [id])
+  creatorId      String
+  creator        User                  @relation("EventCreator", fields: [creatorId], references: [id])
+  approvedById   String?
+  approvedBy     User?                 @relation("EventApprover", fields: [approvedById], references: [id])
+  actionPlans    ActionPlan[]
+  participants   EventParticipation[]
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+}
+
+model EventParticipation {
+  id              String   @id @default(cuid())
+  eventId         String
+  event           Event    @relation(fields: [eventId], references: [id])
+  userId          String
+  user            User     @relation(fields: [userId], references: [id])
+  status          String   @default("APPROVED")
+  currentActionId String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([eventId, userId])
+}
+
 model ActionPlan {
-  id             String       @id @default(cuid())
+  id             String        @id @default(cuid())
   what           String
   why            String
   where          String
   when           DateTime
   how            String
-  category       String?      @default("Geral")
-  prioritySLA    PrioritySLA  @default(MEDIO_15D)
-  status         Status       @default(ABERTA)
-  difficulty     String?      @default("media")
-  priority       String?      @default("media")
-  risk           String?      @default("adequacao")
+  category       String?       @default("Geral")
+  prioritySLA    PrioritySLA   @default(MEDIO_15D)
+  status         Status        @default(ABERTA)
+  difficulty     String?       @default("media")
+  priority       String?       @default("media")
+  risk           String?       @default("adequacao")
   whoId          String
-  who            User         @relation("Responsible", fields: [whoId], references: [id])
+  who            User          @relation("Responsible", fields: [whoId], references: [id])
   leaderId       String
-  leader         User         @relation("Leader", fields: [leaderId], references: [id])
+  leader         User          @relation("Leader", fields: [leaderId], references: [id])
   teamId         String?
-  team           Team?        @relation(fields: [teamId], references: [id])
-  participants   String[]     @default([])
-  attachments    String[]     @default([])
+  team           Team?         @relation(fields: [teamId], references: [id])
+  participants   String[]      @default([])
+  attachments    String[]      @default([])
   organizationId String?
   organization   Organization? @relation(fields: [organizationId], references: [id])
-  code           String?      @unique
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  eventId        String?
+  event          Event?        @relation(fields: [eventId], references: [id])
+  eventOrder     Int?          @default(0)
+  code           String?       @unique
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
   completedAt    DateTime?
 }
 
