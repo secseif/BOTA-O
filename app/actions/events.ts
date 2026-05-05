@@ -166,3 +166,4 @@ export async function endEvent(eventId: string) {
   revalidatePath('/gamificacao');
   return event;
 }
+
