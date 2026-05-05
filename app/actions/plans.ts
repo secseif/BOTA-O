@@ -19,8 +19,9 @@ async function getCurrentUser() {
 }
 const FALLBACK_ORG = 'cmnenuh3z0000s6at7vf62i7b'
 
-function resolveOrg(organizationId?: string | null) {
-  return organizationId && organizationId.length > 5 ? organizationId : FALLBACK_ORG
+function resolveOrg(organizationId?: string | null, forceFallback = false) {
+  if (organizationId && organizationId.length > 5) return organizationId
+  return forceFallback ? FALLBACK_ORG : null
 }
 
 export async function getActionPlans() {
@@ -71,7 +72,7 @@ export async function createActionPlan(data: any) {
       select: { organizationId: true }
     })
 
-    const organizationId = resolveOrg(user?.organizationId)
+    const organizationId = resolveOrg(user?.organizationId, !!data.eventId)
     
     // ⭐⭐⭐ ALTERADO: Usar a função SQL do Supabase em vez do Prisma local ⭐⭐⭐
     let code = null
