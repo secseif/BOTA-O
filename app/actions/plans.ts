@@ -111,6 +111,7 @@ export async function createActionPlan(data: any) {
         participants: data.participants || [],
         attachments: data.attachments || [],
         organizationId: user?.organizationId,
+        eventId: data.eventId || null,
         completedAt: data.status === 'CONCLUIDA' ? new Date() : null,
         code // ⭐ Usar o código gerado via Supabase
       }
