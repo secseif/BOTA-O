@@ -9,16 +9,12 @@ import {
 import { cn } from '@/lib/utils';
 import { getGamificationLeaderboard } from '@/app/actions/stats';
 import { COMPANY_AREAS } from '@/lib/constants';
-import { ActiveEvents } from '@/components/ActiveEvents';
-import { CreateEventModal } from '@/components/CreateEventModal';
-import { Plus } from 'lucide-react';
 import Image from 'next/image';
 
 export default function GamificationPage() {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [activeSector, setActiveSector] = useState<string>('Todos');
-  const [isEventModalOpen, setIsEventModalOpen] = useState(false);
 
   const loadLeaderboard = useCallback(async () => {
     setLoading(true);
@@ -66,14 +62,6 @@ export default function GamificationPage() {
               ))}
             </select>
           </div>
-
-          <button 
-            onClick={() => setIsEventModalOpen(true)}
-            className="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2.5 rounded-2xl flex items-center gap-2 border border-blue-400/20 shadow-lg shadow-blue-600/20 transition-all active:scale-95"
-          >
-            <Plus className="w-4 h-4" />
-            <span className="text-[10px] font-black uppercase tracking-widest">Novo Evento</span>
-          </button>
 
           <div className="bg-[#0f1115] px-6 py-3 rounded-2xl flex items-center gap-4 border border-blue-500/20 shadow-lg shadow-blue-500/5">
             <div className="p-2 bg-blue-500/10 rounded-xl">
@@ -329,18 +317,6 @@ export default function GamificationPage() {
             </div>
           </section>
 
-          <section className="mb-16">
-            <div className="flex items-center justify-between mb-8">
-              <h3 className="text-xl font-black text-white uppercase italic tracking-tighter flex items-center gap-3">
-                <div className="p-2 bg-blue-500/10 rounded-xl">
-                  <Rocket className="w-6 h-6 text-blue-500" />
-                </div>
-                Eventos Ativos
-              </h3>
-            </div>
-            <ActiveEvents />
-          </section>
-
           <section className="bg-[#0f1115] p-8 rounded-[2.5rem] border border-white/5 shadow-2xl mb-12">
             <div className="flex items-center justify-between mb-8">
               <h3 className="text-xl font-black text-white uppercase italic tracking-tighter flex items-center gap-3">
@@ -361,14 +337,6 @@ export default function GamificationPage() {
           </section>
         </>
       )}
-
-      <CreateEventModal 
-        isOpen={isEventModalOpen} 
-        onClose={() => setIsEventModalOpen(false)} 
-        onSuccess={() => {
-          // Os eventos serão recarregados pelo componente interno
-        }}
-      />
     </MainLayout>
   );
 }
