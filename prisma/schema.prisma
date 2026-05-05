@@ -70,6 +70,8 @@ enum Status {
   ATRASADA
   CANCELADA
   ADIADA
+  AGUARDANDO_LIBERACAO
+  AGUARDANDO_OS
 }
 
 enum Frequency {
@@ -101,6 +103,7 @@ model Organization {
   users       User[]
   teams       Team[]
   actionPlans ActionPlan[]
+  events      Event[]      // ✅ corrigido
 }
 
 model Team {
@@ -117,44 +120,44 @@ model Team {
 }
 
 model User {
-  id                String        @id @default(cuid())
-  badgeNumber       String?       @unique
-  isManagement      Boolean       @default(false)
+  id                String       @id @default(cuid())
+  badgeNumber       String?      @unique
+  isManagement      Boolean      @default(false)
   name              String?
   firstName         String?
   lastName          String?
-  email             String?       @unique
+  email             String?      @unique
   emailVerified     DateTime?
   image             String?
   password          String?
   whatsapp          String?
-  isPhoneVerified   Boolean       @default(false)
-  telegramChatId    String?       @unique
-  role              Role          @default(OPERADOR_I)
+  isPhoneVerified   Boolean      @default(false)
+  telegramChatId    String?      @unique
+  role              Role         @default(OPERADOR_I)
   age               Int?
   birthDate         DateTime?
   admissionDate     DateTime?
   setor             String?
-  area              area?                          // ← agora é o enum
+  area              area?
   shift             String?
-  points            Int           @default(0)
-  xp                Int           @default(0)
+  points            Int          @default(0)
+  xp                Int          @default(0)
   teamId            String?
-  team              Team?         @relation(fields: [teamId], references: [id])
+  team              Team?        @relation(fields: [teamId], references: [id])
   organizationId    String?
   organization      Organization? @relation(fields: [organizationId], references: [id])
-  createdAt         DateTime      @default(now())
-  updatedAt         DateTime      @updatedAt
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
 
   accounts          Account[]
   sessions          Session[]
-  actionPlans       ActionPlan[]  @relation("Responsible")
-  ledPlans          ActionPlan[]  @relation("Leader")
+  actionPlans       ActionPlan[] @relation("Responsible")
+  ledPlans          ActionPlan[] @relation("Leader")
   routines          Routine[]
   achievements      Achievement[]
-  eventsCreated   Event[]    @relation("EventCreator")
-  eventsApproved  Event[]    @relation("EventApprover")
-  participations  EventParticipation[]
+  eventsCreated     Event[]      @relation("EventCreator")
+  eventsApproved    Event[]      @relation("EventApprover")
+  participations    EventParticipation[]
 }
 
 model Account {
@@ -192,33 +195,33 @@ model VerificationToken {
 }
 
 model ActionPlan {
-  id             String       @id @default(cuid())
+  id             String        @id @default(cuid())
   what           String
   why            String
   where          String
   when           DateTime
   how            String
-  category       String?      @default("Geral")
-  prioritySLA    PrioritySLA  @default(MEDIO_15D)
-  status         Status       @default(ABERTA)
-  difficulty     String?      @default("media")
-  priority       String?      @default("media")
-  risk           String?      @default("adequacao")
+  category       String?       @default("Geral")
+  prioritySLA    PrioritySLA   @default(MEDIO_15D)
+  status         Status        @default(ABERTA)
+  difficulty     String?       @default("media")
+  priority       String?       @default("media")
+  risk           String?       @default("adequacao")
   whoId          String
-  who            User         @relation("Responsible", fields: [whoId], references: [id])
+  who            User          @relation("Responsible", fields: [whoId], references: [id])
   leaderId       String
-  leader         User         @relation("Leader", fields: [leaderId], references: [id])
+  leader         User          @relation("Leader", fields: [leaderId], references: [id])
   teamId         String?
-  team           Team?        @relation(fields: [teamId], references: [id])
-  participants   String[]     @default([])
-  attachments    String[]     @default([])
+  team           Team?         @relation(fields: [teamId], references: [id])
+  participants   String[]      @default([])
+  attachments    String[]      @default([])
   organizationId String?
   organization   Organization? @relation(fields: [organizationId], references: [id])
   eventId        String?
-  event          Event?       @relation(fields: [eventId], references: [id])
-  code           String?      @unique
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  event          Event?        @relation(fields: [eventId], references: [id])
+  code           String?       @unique
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
   completedAt    DateTime?
 }
 
@@ -229,14 +232,14 @@ model SystemConfig {
 }
 
 model Routine {
-  id            String        @id @default(cuid())
+  id            String          @id @default(cuid())
   title         String
-  frequency     Frequency     @default(DAILY)
+  frequency     Frequency       @default(DAILY)
   responsibleId String
-  responsible   User          @relation(fields: [responsibleId], references: [id])
+  responsible   User            @relation(fields: [responsibleId], references: [id])
   items         ChecklistItem[]
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
 }
 
 model ChecklistItem {
@@ -283,24 +286,22 @@ model Conversation {
 }
 
 model Event {
-  id             String    @id @default(cuid())
+  id             String               @id @default(cuid())
   title          String
   description    String?
-  status         String    @default("PENDING") // PENDING, ACTIVE, COMPLETED
-  isPublic       Boolean   @default(false)
-  area           area?     // Usa o enum 'area' que já existe no seu schema
+  status         String               @default("PENDING")
+  isPublic       Boolean              @default(false)
+  area           area?
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id])
+  organization   Organization         @relation(fields: [organizationId], references: [id])
   creatorId      String
-  creator        User      @relation("EventCreator", fields: [creatorId], references: [id])
+  creator        User                 @relation("EventCreator", fields: [creatorId], references: [id])
   approvedById   String?
-  approver       User?     @relation("EventApprover", fields: [approvedById], references: [id])
-  
+  approver       User?                @relation("EventApprover", fields: [approvedById], references: [id])
   actionPlans    ActionPlan[]
   participations EventParticipation[]
-  
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
 }
 
 model EventParticipation {
@@ -309,8 +310,7 @@ model EventParticipation {
   event           Event    @relation(fields: [eventId], references: [id])
   userId          String
   user            User     @relation(fields: [userId], references: [id])
-  currentActionId String?  // Armazena a ID da ação que "tranca" o usuário
-  
+  currentActionId String?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
