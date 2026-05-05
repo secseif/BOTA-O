@@ -329,19 +329,22 @@ export async function getGamificationLeaderboard(area?: string) {
       include: {
         leader: { select: { id: true, area: true, shift: true } },
         who:    { select: { id: true, area: true, shift: true } },
+        event:  { select: { id: true } }
       }
     })
 
     plans.forEach(plan => {
+      const eventBonus = plan.eventId ? 50 : 0
+
       // Metric 1: Opened Plans (Leader)
       if (userStats[plan.leaderId]) {
         userStats[plan.leaderId].opened++
-        userStats[plan.leaderId].points += 50
+        userStats[plan.leaderId].points += (50 + eventBonus)
         
         const shift = plan.leader.shift
         if (shift && shiftStats[shift]) {
           shiftStats[shift].opened++
-          shiftStats[shift].points += 50
+          shiftStats[shift].points += (50 + eventBonus)
         }
       }
 
@@ -350,22 +353,22 @@ export async function getGamificationLeaderboard(area?: string) {
         // Leader gets points for closing
         if (userStats[plan.leaderId]) {
           userStats[plan.leaderId].closed++
-          userStats[plan.leaderId].points += 100
+          userStats[plan.leaderId].points += (100 + eventBonus)
           
           const shift = plan.leader.shift
           if (shift && shiftStats[shift]) {
             shiftStats[shift].closed++
-            shiftStats[shift].points += 100
+            shiftStats[shift].points += (100 + eventBonus)
           }
         }
         
         // Responsible gets points for closing
         if (userStats[plan.whoId]) {
-          userStats[plan.whoId].points += 100
+          userStats[plan.whoId].points += (100 + eventBonus)
           
           const shift = plan.who.shift
           if (shift && shiftStats[shift]) {
-            shiftStats[shift].points += 100
+            shiftStats[shift].points += (100 + eventBonus)
           }
         }
 
