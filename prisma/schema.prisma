@@ -276,3 +276,38 @@ model Conversation {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 }
+
+model Event {
+  id             String    @id @default(cuid())
+  title          String
+  description    String?
+  status         String    @default("PENDING") // PENDING, ACTIVE, COMPLETED
+  isPublic       Boolean   @default(false)
+  area           area?     // Usa o enum 'area' que já existe no seu schema
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  creatorId      String
+  creator        User      @relation("EventCreator", fields: [creatorId], references: [id])
+  approvedById   String?
+  approver       User?     @relation("EventApprover", fields: [approvedById], references: [id])
+  
+  actionPlans    ActionPlan[]
+  participations EventParticipation[]
+  
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model EventParticipation {
+  id              String   @id @default(cuid())
+  eventId         String
+  event           Event    @relation(fields: [eventId], references: [id])
+  userId          String
+  user            User     @relation(fields: [userId], references: [id])
+  currentActionId String?  // Armazena a ID da ação que "tranca" o usuário
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([eventId, userId])
+}
