@@ -12,12 +12,14 @@ interface ActionPlan {
   category: string;
   who: string;
   priority: 'URGENTE' | 'MÉDIO' | 'BAIXO';
-  status: 'EM_ANDAMENTO' | 'CONCLUÍDA' | 'ATRASADA' | 'CANCELADA';
+  status: 'ABERTA' | 'EM_ANDAMENTO' | 'CONCLUÍDA' | 'ATRASADA' | 'CANCELADA';
   why?: string;
   where?: string;
   when?: string;
   how?: string;
   participants?: string[];
+  eventId?: string;
+  eventName?: string;
 }
 
 const initialPlans: ActionPlan[] = [
@@ -49,8 +51,10 @@ export function ActionPlanTable() {
           how: p.how,
           category: 'Geral', // Default
           priority: p.prioritySLA === 'URGENTE_24H' ? 'URGENTE' : p.prioritySLA === 'IMPORTANTE_7D' ? 'MÉDIO' : 'BAIXO',
-          status: p.status === 'CONCLUIDA' ? 'CONCLUÍDA' : p.status === 'EM_ANDAMENTO' ? 'EM_ANDAMENTO' : 'ATRASADA',
-          participants: []
+          status: p.status === 'CONCLUIDA' ? 'CONCLUÍDA' : p.status === 'EM_ANDAMENTO' ? 'EM_ANDAMENTO' : p.status === 'ABERTA' ? 'ABERTA' : 'ATRASADA',
+          participants: [],
+          eventId: p.eventId,
+          eventName: p.event?.title
         }));
         setPlans(mappedPlans);
       }
@@ -181,8 +185,17 @@ export function ActionPlanTable() {
             {plans.map((plan) => (
               <tr key={plan.id} className="hover:bg-primary-container/5 transition-colors group">
                 <td className="px-6 py-5">
-                  <p className={cn("text-sm font-bold text-on-surface", plan.status === 'CONCLUÍDA' && "opacity-60")}>{plan.what}</p>
-                  <p className="text-[10px] text-on-surface-variant">{plan.category}</p>
+                  <p className={cn("text-sm font-bold text-on-surface flex items-center gap-2", plan.status === 'CONCLUÍDA' && "opacity-60")}>
+                    {plan.what}
+                    {plan.eventName && (
+                      <span className="text-[8px] font-black bg-blue-500/10 text-blue-500 px-1.5 py-0.5 rounded border border-blue-500/20 uppercase tracking-tighter">
+                        Evento: {plan.eventName}
+                      </span>
+                    )}
+                  </p>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <p className="text-[10px] text-on-surface-variant font-black uppercase tracking-tighter opacity-50">Risco: {plan.category}</p>
+                  </div>
                 </td>
                 <td className="px-6 py-5">
                   <div className={cn("flex items-center gap-2", plan.status === 'CONCLUÍDA' && "opacity-60")}>
@@ -208,13 +221,21 @@ export function ActionPlanTable() {
                         <CheckCircle2 className="w-4 h-4" />
                         Concluída
                       </span>
-                    ) : (
-                      <button 
+                    ) : plan.status === 'EM_ANDAMENTO' ? (
+                       <button 
                         onClick={() => handleStatusChange(plan.id, 'CONCLUÍDA')}
-                        className="flex items-center gap-1 text-xs font-bold text-tertiary hover:underline"
+                        className="flex items-center gap-1 text-xs font-bold text-emerald-500 hover:scale-105 transition-transform"
                       >
                         <Check className="w-4 h-4" />
-                        Concluir
+                        Finalizar
+                      </button>
+                    ) : (
+                      <button 
+                        onClick={() => handleStatusChange(plan.id, 'EM_ANDAMENTO')}
+                        className="flex items-center gap-1 text-xs font-bold text-blue-500 hover:scale-105 transition-transform"
+                      >
+                        <Play className="w-4 h-4" />
+                        Iniciar
                       </button>
                     )}
                     <button 
