@@ -27,7 +27,8 @@ import {
   Paperclip,
   ChevronDown,
   WifiOff,
-  RefreshCw
+  RefreshCw,
+  Lock
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { TeamMember, initialTeam } from '@/lib/data';
@@ -35,6 +36,7 @@ import { usePusher } from '@/hooks/usePusher';
 import { useOfflineSync } from '@/hooks/useOfflineSync';
 import { getActionPlans, createActionPlan, updateActionPlan, deleteActionPlan } from '@/app/actions/plans';
 import { getResponsibles, getAllTeamMembers } from '@/app/actions/users';
+import { getUserParticipations, getEvents } from '@/app/actions/events';
 import { FormattedDate } from '@/components/FormattedDate';
 import { GoogleGenAI } from '@google/genai';
 
@@ -56,6 +58,32 @@ export default function ActionPlansPage() {
   const [filterDate, setFilterDate] = useState<string>('');
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const [isAIHowLoading, setIsAIHowLoading] = useState(false);
+  const [userParticipations, setUserParticipations] = useState<any[]>([]);
+  const [availableEvents, setAvailableEvents] = useState<any[]>([]);
+
+  // ✅ silent=true → busca dados no banco SEM ativar o loader (tela não pisca)
+  // silent=false → comportamento normal com loader (só no carregamento inicial)
+  const loadData = useCallback(async (silent = false) => {
+    if (!silent) setIsLoading(true);
+    try {
+      const [plansData, teamData, responsiblesData, participationsData, eventsData] = await Promise.all([
+        getActionPlans(),
+        getAllTeamMembers(),
+        getResponsibles(),
+        getUserParticipations(),
+        getEvents({ status: 'ACTIVE' })
+      ]);
+      setPlans(plansData);
+      setTeam(teamData);
+      setResponsibles(responsiblesData);
+      setUserParticipations(participationsData);
+      setAvailableEvents(eventsData);
+    } catch (error) {
+      console.error('Error loading data:', error);
+    } finally {
+      if (!silent) setIsLoading(false);
+    }
+  }, []);
 
   const { isOnline, pendingCount, addToQueue, processQueue } = useOfflineSync(() => {
     loadData(true);
@@ -79,9 +107,20 @@ export default function ActionPlansPage() {
     CANCELADA: { label: 'Cancelada', color: 'bg-error-container/20 text-error opacity-50' },
   };
 
-  // ✅ OPTIMISTIC UPDATE: muda o status na tela instantaneamente,
-  // sem loader, sem recarregar a lista inteira.
- const handleStatusUpdate = (planId: string, newStatus: string) => {
+  const isActionLocked = (plan: any) => {
+    if (!plan.eventId) return false;
+    const participation = userParticipations.find(p => p.eventId === plan.eventId);
+    if (!participation) return false;
+    if (participation.currentActionId === 'COMPLETED') return false;
+    return participation.currentActionId !== plan.id;
+  };
+
+  const handleStatusUpdate = (planId: string, newStatus: string) => {
+    const plan = plans.find((p: any) => p.id === planId);
+    if (plan && isActionLocked(plan)) {
+      alert("Esta ação está bloqueada. Você precisa concluir a ação anterior do evento antes.");
+      return;
+    }
   // 1. Atualiza na tela na hora
   setPlans(prev =>
     prev.map(p => p.id === planId ? { ...p, status: newStatus } : p)
@@ -121,26 +160,6 @@ export default function ActionPlansPage() {
     category: 'Geral', priority: 'media', status: 'ABERTA', participants: [],
     difficulty: 'media', risk: 'adequacao'
   });
-
-  // ✅ silent=true → busca dados no banco SEM ativar o loader (tela não pisca)
-  // silent=false → comportamento normal com loader (só no carregamento inicial)
-  const loadData = useCallback(async (silent = false) => {
-    if (!silent) setIsLoading(true);
-    try {
-      const [plansData, teamData, responsiblesData] = await Promise.all([
-        getActionPlans(),
-        getAllTeamMembers(),
-        getResponsibles()
-      ]);
-      setPlans(plansData);
-      setTeam(teamData);
-      setResponsibles(responsiblesData);
-    } catch (error) {
-      console.error('Error loading data:', error);
-    } finally {
-      if (!silent) setIsLoading(false);
-    }
-  }, []);
 
   useEffect(() => {
     loadData(); // Primeiro carregamento: com loader (silent = false por padrão)
@@ -539,7 +558,7 @@ export default function ActionPlansPage() {
                           </div>
                           {plan.risk && (
                             <span className="text-[10px] text-on-surface-variant/50 ml-[1.125rem] mt-1 font-medium uppercase tracking-wider">
-                              Risco: {plan.risk}
+                              Risco: {plan.event ? `[${plan.event.title}]` : plan.risk}
                             </span>
                           )}
                         </div>
@@ -585,18 +604,25 @@ export default function ActionPlansPage() {
                         </span>
                       </td>
                       <td className="px-6 py-5 text-center relative" onClick={(e) => e.stopPropagation()}>
-                        <button 
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setStatusMenuOpen(statusMenuOpen === plan.id ? null : plan.id);
-                          }}
-                          className={cn(
-                            "inline-flex px-3 py-1 rounded-full text-[11px] font-bold uppercase transition-all hover:scale-105 active:scale-95",
-                            STATUS_CONFIG[plan.status]?.color || "bg-surface-container-highest text-primary"
-                          )}
-                        >
-                          {STATUS_CONFIG[plan.status]?.label || plan.status.replace('_', ' ')}
-                        </button>
+                        {isActionLocked(plan) ? (
+                          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase bg-surface-container-highest/50 text-on-surface-variant opacity-60">
+                            <Lock className="w-3 h-3" />
+                            Bloqueada
+                          </div>
+                        ) : (
+                          <button 
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setStatusMenuOpen(statusMenuOpen === plan.id ? null : plan.id);
+                            }}
+                            className={cn(
+                              "inline-flex px-3 py-1 rounded-full text-[11px] font-bold uppercase transition-all hover:scale-105 active:scale-95",
+                              STATUS_CONFIG[plan.status]?.color || "bg-surface-container-highest text-primary"
+                            )}
+                          >
+                            {STATUS_CONFIG[plan.status]?.label || plan.status.replace('_', ' ')}
+                          </button>
+                        )}
 
                         {statusMenuOpen === plan.id && (
                           <>
@@ -716,6 +742,19 @@ export default function ActionPlansPage() {
                 <option value="AGUARDANDO_OS" className="bg-[#0f1115]">AGUARDANDO OS</option>
                 <option value="ATRASADA" className="bg-[#0f1115]">ATRASADA</option>
                 <option value="CANCELADA" className="bg-[#0f1115]">CANCELADA</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-white/70 mb-2">Evento (Opcional)</label>
+              <select 
+                className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none appearance-none cursor-pointer"
+                value={formData.eventId || ''}
+                onChange={(e) => setFormData({...formData, eventId: e.target.value})}
+              >
+                <option value="" className="bg-[#0f1115]">Nenhum Evento</option>
+                {availableEvents.map(ev => (
+                  <option key={ev.id} value={ev.id} className="bg-[#0f1115]">{ev.title}</option>
+                ))}
               </select>
             </div>
           </div>
