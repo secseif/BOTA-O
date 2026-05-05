@@ -142,6 +142,7 @@ export default function ActionPlansPage() {
 
   const [formData, setFormData] = useState<any>({
     what: '', why: '', where: '', when: '', who: '', how: '',
+    budget: 'R$ 0,00',
     category: 'Geral', priority: 'media', status: 'ABERTA', participants: [],
     difficulty: 'media', risk: 'adequacao', eventId: ''
   });
@@ -220,6 +221,7 @@ export default function ActionPlansPage() {
     setEditingPlan(null);
     setFormData({
       what: '', why: '', where: '', when: '', who: '', how: '',
+      budget: 'R$ 0,00',
       category: 'Geral', priority: 'media', status: 'ABERTA', participants: [],
       difficulty: 'media', risk: 'adequacao'
     });
@@ -546,6 +548,9 @@ export default function ActionPlansPage() {
                                 )}
                               </div>
                               <span className="text-sm font-semibold text-on-surface">{plan.what}</span>
+                              {plan.budget && (
+                                <span className="text-[10px] text-green-500 font-bold">Custo: {plan.budget}</span>
+                              )}
                             </div>
                           </div>
                           <div className="flex items-center gap-2 mt-1">
@@ -712,6 +717,16 @@ export default function ActionPlansPage() {
                 placeholder="Desgaste na junta" 
                 value={formData.why}
                 onChange={(e) => setFormData({...formData, why: e.target.value})}
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-white/70 mb-2">Quanto Custa? (How Much)</label>
+              <input 
+                type="text" 
+                className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none border-green-500/20" 
+                placeholder="Ex: R$ 1.500,00" 
+                value={formData.budget}
+                onChange={(e) => setFormData({...formData, budget: e.target.value})}
               />
             </div>
             <div>
