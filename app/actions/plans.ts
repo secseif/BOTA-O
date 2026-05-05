@@ -99,6 +99,7 @@ export async function createActionPlan(data: any) {
         participants: data.participants || [],
         attachments: data.attachments || [],
         organizationId: user?.organizationId,
+        budget: data.budget || "R$ 0,00",
         completedAt: data.status === 'CONCLUIDA' ? new Date() : null,
         code
       }
@@ -151,6 +152,7 @@ export async function updateActionPlan(id: string, data: any) {
     if (data.priority !== undefined) updateData.priority = data.priority
     if (data.risk !== undefined) updateData.risk = data.risk
     if (data.whoId !== undefined) updateData.whoId = data.whoId
+    if (data.budget !== undefined) updateData.budget = data.budget
     if (data.teamId !== undefined) updateData.teamId = data.teamId
     if (data.participants !== undefined) updateData.participants = data.participants
     if (data.attachments !== undefined) updateData.attachments = data.attachments
