@@ -101,6 +101,7 @@ model Organization {
   users       User[]
   teams       Team[]
   actionPlans ActionPlan[]
+events Event[]
 }
 
 model Team {
@@ -152,6 +153,7 @@ model User {
   ledPlans          ActionPlan[]  @relation("Leader")
   routines          Routine[]
   achievements      Achievement[]
+eventParticipations EventParticipation[]
 }
 
 model Account {
@@ -215,6 +217,8 @@ model ActionPlan {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   completedAt    DateTime?
+eventId   String?
+event     Event?  @relation(fields: [eventId], references: [id])
 }
 
 model SystemConfig {
