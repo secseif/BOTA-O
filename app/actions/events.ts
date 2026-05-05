@@ -1,9 +1,9 @@
-'use server'
+'use server';
 
-import { prisma } from "@/lib/prisma"
-import { revalidatePath } from "next/cache"
-import { getServerSession } from "next-auth"
-import { authOptions } from "@/app/api/auth/[...nextauth]/route"
+import { prisma } from "@/lib/prisma";
+import { revalidatePath } from "next/cache";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 
 export async function createEvent(data: {
   title: string,
@@ -11,31 +11,18 @@ export async function createEvent(data: {
   isPublic: boolean,
   area?: string
 }) {
-  const session = await getServerSession(authOptions)
-  if (!session?.user) throw new Error("Não autorizado")
+  const session = await getServerSession(authOptions);
+  if (!session?.user) throw new Error("Não autorizado");
 
   const user = await prisma.user.findUnique({
     where: { email: session.user.email! }
-  })
+  });
   
-  if (!user) throw new Error("Usuário não encontrado")
-export async function createEvent(data: {
-  title: string,
-  description?: string,
-  isPublic: boolean,
-  area?: string
-}) {
-  const session = await getServerSession(authOptions)
-  if (!session?.user) throw new Error("Não autorizado")
+  if (!user) throw new Error("Usuário não encontrado");
 
-  const user = await prisma.user.findUnique({
-    where: { email: session.user.email! }
-  })
-  if (!user) throw new Error("Usuário não encontrado")
-
-  // ✅ Validação que provavelmente falta
+  // Validação
   if (!user.organizationId) {
-    throw new Error("Usuário não está vinculado a nenhuma organização")
+    throw new Error("Usuário não está vinculado a nenhuma organização");
   }
 
   const event = await prisma.event.create({
@@ -48,38 +35,23 @@ export async function createEvent(data: {
       creatorId: user.id,
       status: 'PENDING'
     }
-  })
+  });
 
-  revalidatePath('/gamificacao')
-  return event
-}
-  const event = await prisma.event.create({
-    data: {
-      title: data.title,
-      description: data.description,
-      isPublic: data.isPublic,
-      area: data.isPublic ? null : (data.area || user.area),
-      organizationId: user.organizationId!,
-      creatorId: user.id,
-      status: 'PENDING'
-    }
-  })
-
-  revalidatePath('/gamificacao')
-  return event
+  revalidatePath('/gamificacao');
+  return event;
 }
 
 export async function approveEvent(eventId: string) {
-  const session = await getServerSession(authOptions)
-  if (!session?.user) throw new Error("Não autorizado")
+  const session = await getServerSession(authOptions);
+  if (!session?.user) throw new Error("Não autorizado");
 
   const user = await prisma.user.findUnique({
     where: { email: session.user.email! }
-  })
+  });
   
-  const allowedRoles = ['SUPERVISOR', 'COORDENADOR', 'COORDENACAO', 'DIRETOR', 'ADMIN']
+  const allowedRoles = ['SUPERVISOR', 'COORDENADOR', 'COORDENACAO', 'DIRETOR', 'ADMIN'];
   if (!user || !allowedRoles.includes(user.role)) {
-    throw new Error("Apenas Supervisores ou Coordenadores podem aprovar eventos")
+    throw new Error("Apenas Supervisores ou Coordenadores podem aprovar eventos");
   }
 
   const event = await prisma.event.update({
@@ -88,20 +60,20 @@ export async function approveEvent(eventId: string) {
       status: 'ACTIVE',
       approvedById: user.id
     }
-  })
+  });
 
-  revalidatePath('/gamificacao')
-  return event
+  revalidatePath('/gamificacao');
+  return event;
 }
 
 export async function getEvents(filters?: { status?: string }) {
-  const session = await getServerSession(authOptions)
-  if (!session?.user) return []
+  const session = await getServerSession(authOptions);
+  if (!session?.user) return [];
 
   const user = await prisma.user.findUnique({
     where: { email: session.user.email! }
-  })
-  if (!user || !user.organizationId) return []
+  });
+  if (!user || !user.organizationId) return [];
 
   return prisma.event.findMany({
     where: {
@@ -122,17 +94,17 @@ export async function getEvents(filters?: { status?: string }) {
       }
     },
     orderBy: { createdAt: 'desc' }
-  })
+  });
 }
 
 export async function joinEvent(eventId: string) {
-  const session = await getServerSession(authOptions)
-  if (!session?.user) throw new Error("Não autorizado")
+  const session = await getServerSession(authOptions);
+  if (!session?.user) throw new Error("Não autorizado");
 
   const user = await prisma.user.findUnique({
     where: { email: session.user.email! }
-  })
-  if (!user) throw new Error("Usuário não encontrado")
+  });
+  if (!user) throw new Error("Usuário não encontrado");
 
   return prisma.eventParticipation.upsert({
     where: {
@@ -146,17 +118,17 @@ export async function joinEvent(eventId: string) {
       userId: user.id
     },
     update: {}
-  })
+  });
 }
 
 export async function checkEventLock(eventId: string) {
-  const session = await getServerSession(authOptions)
-  if (!session?.user) return null
+  const session = await getServerSession(authOptions);
+  if (!session?.user) return null;
 
   const user = await prisma.user.findUnique({
     where: { email: session.user.email! }
-  })
-  if (!user) return null
+  });
+  if (!user) return null;
 
   const participation = await prisma.eventParticipation.findUnique({
     where: {
@@ -165,22 +137,22 @@ export async function checkEventLock(eventId: string) {
         userId: user.id
       }
     }
-  })
+  });
 
-  return participation?.currentActionId || null
+  return participation?.currentActionId || null;
 }
 
 export async function endEvent(eventId: string) {
-  const session = await getServerSession(authOptions)
-  if (!session?.user) throw new Error("Não autorizado")
+  const session = await getServerSession(authOptions);
+  if (!session?.user) throw new Error("Não autorizado");
 
   const user = await prisma.user.findUnique({
     where: { email: session.user.email! }
-  })
+  });
 
-  const allowedRoles = ['SUPERVISOR', 'COORDENADOR', 'COORDENACAO', 'DIRETOR', 'ADMIN']
+  const allowedRoles = ['SUPERVISOR', 'COORDENADOR', 'COORDENACAO', 'DIRETOR', 'ADMIN'];
   if (!user || !allowedRoles.includes(user.role)) {
-    throw new Error("Apenas gestores seniores podem encerrar eventos manualmente")
+    throw new Error("Apenas gestores seniores podem encerrar eventos manualmente");
   }
 
   const event = await prisma.event.update({
@@ -189,8 +161,8 @@ export async function endEvent(eventId: string) {
       status: 'COMPLETED',
       updatedAt: new Date()
     }
-  })
+  });
 
-  revalidatePath('/gamificacao')
-  return event
+  revalidatePath('/gamificacao');
+  return event;
 }
