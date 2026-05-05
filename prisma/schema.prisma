@@ -156,7 +156,7 @@ model ActionPlan {
   updatedAt        DateTime      @updatedAt
   completedAt      DateTime?
   code             String?       @unique
-  custo          String?
+  budget          String?
   reminder         String?
   eventId          String?
   event            Event?        @relation(fields: [eventId], references: [id])
