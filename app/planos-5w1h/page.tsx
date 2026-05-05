@@ -544,11 +544,13 @@ export default function ActionPlansPage() {
                             </span>
 
                       {plan.event && (
-                            <div className="flex items-center gap-1.5 ml-[1.125rem] mt-1">
-                              <Trophy className="w-2.5 h-2.5 text-blue-500" />
-                              <span className="text-[9px] text-blue-500 font-black uppercase tracking-widest bg-blue-500/10 px-1.5 py-0.5 rounded">
-                                Evento: {plan.event.title}
-                              </span>
+  <div className="flex items-center gap-1.5 ml-[1.125rem] mt-1">
+    <Trophy className="w-2.5 h-2.5 text-blue-500" />
+    <span className="text-[9px] text-blue-500 font-black uppercase tracking-widest bg-blue-500/10 px-1.5 py-0.5 rounded">
+      Evento: {plan.event.title}
+    </span>
+  </div>
+)}
                             </div>
                           )}
                           )}
