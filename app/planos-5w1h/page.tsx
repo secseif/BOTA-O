@@ -527,35 +527,36 @@ export default function ActionPlansPage() {
                       className="hover:bg-primary-container/5 transition-colors group cursor-pointer"
                     >
                       <td className="px-6 py-5">
-                        <div className="flex flex-col">
-                          <div className="flex items-center gap-3">
-                            <div className={cn(
-                              "w-1.5 h-1.5 rounded-full",
-                              plan.priority === 'URGENTE' ? "bg-error animate-pulse" : "bg-tertiary"
-                            )}></div>
-                            <div className="flex flex-col">
-                              <span className="text-[10px] text-primary font-black tracking-widest opacity-70">#{plan.code || '---'}</span>
-                              <span className="text-sm font-semibold text-on-surface">{plan.what}</span>
-                            </div>
-                          </div>
-                          {plan.risk && (
-                            <span className="text-[10px] text-on-surface-variant/50 ml-[1.125rem] mt-1 font-medium uppercase tracking-wider">
-                              Risco: {plan.risk}
-                            </span>
+  <div className="flex flex-col">
+    <div className="flex items-center gap-3">
+      <div className={cn(
+        "w-1.5 h-1.5 rounded-full",
+        plan.priority === 'URGENTE' ? "bg-error animate-pulse" : "bg-tertiary"
+      )} />
+      <div className="flex flex-col">
+        <span className="text-[10px] text-primary font-black tracking-widest opacity-70">
+          #{plan.code || '---'}
+        </span>
+        <span className="text-sm font-semibold text-on-surface">{plan.what}</span>
+      </div>
+    </div>
 
-                      {plan.event && (
-  <div className="flex items-center gap-1.5 ml-[1.125rem] mt-1">
-    <Trophy className="w-2.5 h-2.5 text-blue-500" />
-    <span className="text-[9px] text-blue-500 font-black uppercase tracking-widest bg-blue-500/10 px-1.5 py-0.5 rounded">
-      Evento: {plan.event.title}
-    </span>
+    {plan.risk && (
+      <span className="text-[10px] text-on-surface-variant/50 ml-[1.125rem] mt-1 font-medium uppercase tracking-wider">
+        Risco: {plan.risk}
+      </span>
+    )}
+
+    {plan.event && (
+      <div className="flex items-center gap-1.5 ml-[1.125rem] mt-1">
+        <Trophy className="w-2.5 h-2.5 text-blue-500" />
+        <span className="text-[9px] text-blue-500 font-black uppercase tracking-widest bg-blue-500/10 px-1.5 py-0.5 rounded">
+          Evento: {plan.event.title}
+        </span>
+      </div>
+    )}
   </div>
-)}
-                            </div>
-                          )}
-                          )}
-                        </div>
-                      </td>
+</td>
                       <td className="px-6 py-5">
                         <div className="flex items-center gap-2">
                           <div className="relative w-7 h-7 rounded-full bg-surface-container-highest flex items-center justify-center text-[10px] font-bold text-primary overflow-hidden shrink-0">
