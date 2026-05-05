@@ -1,9 +1,12 @@
+'use server'
+
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import { revalidatePath } from 'next/cache'
 import { getLoggedBadgeUser } from './auth'
 import { triggerPusherUpdate } from '@/lib/pusher-server'
 import { supabase } from '@/lib/supabase'
+import { getNextActionCode } from '@/lib/action-codes'
 
 async function getCurrentUser() {
   const session = await auth()
@@ -14,7 +17,6 @@ async function getCurrentUser() {
 
   return null
 }
-
 const FALLBACK_ORG = 'cmnenuh3z0000s6at7vf62i7b'
 
 function resolveOrg(organizationId?: string | null) {
@@ -34,13 +36,23 @@ export async function getActionPlans() {
     const organizationId = resolveOrg(user?.organizationId)
 
     return await prisma.actionPlan.findMany({
-      where: { organizationId },
+      where: {
+        organizationId
+      },
       orderBy: { createdAt: 'desc' },
       include: {
-        who: { select: { name: true, image: true } },
-        team: { select: { name: true } },
-        leader: { select: { name: true } },
-        event: { select: { title: true } }  // ✅ corrigido
+        who: {
+          select: { name: true, image: true }
+        },
+        team: {
+          select: { name: true }
+        },
+        leader: {
+          select: { name: true }
+        },
+        event: {
+          select: { title: true }
+        }
       }
     })
   } catch (error) {
@@ -59,13 +71,17 @@ export async function createActionPlan(data: any) {
       select: { organizationId: true }
     })
 
-    const organizationId = resolveOrg(user?.organizationId) // ✅ corrigido
-
-    let code: string | null = null
+    const organizationId = resolveOrg(user?.organizationId)
+    
+    // ⭐⭐⭐ ALTERADO: Usar a função SQL do Supabase em vez do Prisma local ⭐⭐⭐
+    let code = null
     let codeError = null
-
+    
     try {
-      const { data: nextCode, error: rpcError } = await supabase.rpc('get_next_unique_code')
+      // Chamar a função SQL get_next_unique_code
+      const { data: nextCode, error: rpcError } = await supabase
+        .rpc('get_next_unique_code')
+      
       if (rpcError) {
         console.error('❌ Erro ao gerar código único via Supabase:', rpcError)
         codeError = rpcError
@@ -77,7 +93,8 @@ export async function createActionPlan(data: any) {
       console.error('❌ Exceção ao gerar código:', genError)
       codeError = genError
     }
-
+    
+    // Fallback: se falhar a geração do código, criar um código temporário baseado em timestamp
     if (codeError || !code) {
       console.warn('⚠️ Usando código de fallback devido ao erro:', codeError)
       code = `TEMP-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`
@@ -96,39 +113,40 @@ export async function createActionPlan(data: any) {
         difficulty: data.difficulty || 'media',
         priority: data.priority || 'media',
         risk: data.risk || 'adequacao',
-        whoId: data.whoId || userSession.id,
+        whoId: data.whoId || userSession.id!,
         teamId: data.teamId || null,
-        leaderId: userSession.id,
+        leaderId: userSession.id!,
         participants: data.participants || [],
         attachments: data.attachments || [],
-        organizationId, // ✅ corrigido
+        organizationId,
         eventId: data.eventId || null,
         completedAt: data.status === 'CONCLUIDA' ? new Date() : null,
-        code
+        code // ⭐ Usar o código gerado via Supabase
       }
     })
-
+    
+    // Opcional: Registrar código usado para auditoria (se a tabela existir)
     try {
       await supabase
         .from('used_codes')
         .insert({
-          code,
+          code: code,
           source: 'WEB',
           action_id: plan.id,
           used_at: new Date().toISOString()
         })
+        .catch(e => console.error('Erro ao registrar código usado:', e))
     } catch (auditError) {
       console.error('Erro de auditoria (não crítico):', auditError)
     }
-
+    
     revalidatePath('/planos-5w1h')
     revalidatePath('/dashboard')
-    await triggerPusherUpdate('main-updates', 'new-action', {
+    await triggerPusherUpdate('main-updates', 'new-action', { 
       what: plan.what,
-      code,
+      code: code,
       timestamp: new Date().toISOString()
     })
-
     return { success: true, plan }
   } catch (error) {
     console.error('Error creating plan:', error)
@@ -144,6 +162,7 @@ export async function updateActionPlan(id: string, data: any) {
     const oldPlan = await prisma.actionPlan.findUnique({ where: { id } })
     if (!oldPlan) throw new Error('Plano não encontrado')
 
+    // Lógica de Bloqueio (Sequenciamento)
     if (data.status === 'EM_ANDAMENTO' && oldPlan.eventId) {
       const participation = await prisma.eventParticipation.findUnique({
         where: { eventId_userId: { eventId: oldPlan.eventId, userId: userSession.id } }
@@ -153,6 +172,7 @@ export async function updateActionPlan(id: string, data: any) {
         throw new Error('Você já possui uma ação em andamento para este evento. Conclua-a primeiro!')
       }
 
+      // "Tranca" o usuário nesta ação
       await prisma.eventParticipation.update({
         where: { eventId_userId: { eventId: oldPlan.eventId, userId: userSession.id } },
         data: { currentActionId: id }
@@ -176,20 +196,23 @@ export async function updateActionPlan(id: string, data: any) {
     if (data.participants !== undefined) updateData.participants = data.participants
     if (data.attachments !== undefined) updateData.attachments = data.attachments
 
+    // Lógica de completedAt e desbloqueio
     if (data.status !== undefined) {
       if (data.status === 'CONCLUIDA' && oldPlan.status !== 'CONCLUIDA') {
         updateData.completedAt = new Date()
 
         if (oldPlan.eventId) {
+          // Libera o "Lock" do usuário
           await prisma.eventParticipation.update({
             where: { eventId_userId: { eventId: oldPlan.eventId, userId: userSession.id } },
             data: { currentActionId: null }
           })
 
+          // Verifica se o evento atingiu 100% de conclusão
           const eventActions = await prisma.actionPlan.findMany({
             where: { eventId: oldPlan.eventId }
           })
-
+          
           const allCompleted = eventActions.every(a => a.id === id || a.status === 'CONCLUIDA')
           if (allCompleted) {
             await prisma.event.update({
@@ -207,11 +230,9 @@ export async function updateActionPlan(id: string, data: any) {
       where: { id },
       data: updateData
     })
-
     revalidatePath('/planos-5w1h')
     revalidatePath('/dashboard')
     await triggerPusherUpdate('main-updates', 'action-updated', { id: plan.id, status: plan.status })
-
     return { success: true, plan }
   } catch (error) {
     console.error('Error updating plan:', error)
@@ -248,7 +269,10 @@ export async function getAvailableActions() {
     return await prisma.actionPlan.findMany({
       where: {
         organizationId: resolveOrg(user?.organizationId),
-        OR: [{ teamId: null }, { teamId: '' }],
+        OR: [
+          { teamId: null },
+          { teamId: "" }
+        ],
         status: { not: 'CONCLUIDA' }
       },
       select: {
