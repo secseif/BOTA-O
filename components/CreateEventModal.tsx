@@ -1,11 +1,11 @@
 'use client';
 
-import { useState } from 'react';
-import { Modal } from './Modal';
-import { COMPANY_AREAS } from '@/lib/constants';
-import { createEvent } from '@/app/actions/events';
-import { Loader2, Globe, Lock, Shield } from 'lucide-react';
+import { useState, useTransition } from 'react';
+import { Modal } from '@/components/Modal';
+import { Trophy, Globe, Lock, Loader2, AlertCircle, Calendar, FileText, LayoutGrid } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { createEvent } from '@/app/actions/events';
+import { area } from '@prisma/client';
 
 interface CreateEventModalProps {
   isOpen: boolean;
@@ -14,142 +14,149 @@ interface CreateEventModalProps {
 }
 
 export function CreateEventModal({ isOpen, onClose, onSuccess }: CreateEventModalProps) {
-  const [loading, setLoading] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
   const [formData, setFormData] = useState({
     title: '',
     description: '',
     isPublic: false,
-    area: ''
+    area: '' as area | ''
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.title) return;
-
-    setLoading(true);
-    try {
-      await createEvent({
-        title: formData.title,
-        description: formData.description,
-        isPublic: formData.isPublic,
-        area: formData.isPublic ? undefined : formData.area
-      });
-      onSuccess();
-      onClose();
-      setFormData({ title: '', description: '', isPublic: false, area: '' });
-    } catch (error) {
-      console.error('Error creating event:', error);
-      alert('Erro ao criar evento. Tente novamente.');
-    } finally {
-      setLoading(false);
+    if (!formData.title) {
+      setError('O título é obrigatório.');
+      return;
     }
+
+    startTransition(async () => {
+      try {
+        const result = await createEvent(formData);
+        if (result.success) {
+          onSuccess();
+          onClose();
+          setFormData({ title: '', description: '', isPublic: false, area: '' });
+        } else {
+          setError(result.error || 'Ocorreu um erro ao criar o evento.');
+        }
+      } catch (err) {
+        setError('Erro de conexão com o servidor.');
+      }
+    });
   };
 
+  const AREAS = Object.values(area);
+
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Criar Novo Evento">
+    <Modal isOpen={isOpen} onClose={onClose} title="Novo Evento de Gamificação">
       <form onSubmit={handleSubmit} className="space-y-6">
-        <div className="space-y-2">
-          <label className="text-xs font-black uppercase tracking-widest text-white/40">Título do Evento</label>
-          <input
-            type="text"
-            required
-            className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm outline-none focus:ring-2 focus:ring-blue-500/50 transition-all font-bold placeholder:text-white/20"
-            placeholder="Ex: Mutirão de Limpeza Setor A"
-            value={formData.title}
-            onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-          />
-        </div>
+        {error && (
+          <div className="bg-error-container/20 text-error p-4 rounded-xl text-xs font-bold flex items-center gap-3 border border-error/10 animate-shake">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            {error}
+          </div>
+        )}
 
-        <div className="space-y-2">
-          <label className="text-xs font-black uppercase tracking-widest text-white/40">Descrição</label>
-          <textarea
-            className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm outline-none focus:ring-2 focus:ring-blue-500/50 transition-all font-bold placeholder:text-white/20 min-h-[100px]"
-            placeholder="Descreva o objetivo deste evento..."
-            value={formData.description}
-            onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-          />
-        </div>
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-semibold text-white/70 mb-2 flex items-center gap-2">
+              <Trophy className="w-3.5 h-3.5 text-primary" />
+              Título da Competição / Evento
+            </label>
+            <input
+              type="text"
+              value={formData.title}
+              onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+              className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none"
+              placeholder="Ex: Mutirão de 5S - Almoxarifado"
+            />
+          </div>
 
-        <div className="grid grid-cols-2 gap-4">
-          <button
-            type="button"
-            onClick={() => setFormData({ ...formData, isPublic: true })}
-            className={cn(
-              "flex flex-col items-center gap-3 p-4 rounded-2xl border transition-all text-center",
-              formData.isPublic 
-                ? "bg-blue-500/20 border-blue-500 text-blue-500" 
-                : "bg-white/5 border-white/10 text-white/40 hover:bg-white/10"
-            )}
-          >
-            <Globe className="w-6 h-6" />
-            <div className="space-y-1">
-              <p className="text-[10px] font-black uppercase tracking-widest">Público</p>
-              <p className="text-[8px] font-medium opacity-60">Visível para toda a unidade</p>
-            </div>
-          </button>
+          <div>
+            <label className="block text-sm font-semibold text-white/70 mb-2 flex items-center gap-2">
+              <FileText className="w-3.5 h-3.5 text-primary" />
+              Objetivo / Descrição
+            </label>
+            <textarea
+              value={formData.description}
+              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+              className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none min-h-[100px] resize-none"
+              placeholder="Descreva o que deve ser alcançado..."
+            />
+          </div>
 
-          <button
-            type="button"
-            onClick={() => setFormData({ ...formData, isPublic: false })}
-            className={cn(
-              "flex flex-col items-center gap-3 p-4 rounded-2xl border transition-all text-center",
-              !formData.isPublic 
-                ? "bg-violet-500/20 border-violet-500 text-violet-500" 
-                : "bg-white/5 border-white/10 text-white/40 hover:bg-white/10"
-            )}
-          >
-            <Lock className="w-6 h-6" />
-            <div className="space-y-1">
-              <p className="text-[10px] font-black uppercase tracking-widest">Privado</p>
-              <p className="text-[8px] font-medium opacity-60">Apenas para sua área</p>
-            </div>
-          </button>
-        </div>
-
-        {!formData.isPublic && (
-          <div className="space-y-2 animate-in fade-in slide-in-from-top-2 duration-300">
-            <label className="text-xs font-black uppercase tracking-widest text-white/40">Definir Área do Evento</label>
-            <div className="relative">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-semibold text-white/70 mb-2 flex items-center gap-2">
+                <LayoutGrid className="w-3.5 h-3.5 text-primary" />
+                Setor Focado
+              </label>
               <select
-                className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm outline-none focus:ring-2 focus:ring-blue-500/50 appearance-none cursor-pointer font-bold"
                 value={formData.area}
-                onChange={(e) => setFormData({ ...formData, area: e.target.value })}
+                onChange={(e) => setFormData({ ...formData, area: e.target.value as area })}
+                className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none appearance-none cursor-pointer"
               >
-                <option value="" className="bg-[#0f1115]">Selecione a Área</option>
-                {COMPANY_AREAS.map(area => (
-                  <option key={area.id} value={area.id} className="bg-[#0f1115]">
-                    {area.name}
-                  </option>
+                <option value="" className="bg-[#0f1115]">Todos os Setores</option>
+                {AREAS.map((a) => (
+                  <option key={a} value={a} className="bg-[#0f1115]">{a}</option>
                 ))}
               </select>
-              <Shield className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/20 pointer-events-none" />
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-white/70 mb-2">Visibilidade</label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setFormData({ ...formData, isPublic: false })}
+                  className={cn(
+                    "flex items-center justify-center gap-2 p-4 rounded-xl border transition-all text-xs font-bold",
+                    !formData.isPublic 
+                      ? "bg-primary/20 border-primary text-primary" 
+                      : "bg-black/20 border-white/5 text-white/40 hover:bg-white/5"
+                  )}
+                >
+                  <Lock className="w-3 h-3" />
+                  Privado
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFormData({ ...formData, isPublic: true })}
+                  className={cn(
+                    "flex items-center justify-center gap-2 p-4 rounded-xl border transition-all text-xs font-bold",
+                    formData.isPublic 
+                      ? "bg-green-500/20 border-green-500 text-green-400" 
+                      : "bg-black/20 border-white/5 text-white/40 hover:bg-white/5"
+                  )}
+                >
+                  <Globe className="w-3 h-3" />
+                  Público
+                </button>
+              </div>
             </div>
           </div>
-        )}
+        </div>
 
-        {formData.isPublic && (
-          <div className="p-4 bg-blue-500/10 border border-blue-500/20 rounded-xl">
-            <p className="text-[10px] font-bold text-blue-500 leading-relaxed italic">
-              * Eventos públicos exigem aprovação do seu Supervisor/Coordenador antes de serem ativados para outras áreas.
-            </p>
-          </div>
-        )}
-
-        <div className="flex gap-4 pt-4">
+        <div className="pt-4 flex justify-end gap-3">
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 px-6 py-3 rounded-xl border border-white/10 text-white font-black text-[10px] uppercase tracking-[0.2em] hover:bg-white/5 transition-colors"
+            className="px-6 py-3 text-sm font-bold text-white/60 hover:text-white bg-white/5 rounded-xl transition-all"
           >
             Cancelar
           </button>
           <button
             type="submit"
-            disabled={loading || (!formData.isPublic && !formData.area)}
-            className="flex-1 px-6 py-3 rounded-xl bg-blue-600 text-white font-black text-[10px] uppercase tracking-[0.2em] hover:bg-blue-500 transition-all shadow-lg shadow-blue-600/20 disabled:opacity-50 disabled:grayscale"
+            disabled={isPending}
+            className="bg-primary hover:bg-primary-container text-white px-8 py-3 rounded-xl font-bold shadow-lg shadow-primary/20 transition-all active:scale-95 disabled:opacity-50 flex items-center gap-2"
           >
-            {loading ? (
-              <Loader2 className="w-4 h-4 animate-spin mx-auto" />
+            {isPending ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                Criando...
+              </>
             ) : (
               'Criar Evento'
             )}
