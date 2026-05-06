@@ -8,6 +8,7 @@ async function getCurrentUser() {
   const session = await auth()
   if (session?.user?.id) return { id: session.user.id, organizationId: session.user.organizationId }
 
+  
   const badgeUser = await getLoggedBadgeUser()
   if (badgeUser) return { id: badgeUser.id, organizationId: badgeUser.organizationId }
 
