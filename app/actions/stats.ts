@@ -1,8 +1,10 @@
+
+
+
 'use server'
 
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
-import { Area } from '@prisma/client'
 import { startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear, subMonths } from 'date-fns'
 import { getLoggedBadgeUser } from './auth'
 
@@ -27,9 +29,11 @@ export async function getDashboardStats() {
       select: { organizationId: true }
     })
 
-    const orgFilter = user?.organizationId 
-      ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
-      : {}
+    const organizationId = (user?.organizationId && user.organizationId.length > 5)
+      ? user.organizationId
+      : 'cmnenuh3z0000s6at7vf62i7b';
+
+    const orgFilter = { OR: [{ organizationId: organizationId }, { organizationId: null }] };
 
     const baseWhere = {
       ...orgFilter,
@@ -89,11 +93,13 @@ export async function getDashboardActions() {
       select: { organizationId: true }
     })
 
-    const orgFilter = user?.organizationId 
-      ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
-      : {}
+    const organizationId = (user?.organizationId && user.organizationId.length > 5)
+      ? user.organizationId
+      : 'cmnenuh3z0000s6at7vf62i7b';
 
-    const actions = await prisma.actionPlan.findMany({
+    const orgFilter = { OR: [{ organizationId: organizationId }, { organizationId: null }] };
+
+     const actions = await prisma.actionPlan.findMany({
       where: {
         ...orgFilter,
         status: { not: 'CONCLUIDA' },
@@ -128,9 +134,11 @@ export async function getTeamStats() {
       select: { organizationId: true }
     })
 
-    const orgFilter = user?.organizationId 
-      ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
-      : {}
+    const organizationId = (user?.organizationId && user.organizationId.length > 5)
+      ? user.organizationId
+      : 'cmnenuh3z0000s6at7vf62i7b';
+
+    const orgFilter = { OR: [{ organizationId: organizationId }, { organizationId: null }] };
 
     const baseWhere = { ...orgFilter, status: 'CONCLUIDA' as const }
     const roles = ['GERENTE', 'SUPERVISOR', 'COORDENADOR', 'LIDER', 'OPERADOR_I', 'AUXILIAR_OPERACAO']
@@ -164,9 +172,11 @@ export async function getShiftStats() {
       select: { organizationId: true }
     })
 
-    const orgFilter = user?.organizationId 
-      ? { OR: [{ organizationId: user.organizationId }, { organizationId: null }] }
-      : {}
+    const organizationId = (user?.organizationId && user.organizationId.length > 5)
+      ? user.organizationId
+      : 'cmnenuh3z0000s6at7vf62i7b';
+
+    const orgFilter = { OR: [{ organizationId: organizationId }, { organizationId: null }] };
 
     const stats = await Promise.all(['A', 'B', 'C', 'ADM'].map(async (shift) => {
       const count = await prisma.actionPlan.count({
@@ -192,7 +202,11 @@ export async function getOperationalReporting() {
       select: { organizationId: true }
     })
 
-    const orgFilter = user?.organizationId ? { organizationId: user.organizationId } : {}
+    const organizationId = (user?.organizationId && user.organizationId.length > 5)
+      ? user.organizationId
+      : 'cmnenuh3z0000s6at7vf62i7b';
+
+    const orgFilter = { OR: [{ organizationId: organizationId }, { organizationId: null }] };
     const sixMonthsAgo = subMonths(startOfMonth(new Date()), 5)
 
     const plans = await prisma.actionPlan.findMany({
@@ -216,8 +230,8 @@ export async function getOperationalReporting() {
     const memberReport: Record<string, any> = {}
 
     plans.forEach(plan => {
-      const leaderName = plan.leader.name || `${plan.leader.firstName} ${plan.leader.lastName}`
-      const shift = plan.who.shift || 'N/A'
+      const leaderName = plan.leader?.name || (plan.leader ? `${plan.leader.firstName || ''} ${plan.leader.lastName || ''}`.trim() : 'N/A')
+      const shift = plan.who?.shift || 'N/A'
 
       if (plan.createdAt >= sixMonthsAgo) {
         const month = formatMonth(plan.createdAt)
@@ -280,15 +294,11 @@ export async function getGamificationLeaderboard(area?: string) {
       select: { organizationId: true }
     })
 
-    const orgId = userData?.organizationId
-    if (!orgId) return null
+    const orgId = (userData?.organizationId && userData.organizationId.length > 5)
+      ? userData.organizationId
+      : 'cmnenuh3z0000s6at7vf62i7b';
 
-    // Flexible area filter
-    const areaFilter = area && area !== 'Todos'
-      ? { area: { equals: area as any } }
-      : {}
-
-    const allAreaUsers = await prisma.user.findMany({
+        const allAreaUsers = await prisma.user.findMany({
       where: { organizationId: orgId, ...areaFilter },
       select: { id: true, name: true, firstName: true, lastName: true, area: true, setor: true, image: true, shift: true }
     })
@@ -329,43 +339,46 @@ export async function getGamificationLeaderboard(area?: string) {
       include: {
         leader: { select: { id: true, area: true, shift: true } },
         who:    { select: { id: true, area: true, shift: true } },
+        event:  { select: { id: true } }
       }
     })
 
     plans.forEach(plan => {
+      const eventBonus = plan.eventId ? 50 : 0
+
       // Metric 1: Opened Plans (Leader)
-      if (userStats[plan.leaderId]) {
+      if (plan.leaderId && userStats[plan.leaderId]) {
         userStats[plan.leaderId].opened++
-        userStats[plan.leaderId].points += 50
+        userStats[plan.leaderId].points += (50 + eventBonus)
         
-        const shift = plan.leader.shift
+        const shift = plan.leader?.shift
         if (shift && shiftStats[shift]) {
           shiftStats[shift].opened++
-          shiftStats[shift].points += 50
+          shiftStats[shift].points += (50 + eventBonus)
         }
       }
 
       // Metric 2: Closed Plans (Leader and Responsible)
       if (plan.status === 'CONCLUIDA' && plan.completedAt && plan.completedAt >= startOfCurrentMonth) {
         // Leader gets points for closing
-        if (userStats[plan.leaderId]) {
+        if (plan.leaderId && userStats[plan.leaderId]) {
           userStats[plan.leaderId].closed++
-          userStats[plan.leaderId].points += 100
+          userStats[plan.leaderId].points += (100 + eventBonus)
           
-          const shift = plan.leader.shift
+          const shift = plan.leader?.shift
           if (shift && shiftStats[shift]) {
             shiftStats[shift].closed++
-            shiftStats[shift].points += 100
+            shiftStats[shift].points += (100 + eventBonus)
           }
         }
         
         // Responsible gets points for closing
-        if (userStats[plan.whoId]) {
-          userStats[plan.whoId].points += 100
+        if (plan.whoId && userStats[plan.whoId]) {
+          userStats[plan.whoId].points += (100 + eventBonus)
           
-          const shift = plan.who.shift
+          const shift = plan.who?.shift
           if (shift && shiftStats[shift]) {
-            shiftStats[shift].points += 100
+            shiftStats[shift].points += (100 + eventBonus)
           }
         }
 
