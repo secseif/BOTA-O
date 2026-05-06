@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { MainLayout } from '@/components/MainLayout';
 import { 
   Trophy, Rocket, CheckCircle2, Users, Medal, 
-  ShieldCheck, Star, Lock, Info, BookOpen, Filter, Loader2
+  ShieldCheck, Star, Lock, Info, BookOpen, Filter, Loader2, Settings2
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getGamificationLeaderboard } from '@/app/actions/stats';
@@ -14,6 +14,7 @@ import { ActiveEvents } from '@/components/ActiveEvents';
 import { CreateEventModal } from '@/components/CreateEventModal';
 import { Plus } from 'lucide-react';
 import Image from 'next/image';
+import Link from 'next/link';
 
 export default function GamificationPage() {
   const [data, setData] = useState<any>(null);
@@ -83,6 +84,14 @@ export default function GamificationPage() {
             <Plus className="w-4 h-4" />
             <span className="text-[10px] font-black uppercase tracking-widest">Novo Evento</span>
           </button>
+
+          <Link
+            href="/gamificacao/templates"
+            className="bg-white/5 hover:bg-white/10 text-white px-5 py-2.5 rounded-2xl flex items-center gap-2 border border-white/10 transition-all active:scale-95"
+          >
+            <Settings2 className="w-4 h-4 text-blue-500" />
+            <span className="text-[10px] font-black uppercase tracking-widest">Modelos</span>
+          </Link>
 
           <div className="bg-[#0f1115] px-6 py-3 rounded-2xl flex items-center gap-4 border border-blue-500/20 shadow-lg shadow-blue-500/5">
             <div className="p-2 bg-blue-500/10 rounded-xl">
