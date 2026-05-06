@@ -202,7 +202,16 @@ export default function TemplatesPage() {
                         <select 
                           className="w-full bg-black/40 border border-white/10 rounded-xl p-3 text-white text-xs font-black uppercase tracking-widest outline-none focus:border-blue-500/50 transition-all cursor-pointer"
                           value={step.type}
-                          onChange={e => updateStep(idx, 'type', e.target.value)}
+                          onChange={e => {
+                            const newType = e.target.value;
+                            const steps = [...newTemplate.steps];
+                            steps[idx] = { ...steps[idx], type: newType };
+                            if (newType === 'SELECT' && (!steps[idx].options || steps[idx].options.length === 0)) {
+                              steps[idx].options = ['Opção 1'];
+                              steps[idx].optionPoints = [0];
+                            }
+                            setNewTemplate({ ...newTemplate, steps });
+                          }}
                         >
                           <option value="TEXT">Resposta Texto</option>
                           <option value="SELECT">Múltipla Escolha</option>
@@ -211,7 +220,7 @@ export default function TemplatesPage() {
                       <div>
                         <input 
                           type="number" 
-                          placeholder="Pontos"
+                          placeholder="Pts"
                           className="w-full bg-black/40 border border-white/10 rounded-xl p-3 text-white text-sm font-bold outline-none focus:border-blue-500/50 transition-all"
                           value={step.points}
                           onChange={e => updateStep(idx, 'points', parseInt(e.target.value) || 0)}
@@ -230,15 +239,67 @@ export default function TemplatesPage() {
                     </div>
 
                     {step.type === 'SELECT' && (
-                      <div className="space-y-2 pl-4 border-l-2 border-blue-500/20">
-                        <label className="text-[9px] font-black uppercase tracking-widest text-white/20">Opções (separadas por vírgula)</label>
-                        <input 
-                          type="text" 
-                          placeholder="Opção A, Opção B, Opção C..."
-                          className="w-full bg-black/20 border border-white/5 rounded-xl p-3 text-white text-xs outline-none focus:border-blue-500/30 transition-all"
-                          value={step.options.join(', ')}
-                          onChange={e => updateStep(idx, 'options', e.target.value.split(',').map(s => s.trim()).filter(Boolean))}
-                        />
+                      <div className="space-y-3 pl-4 border-l-2 border-blue-500/20">
+                        <label className="text-[10px] font-black uppercase tracking-widest text-white/40 flex items-center justify-between">
+                          Configurar Opções e Pontos
+                          <button 
+                            type="button"
+                            onClick={() => {
+                              const steps = [...newTemplate.steps];
+                              steps[idx].options = [...(steps[idx].options || []), `Opção ${(steps[idx].options?.length || 0) + 1}`];
+                              steps[idx].optionPoints = [...(steps[idx].optionPoints || []), 0];
+                              setNewTemplate({ ...newTemplate, steps });
+                            }}
+                            className="bg-blue-500/10 text-blue-500 px-2 py-1 rounded-lg hover:bg-blue-500/20 transition-all text-[8px]"
+                          >
+                            + Adicionar Opção
+                          </button>
+                        </label>
+                        
+                        <div className="space-y-2">
+                          {(step.options || []).map((opt: string, optIdx: number) => (
+                            <div key={optIdx} className="flex gap-2 items-center">
+                              <input 
+                                type="text" 
+                                placeholder={`Opção ${optIdx + 1}`}
+                                className="flex-1 bg-black/20 border border-white/5 rounded-xl p-2 text-white text-xs outline-none focus:border-blue-500/30 transition-all"
+                                value={opt}
+                                onChange={e => {
+                                  const steps = [...newTemplate.steps];
+                                  steps[idx].options[optIdx] = e.target.value;
+                                  setNewTemplate({ ...newTemplate, steps });
+                                }}
+                              />
+                              <div className="flex items-center gap-2 bg-black/20 border border-white/5 rounded-xl px-2">
+                                <Star className="w-3 h-3 text-yellow-500" />
+                                <input 
+                                  type="number" 
+                                  placeholder="Pts"
+                                  className="w-12 bg-transparent text-white text-xs font-bold p-2 outline-none"
+                                  value={step.optionPoints?.[optIdx] || 0}
+                                  onChange={e => {
+                                    const steps = [...newTemplate.steps];
+                                    if (!steps[idx].optionPoints) steps[idx].optionPoints = [];
+                                    steps[idx].optionPoints[optIdx] = parseInt(e.target.value) || 0;
+                                    setNewTemplate({ ...newTemplate, steps });
+                                  }}
+                                />
+                              </div>
+                              <button 
+                                type="button"
+                                onClick={() => {
+                                  const steps = [...newTemplate.steps];
+                                  steps[idx].options.splice(optIdx, 1);
+                                  steps[idx].optionPoints.splice(optIdx, 1);
+                                  setNewTemplate({ ...newTemplate, steps });
+                                }}
+                                className="p-2 text-white/10 hover:text-red-500 transition-colors"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     )}
                   </div>
