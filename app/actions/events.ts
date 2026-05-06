@@ -31,14 +31,14 @@ export async function getEvents() {
     return await prisma.event.findMany({
       where: {
         organizationId,
-        status: 'ACTIVE'  // ← Mantenha ACTIVE se esse é o status que você usa
+        status: 'ACTIVE'
       },
       include: {
         creator: {
           select: { name: true, image: true }
         },
         actionPlans: {
-          select: { id: true, status: true }
+          select: { id: true, status: true, code: true, what: true }
         },
         participations: {
           include: {
@@ -46,6 +46,9 @@ export async function getEvents() {
               select: { name: true, image: true }
             }
           }
+        },
+        template: {
+          include: { steps: true }
         }
       },
       orderBy: { createdAt: 'desc' }
@@ -65,6 +68,9 @@ export async function createEvent(data: {
   startDate?: string;
   endDate?: string;
   location?: string;
+  assignedTeamIds?: string[];
+  assignedUserIds?: string[];
+  actionPlanIds?: string[];
 }) {
   const userSession = await getCurrentUser()
   if (!userSession) throw new Error('Não autorizado')
@@ -77,7 +83,6 @@ export async function createEvent(data: {
 
     const organizationId = user?.organizationId || FALLBACK_ORG
 
-    // Validação básica
     if (!data.title || data.title.trim() === '') {
       return { error: 'Título é obrigatório' }
     }
@@ -87,16 +92,26 @@ export async function createEvent(data: {
         title: data.title,
         description: data.description || null,
         isPublic: data.isPublic ?? true,
-        area: data.area || null,  // ← Se for string vazia ou null, vai como null
-        status: 'ACTIVE',  // ← Mantenha consistente com o que você usa
+        area: data.area as any || null,  
+        status: 'ACTIVE',  
         organizationId,
         creatorId: userSession.id,
         templateId: data.templateId || null,
         startDate: data.startDate ? new Date(data.startDate) : null,
         endDate: data.endDate ? new Date(data.endDate) : null,
-        location: data.location || null
+        location: data.location || null,
+        assignedTeamIds: data.assignedTeamIds || [],
+        assignedUserIds: data.assignedUserIds || []
       }
     })
+
+    // Link Action Plans if provided
+    if (data.actionPlanIds && data.actionPlanIds.length > 0) {
+      await prisma.actionPlan.updateMany({
+        where: { id: { in: data.actionPlanIds } },
+        data: { eventId: event.id }
+      })
+    }
 
     return { success: true, event }
   } catch (error) {
@@ -104,8 +119,6 @@ export async function createEvent(data: {
     return { error: error instanceof Error ? error.message : 'Falha ao criar evento' }
   }
 }
-
-// Resto do código permanece igual...
 
 export async function joinEvent(eventId: string) {
   const userSession = await getCurrentUser()
@@ -148,8 +161,6 @@ export async function completeEvent(eventId: string) {
     return { error: 'Falha ao encerrar evento' }
   }
 }
-
-// --- TEMPLATES ---
 
 export async function getEventTemplates() {
   const userSession = await getCurrentUser()
@@ -194,6 +205,7 @@ export async function createTemplate(data: { name: string, description?: string,
             question: step.question,
             type: step.type || 'TEXT',
             options: step.options || [],
+            optionPoints: step.optionPoints || [],
             order: index,
             required: true,
             points: Number(step.points) || 0,
@@ -215,8 +227,6 @@ export async function deleteTemplate(id: string) {
   if (!userSession) throw new Error('Não autorizado')
 
   try {
-    // Delete steps first (handled by Prisma if onDelete: Cascade is set, 
-    // but here we ensure manual cleanup if needed)
     await prisma.eventStep.deleteMany({ where: { templateId: id } })
     await prisma.eventTemplate.delete({ where: { id } })
     return { success: true }
@@ -224,4 +234,35 @@ export async function deleteTemplate(id: string) {
     console.error('Error deleting template:', error)
     return { error: 'Falha ao deletar template' }
   }
+}
+
+export async function getAssignmentOptions() {
+  const userSession = await getCurrentUser()
+  if (!userSession) return { teams: [], users: [], actionPlans: [] }
+
+  const user = await prisma.user.findUnique({
+    where: { id: userSession.id },
+    select: { organizationId: true }
+  })
+  const orgId = user?.organizationId || FALLBACK_ORG
+
+  const [teams, users, actionPlans] = await Promise.all([
+    prisma.team.findMany({
+      where: { organizationId: orgId },
+      select: { id: true, name: true }
+    }),
+    prisma.user.findMany({
+      where: { organizationId: orgId },
+      select: { id: true, name: true, image: true, area: true }
+    }),
+    prisma.actionPlan.findMany({
+      where: { 
+        organizationId: orgId,
+        status: { not: 'CONCLUIDA' }
+      },
+      select: { id: true, what: true, code: true }
+    })
+  ])
+
+  return { teams, users, actionPlans }
 }
