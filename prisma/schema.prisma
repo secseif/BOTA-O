@@ -123,8 +123,11 @@ model EventStep {
   question        String
   type            String        @default("TEXT")
   options         String[]      @default([])
+  optionPoints    Int[]         @default([])
   order           Int           @default(0)
   required        Boolean       @default(true)
+  points          Int           @default(0)
+  category        String        @default("INDIVIDUAL")
   responses       EventResponse[]
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
@@ -136,6 +139,8 @@ model EventResponse {
   event           Event         @relation(fields: [eventId], references: [id])
   stepId          String
   step            EventStep     @relation(fields: [stepId], references: [id])
+  userId          String
+  user            User          @relation(fields: [userId], references: [id])
   value           String
   createdAt       DateTime      @default(now())
 }
@@ -191,6 +196,7 @@ model User {
   routines          Routine[]
   achievements      Achievement[]
   eventParticipations EventParticipation[]
+  eventResponses    EventResponse[]
   createdEvents     Event[]       @relation("EventCreator")
   approvedEvents    Event[]       @relation("EventApprover")
   routineExecutions RoutineExecution[]
@@ -417,6 +423,9 @@ model Event {
   location        String?
   maxParticipants Int?
   tags            String[]             @default([])
+  
+  assignedTeamIds String[]             @default([])
+  assignedUserIds String[]             @default([])
   
   createdAt       DateTime             @default(now())
   updatedAt       DateTime             @updatedAt
