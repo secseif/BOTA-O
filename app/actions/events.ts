@@ -207,13 +207,33 @@ export async function createTemplate(data: { name: string, description?: string,
             options: step.options || [],
             optionPoints: step.optionPoints || [],
             order: index,
-            required: true,
+            required: step.required ?? true,
             points: Number(step.points) || 0,
-            category: step.category || 'INDIVIDUAL'
+            category: step.category || 'INDIVIDUAL',
+            triggerValue: step.triggerValue || null
           }))
         }
-      }
+      },
+      include: { steps: { orderBy: { order: 'asc' } } }
     })
+
+    // Resolve parentStepIds if indices were provided
+    const stepsToUpdate = data.steps
+      .map((s, i) => ({ ...s, index: i }))
+      .filter(s => s.parentStepIndex !== undefined && s.parentStepIndex !== null)
+
+    if (stepsToUpdate.length > 0) {
+      for (const s of stepsToUpdate) {
+        const parentStep = template.steps[s.parentStepIndex!]
+        const currentStep = template.steps[s.index]
+        if (parentStep && currentStep) {
+          await prisma.eventStep.update({
+            where: { id: currentStep.id },
+            data: { parentStepId: parentStep.id }
+          })
+        }
+      }
+    }
 
     return { success: true, template }
   } catch (error) {
