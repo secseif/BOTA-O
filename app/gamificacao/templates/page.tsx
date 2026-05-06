@@ -192,7 +192,7 @@ export default function TemplatesPage() {
                       <div className="md:col-span-3">
                         <input 
                           type="text" 
-                          placeholder="Nome da Missão (Ex: Adicionar Linha Nova)"
+                          placeholder="Nome da Missao (Ex: Adicionar Linha Nova)"
                           className="w-full bg-black/40 border border-white/10 rounded-xl p-3 text-white text-sm font-bold outline-none focus:border-blue-500/50 transition-all"
                           value={step.question}
                           onChange={e => updateStep(idx, 'question', e.target.value)}
@@ -235,6 +235,42 @@ export default function TemplatesPage() {
                           <option value="INDIVIDUAL">Individual</option>
                           <option value="EQUIPE">Equipe</option>
                         </select>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <label className="text-[10px] font-black uppercase tracking-widest text-white/20">Lógica Condicional (Opcional)</label>
+                        <div className="flex gap-2">
+                          <select 
+                            className="flex-1 bg-black/40 border border-white/10 rounded-xl p-2 text-white text-[10px] font-bold outline-none"
+                            value={step.parentStepIndex || ''}
+                            onChange={e => {
+                              const val = e.target.value;
+                              const steps = [...newTemplate.steps];
+                              steps[idx] = { ...steps[idx], parentStepIndex: val === '' ? null : parseInt(val) };
+                              setNewTemplate({ ...newTemplate, steps });
+                            }}
+                          >
+                            <option value="">Sempre Visível</option>
+                            {newTemplate.steps.slice(0, idx).filter((s: any) => s.type === 'SELECT').map((s: any, sIdx: number) => (
+                              <option key={sIdx} value={sIdx}>Depende da pergunta {sIdx + 1}</option>
+                            ))}
+                          </select>
+                          
+                          {step.parentStepIndex !== undefined && step.parentStepIndex !== null && (
+                            <select 
+                              className="flex-1 bg-black/40 border border-white/10 rounded-xl p-2 text-white text-[10px] font-bold outline-none"
+                              value={step.triggerValue || ''}
+                              onChange={e => updateStep(idx, 'triggerValue', e.target.value)}
+                            >
+                              <option value="">Selecione o Valor...</option>
+                              {newTemplate.steps[step.parentStepIndex]?.options?.map((opt: string) => (
+                                <option key={opt} value={opt}>{opt}</option>
+                              ))}
+                            </select>
+                          )}
+                        </div>
                       </div>
                     </div>
 
