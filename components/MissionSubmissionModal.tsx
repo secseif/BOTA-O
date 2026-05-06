@@ -2,9 +2,10 @@
 
 import { useState, useTransition } from 'react';
 import { Modal } from '@/components/Modal';
-import { Trophy, Star, CheckCircle2, Loader2, AlertCircle, Send, Target } from 'lucide-react';
+import { Trophy, Star, CheckCircle2, Loader2, AlertCircle, Send, Target, ChevronRight, ChevronLeft, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { submitMissionResponses } from '@/app/actions/gamification';
+import { motion, AnimatePresence } from 'motion/react';
 
 interface MissionSubmissionModalProps {
   isOpen: boolean;
@@ -17,6 +18,7 @@ export function MissionSubmissionModal({ isOpen, onClose, event, onSuccess }: Mi
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [successPoints, setSuccessPoints] = useState<number | null>(null);
+  const [currentStepIdx, setCurrentStepIdx] = useState(0);
 
   // Initialize responses state based on event template steps
   const [responses, setResponses] = useState<{ [stepId: string]: string }>(() => {
@@ -27,18 +29,43 @@ export function MissionSubmissionModal({ isOpen, onClose, event, onSuccess }: Mi
     return initial;
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    const formattedResponses = Object.entries(responses).map(([stepId, value]) => ({
-      stepId,
-      value
-    }));
+  const steps = event?.template?.steps?.sort((a: any, b: any) => (a.order || 0) - (b.order || 0)) || [];
 
-    if (formattedResponses.length === 0) {
-      setError('Nenhuma missão para enviar.');
-      return;
+  // Filter visible steps based on logic
+  const getVisibleSteps = () => {
+    return steps.filter((step: any) => {
+      if (!step.parentStepId) return true;
+      const parentResponse = responses[step.parentStepId];
+      return parentResponse === step.triggerValue;
+    });
+  };
+
+  const visibleSteps = getVisibleSteps();
+  const currentStep = visibleSteps[currentStepIdx] || visibleSteps[0];
+  const totalSteps = visibleSteps.length;
+
+  const handleNext = () => {
+    if (currentStepIdx < totalSteps - 1) {
+      setCurrentStepIdx(currentStepIdx + 1);
+    } else {
+      void handleSubmit();
     }
+  };
+
+  const handlePrev = () => {
+    if (currentStepIdx > 0) {
+      setCurrentStepIdx(currentStepIdx - 1);
+    }
+  };
+
+  const handleSubmit = () => {
+    const visibleStepIds = visibleSteps.map((s: any) => s.id);
+    const formattedResponses = Object.entries(responses)
+      .filter(([stepId]) => visibleStepIds.includes(stepId))
+      .map(([stepId, value]) => ({
+        stepId,
+        value
+      }));
 
     startTransition(async () => {
       try {
@@ -50,6 +77,7 @@ export function MissionSubmissionModal({ isOpen, onClose, event, onSuccess }: Mi
             onClose();
             setSuccessPoints(null);
             setResponses({});
+            setCurrentStepIdx(0);
           }, 3000);
         } else {
           setError(result.error || 'Erro ao enviar missões.');
@@ -59,6 +87,8 @@ export function MissionSubmissionModal({ isOpen, onClose, event, onSuccess }: Mi
       }
     });
   };
+
+  if (!isOpen) return null;
 
   if (successPoints !== null) {
     return (
@@ -70,139 +100,168 @@ export function MissionSubmissionModal({ isOpen, onClose, event, onSuccess }: Mi
           </div>
           <div>
             <h3 className="text-3xl font-black text-white italic uppercase tracking-tighter">Parabéns!</h3>
-            <p className="text-white/60 font-bold uppercase tracking-widest text-[10px] mt-2">Você concluiu as missões do evento</p>
+            <p className="text-white/60 font-bold uppercase tracking-widest text-[10px] mt-2">Você concluiu as tarefas do evento</p>
           </div>
           <div className="bg-white/5 border border-yellow-500/20 rounded-3xl p-6 py-8 inline-block min-w-[200px]">
             <p className="text-[10px] font-black text-yellow-500 uppercase tracking-[0.2em] mb-1">Pontos Ganhos</p>
             <p className="text-5xl font-black text-white tracking-tighter">+{successPoints}</p>
           </div>
-          <p className="text-white/40 text-xs font-medium">Seus pontos foram adicionados ao seu ranking.</p>
         </div>
       </Modal>
     );
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={`Missões: ${event.title}`}>
-      <form onSubmit={handleSubmit} className="space-y-8 py-2">
-        <div className="bg-blue-500/5 border border-blue-500/10 rounded-2xl p-4 flex items-start gap-4">
-          <div className="p-2 bg-blue-500/10 rounded-xl">
-            <Target className="w-5 h-5 text-blue-500" />
-          </div>
-          <div>
-            <p className="text-white/60 text-[10px] font-black uppercase tracking-widest mb-1">Objetivo do Evento</p>
-            <p className="text-white/80 text-xs font-medium leading-relaxed">{event.description || 'Complete as tarefas abaixo para ganhar pontos.'}</p>
-          </div>
-        </div>
-
-        {error && (
-          <div className="bg-red-500/10 border border-red-500/20 text-red-500 p-4 rounded-xl text-xs font-bold flex items-center gap-3">
-            <AlertCircle className="w-4 h-4" />
-            {error}
-          </div>
-        )}
-
-        <div className="space-y-6">
-          {event?.template?.steps?.sort((a: any, b: any) => (a.order || 0) - (b.order || 0)).map((step: any) => (
-            <div key={step.id} className="relative bg-white/[0.02] border border-white/5 rounded-3xl p-6 space-y-4 group hover:border-blue-500/20 transition-all">
-              <div className="flex justify-between items-start gap-4">
-                <div className="flex gap-4">
-                  <div className="w-8 h-8 rounded-full bg-blue-500/10 text-blue-500 flex items-center justify-center font-black text-xs shrink-0 mt-0.5">
-                    {step.order + 1}
-                  </div>
-                  <div>
-                    <h4 className="text-white font-bold text-sm mb-1">{step.question}</h4>
-                    <div className="flex items-center gap-3">
-                      <span className="text-[10px] font-black uppercase tracking-widest text-primary">
-                        {step.points || 0} PTS
-                      </span>
-                      <span className="w-1 h-1 rounded-full bg-white/10" />
-                      <span className="text-[10px] font-black uppercase tracking-widest text-white/20">
-                        {step.category === 'EQUIPE' ? 'Equipe' : 'Individual'}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {step.type === 'SELECT' ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-4">
-                  {step.options.map((opt: string, optIdx: number) => {
-                    const optionPoints = step.optionPoints?.[optIdx];
-                    return (
-                      <button
-                        key={opt}
-                        type="button"
-                        onClick={() => setResponses({ ...responses, [step.id]: opt })}
-                        className={cn(
-                          "relative p-4 rounded-2xl border text-left flex flex-col gap-1 transition-all group/opt",
-                          responses[step.id] === opt
-                            ? "bg-primary/20 border-primary shadow-lg shadow-primary/10"
-                            : "bg-white/5 border-white/5 text-white/40 hover:bg-white/10"
-                        )}
-                      >
-                        <span className={cn(
-                          "text-[10px] font-black uppercase tracking-widest",
-                          responses[step.id] === opt ? "text-primary" : "text-white/60"
-                        )}>
-                          {opt}
-                        </span>
-                        {optionPoints !== undefined && (
-                          <span className={cn(
-                            "text-[8px] font-black uppercase tracking-widest opacity-40",
-                            responses[step.id] === opt ? "text-primary opacity-100" : ""
-                          )}>
-                            +{optionPoints} PTS
-                          </span>
-                        )}
-                        {responses[step.id] === opt && (
-                          <div className="absolute top-2 right-2">
-                            <CheckCircle2 className="w-3 h-3 text-primary" />
-                          </div>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                <textarea
-                  value={responses[step.id] || ''}
-                  onChange={(e) => setResponses({ ...responses, [step.id]: e.target.value })}
-                  placeholder="Descreva a conclusão ou observações..."
-                  className="w-full bg-black/40 border border-white/10 rounded-xl p-4 text-white text-xs font-medium outline-none focus:border-blue-500/50 transition-all min-h-[80px] resize-none"
-                />
-              )}
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <motion.div 
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        onClick={onClose}
+        className="absolute inset-0 bg-black/80 backdrop-blur-sm" 
+      />
+      
+      <motion.div 
+        initial={{ opacity: 0, scale: 0.9, y: 20 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        className="relative w-full max-w-xl bg-[#0f1115] border border-white/10 rounded-[2.5rem] overflow-hidden shadow-2xl flex flex-col max-h-[90vh]"
+      >
+        <div className="p-8 pb-4">
+          <div className="flex justify-between items-start mb-6">
+            <div>
+              <h2 className="text-xl font-black text-white uppercase tracking-tighter leading-tight flex items-center gap-2">
+                <Target className="w-5 h-5 text-blue-500" />
+                {event.title}
+              </h2>
+              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-white/20 mt-1">
+                Etapa {currentStepIdx + 1} de {totalSteps}
+              </p>
             </div>
-          ))}
+            <button onClick={onClose} className="p-2 hover:bg-white/5 rounded-full transition-colors">
+              <X className="w-5 h-5 text-white/40" />
+            </button>
+          </div>
+
+          <div className="w-full h-1 bg-white/5 rounded-full overflow-hidden mb-8">
+            <motion.div 
+              className="h-full bg-blue-500"
+              initial={{ width: 0 }}
+              animate={{ width: `${((currentStepIdx + 1) / totalSteps) * 100}%` }}
+            />
+          </div>
         </div>
 
-        <div className="pt-4 flex justify-end gap-3">
+        <div className="px-8 pb-8 flex-1 overflow-y-auto custom-scrollbar">
+          {error && (
+            <div className="bg-red-500/10 border border-red-500/20 text-red-500 p-4 rounded-xl text-xs font-bold mb-6 flex items-center gap-3">
+              <AlertCircle className="w-4 h-4" />
+              {error}
+            </div>
+          )}
+
+          <AnimatePresence mode="wait">
+            {currentStep && (
+              <motion.div
+                key={currentStep.id}
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                className="space-y-6"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center gap-3">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-blue-500 bg-blue-500/10 px-2 py-0.5 rounded">
+                      Questão {currentStepIdx + 1}
+                    </span>
+                    <span className="text-[10px] font-black uppercase tracking-widest text-white/20">
+                      {currentStep.points} PTS • {currentStep.category}
+                    </span>
+                  </div>
+                  <h3 className="text-xl font-bold text-white leading-tight">
+                    {currentStep.question}
+                  </h3>
+                </div>
+
+                <div className="space-y-4">
+                  {currentStep.type === 'SELECT' ? (
+                    <div className="grid grid-cols-1 gap-2">
+                      {currentStep.options.map((opt: string, optIdx: number) => {
+                        const optionPoints = currentStep.optionPoints?.[optIdx];
+                        const isSelected = responses[currentStep.id] === opt;
+                        return (
+                          <button
+                            key={opt}
+                            type="button"
+                            onClick={() => setResponses(prev => ({ ...prev, [currentStep.id]: opt }))}
+                            className={cn(
+                              "relative p-5 rounded-2xl border text-left flex items-center justify-between transition-all group/opt",
+                              isSelected
+                                ? "bg-blue-500/20 border-blue-500 shadow-lg shadow-blue-500/10"
+                                : "bg-white/5 border-white/5 text-white/40 hover:bg-white/10"
+                            )}
+                          >
+                            <span className={cn(
+                              "text-xs font-bold uppercase tracking-wider",
+                              isSelected ? "text-white" : "text-white/60"
+                            )}>
+                              {opt}
+                            </span>
+                            {optionPoints !== undefined && optionPoints > 0 && (
+                              <span className={cn(
+                                "text-[10px] font-black font-mono",
+                                isSelected ? "text-blue-500" : "text-white/20"
+                              )}>
+                                +{optionPoints} PTS
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <textarea
+                      value={responses[currentStep.id] || ''}
+                      onChange={(e) => setResponses(prev => ({ ...prev, [currentStep.id]: e.target.value }))}
+                      placeholder="Digite sua resposta aqui..."
+                      className="w-full bg-black/40 border border-white/10 rounded-2xl p-5 text-white text-sm font-medium outline-none focus:border-blue-500/50 transition-all min-h-[150px] resize-none"
+                    />
+                  )}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+        <div className="p-8 pt-4 border-t border-white/5 bg-white/[0.01] flex justify-between gap-4">
           <button
             type="button"
-            onClick={onClose}
-            className="px-6 py-3 text-[10px] font-black uppercase tracking-[0.2em] text-white/40 hover:text-white transition-all"
+            onClick={currentStepIdx === 0 ? onClose : handlePrev}
+            className="flex-1 px-6 py-4 text-[10px] font-black uppercase tracking-widest text-white/40 hover:text-white transition-all flex items-center justify-center gap-2"
           >
-            Cancelar
+            {currentStepIdx === 0 ? <X className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+            {currentStepIdx === 0 ? 'Cancelar' : 'Voltar'}
           </button>
+          
           <button
-            type="submit"
-            disabled={isPending}
-            className="bg-primary hover:bg-blue-500 text-white px-10 py-3.5 rounded-2xl font-black text-[10px] uppercase tracking-[0.2em] shadow-lg shadow-blue-500/20 transition-all active:scale-95 disabled:opacity-50 flex items-center gap-2"
+            type="button"
+            disabled={!responses[currentStep.id] || isPending}
+            onClick={handleNext}
+            className="flex-[2] bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white px-10 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-xl shadow-blue-600/20 transition-all active:scale-95 flex items-center justify-center gap-2"
           >
             {isPending ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                Enviando...
+                Processando...
               </>
             ) : (
               <>
-                <Send className="w-4 h-4" />
-                Enviar Conclusão
+                {currentStepIdx === totalSteps - 1 ? 'Concluir Missão' : 'Próxima Etapa'}
+                <ChevronRight className="w-4 h-4" />
               </>
             )}
           </button>
         </div>
-      </form>
-    </Modal>
+      </motion.div>
+    </div>
   );
 }
