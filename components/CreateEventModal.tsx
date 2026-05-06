@@ -13,6 +13,7 @@ interface CreateEventModalProps {
   onSuccess: () => void;
 }
 
+
 type Tab = 'basic' | 'assignments' | 'plans';
 
 export function CreateEventModal({ isOpen, onClose, onSuccess, editingEvent }: CreateEventModalProps) {
