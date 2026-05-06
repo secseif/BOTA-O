@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 import { getEventTemplates, createTemplate, deleteTemplate } from '@/app/actions/events';
 import Link from 'next/link';
 
+
 export default function TemplatesPage() {
   const [templates, setTemplates] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
