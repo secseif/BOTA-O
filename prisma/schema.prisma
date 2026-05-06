@@ -128,6 +128,10 @@ model EventStep {
   required        Boolean       @default(true)
   points          Int           @default(0)
   category        String        @default("INDIVIDUAL")
+  
+  parentStepId    String?
+  triggerValue    String?
+  
   responses       EventResponse[]
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
