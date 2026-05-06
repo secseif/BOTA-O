@@ -1,0 +1,301 @@
+'use client';
+
+import { useState, useEffect, useTransition } from 'react';
+import { MainLayout } from '@/components/MainLayout';
+import { 
+  ClipboardList, Plus, Trash2, ChevronLeft, 
+  Settings2, HelpCircle, Save, Loader2, AlertCircle,
+  Type, ListFilter
+} from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { getEventTemplates, createTemplate, deleteTemplate } from '@/app/actions/events';
+import Link from 'next/link';
+
+export default function TemplatesPage() {
+  const [templates, setTemplates] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [isCreating, setIsCreating] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  const [newTemplate, setNewTemplate] = useState({
+    name: '',
+    description: '',
+    steps: [
+      { question: '', type: 'TEXT', options: [] as string[] }
+    ]
+  });
+
+  const loadTemplates = async () => {
+    setLoading(true);
+    const data = await getEventTemplates();
+    setTemplates(data);
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    void loadTemplates();
+  }, []);
+
+  const addStep = () => {
+    setNewTemplate({
+      ...newTemplate,
+      steps: [...newTemplate.steps, { question: '', type: 'TEXT', options: [] }]
+    });
+  };
+
+  const removeStep = (index: number) => {
+    const steps = [...newTemplate.steps];
+    steps.splice(index, 1);
+    setNewTemplate({ ...newTemplate, steps });
+  };
+
+  const updateStep = (index: number, field: string, value: any) => {
+    const steps = [...newTemplate.steps];
+    (steps[index] as any)[field] = value;
+    setNewTemplate({ ...newTemplate, steps });
+  };
+
+  const handleSave = async () => {
+    if (!newTemplate.name) {
+      setError('O nome do modelo é obrigatório.');
+      return;
+    }
+    if (newTemplate.steps.some(s => !s.question)) {
+      setError('Todas as perguntas precisam de um texto.');
+      return;
+    }
+
+    startTransition(async () => {
+      const result = await createTemplate(newTemplate);
+      if (result.success) {
+        setNewTemplate({ name: '', description: '', steps: [{ question: '', type: 'TEXT', options: [] }] });
+        setIsCreating(false);
+        loadTemplates();
+      } else {
+        setError(result.error || 'Erro ao criar modelo.');
+      }
+    });
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!confirm('Deseja realmente excluir este modelo?')) return;
+    const result = await deleteTemplate(id);
+    if (result.success) loadTemplates();
+  };
+
+  return (
+    <MainLayout>
+      <div className="flex items-center gap-4 mb-8">
+        <Link 
+          href="/gamificacao"
+          className="p-2 bg-white/5 hover:bg-white/10 rounded-xl transition-all border border-white/5"
+        >
+          <ChevronLeft className="w-5 h-5 text-white/60" />
+        </Link>
+        <div>
+          <h2 className="text-3xl font-black tracking-tighter text-white uppercase italic">
+            Gerenciar <span className="text-blue-500">Modelos</span>
+          </h2>
+          <p className="text-xs font-black uppercase tracking-widest text-white/40">Questionários para eventos</p>
+        </div>
+
+        {!isCreating && (
+          <button 
+            onClick={() => setIsCreating(true)}
+            className="ml-auto bg-blue-600 hover:bg-blue-500 text-white px-6 py-2.5 rounded-2xl flex items-center gap-2 border border-blue-400/20 shadow-lg shadow-blue-600/20 transition-all font-black text-[10px] uppercase tracking-widest"
+          >
+            <Plus className="w-4 h-4" />
+            Novo Modelo
+          </button>
+        )}
+      </div>
+
+      {isCreating ? (
+        <div className="bg-[#0f1115] border border-white/5 rounded-[2.5rem] p-8 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+          <div className="flex justify-between items-center bg-white/5 -m-8 mb-8 p-8 border-b border-white/5">
+            <h3 className="font-black text-white uppercase italic tracking-tighter text-xl flex items-center gap-3">
+              <div className="p-2 bg-blue-500/10 rounded-xl">
+                <Plus className="w-5 h-5 text-blue-500" />
+              </div>
+              Criar Novo Modelo
+            </h3>
+            <div className="flex gap-3">
+              <button 
+                onClick={() => setIsCreating(false)}
+                className="text-[10px] font-black uppercase tracking-widest text-white/40 hover:text-white px-4 py-2"
+              >
+                Cancelar
+              </button>
+              <button 
+                onClick={handleSave}
+                disabled={isPending}
+                className="bg-blue-600 hover:bg-blue-500 text-white px-8 py-2.5 rounded-2xl flex items-center gap-2 border border-blue-400/20 shadow-lg shadow-blue-600/20 transition-all font-black text-[10px] uppercase tracking-widest disabled:opacity-50"
+              >
+                {isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                Salvar Modelo
+              </button>
+            </div>
+          </div>
+
+          {error && (
+            <div className="bg-red-500/10 border border-red-500/20 text-red-500 p-4 rounded-xl text-xs font-bold flex items-center gap-3">
+              <AlertCircle className="w-4 h-4" />
+              {error}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="space-y-2">
+              <label className="text-[10px] font-black uppercase tracking-widest text-white/40 ml-1">Nome do Modelo</label>
+              <input 
+                type="text" 
+                placeholder="Ex: Checklist de Manutenção"
+                className="w-full bg-black/40 border border-white/10 rounded-2xl p-4 text-white font-bold outline-none focus:border-blue-500/50 transition-all"
+                value={newTemplate.name}
+                onChange={e => setNewTemplate({ ...newTemplate, name: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-[10px] font-black uppercase tracking-widest text-white/40 ml-1">Descrição</label>
+              <input 
+                type="text" 
+                placeholder="Breve descrição do propósito..."
+                className="w-full bg-black/40 border border-white/10 rounded-2xl p-4 text-white font-bold outline-none focus:border-blue-500/50 transition-all"
+                value={newTemplate.description}
+                onChange={e => setNewTemplate({ ...newTemplate, description: e.target.value })}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <h4 className="text-xs font-black uppercase tracking-widest text-white/60 mb-6 flex items-center gap-2">
+              <HelpCircle className="w-4 h-4 text-blue-500" />
+              Perguntas do Questionário
+            </h4>
+            
+            {newTemplate.steps.map((step, idx) => (
+              <div key={idx} className="bg-white/[0.02] border border-white/5 rounded-3xl p-6 space-y-4 group relative">
+                <button 
+                  onClick={() => removeStep(idx)}
+                  className="absolute top-4 right-4 text-white/10 hover:text-red-500 transition-colors"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+
+                <div className="flex gap-4">
+                  <div className="w-8 h-8 rounded-full bg-blue-500/10 text-blue-500 flex items-center justify-center font-black text-xs shrink-0 mt-1">
+                    {idx + 1}
+                  </div>
+                  <div className="flex-1 space-y-4">
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                      <div className="md:col-span-3">
+                        <input 
+                          type="text" 
+                          placeholder="Digite a pergunta..."
+                          className="w-full bg-black/40 border border-white/10 rounded-xl p-3 text-white text-sm font-bold outline-none focus:border-blue-500/50 transition-all"
+                          value={step.question}
+                          onChange={e => updateStep(idx, 'question', e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <select 
+                          className="w-full bg-black/40 border border-white/10 rounded-xl p-3 text-white text-xs font-black uppercase tracking-widest outline-none focus:border-blue-500/50 transition-all cursor-pointer"
+                          value={step.type}
+                          onChange={e => updateStep(idx, 'type', e.target.value)}
+                        >
+                          <option value="TEXT">Texto Livre</option>
+                          <option value="SELECT">Múltipla Escolha</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    {step.type === 'SELECT' && (
+                      <div className="space-y-2 pl-4 border-l-2 border-blue-500/20">
+                        <label className="text-[9px] font-black uppercase tracking-widest text-white/20">Opções (separadas por vírgula)</label>
+                        <input 
+                          type="text" 
+                          placeholder="Opção A, Opção B, Opção C..."
+                          className="w-full bg-black/20 border border-white/5 rounded-xl p-3 text-white text-xs outline-none focus:border-blue-500/30 transition-all"
+                          value={step.options.join(', ')}
+                          onChange={e => updateStep(idx, 'options', e.target.value.split(',').map(s => s.trim()).filter(Boolean))}
+                        />
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+
+            <button 
+              onClick={addStep}
+              className="w-full py-4 border-2 border-dashed border-white/5 hover:border-blue-500/30 rounded-3xl flex items-center justify-center gap-2 text-white/20 hover:text-blue-500 transition-all group"
+            >
+              <Plus className="w-5 h-5 group-hover:scale-110 transition-transform" />
+              <span className="font-black text-[10px] uppercase tracking-[0.2em]">Adicionar Pergunta</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {loading ? (
+            Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="h-48 bg-white/5 rounded-[2.5rem] animate-pulse" />
+            ))
+          ) : templates.length > 0 ? (
+            templates.map(template => (
+              <div key={template.id} className="bg-[#0f1115] border border-white/5 rounded-[2.5rem] p-8 h-full flex flex-col group hover:border-blue-500/30 transition-all">
+                <div className="flex justify-between items-start mb-6">
+                  <div className="p-3 bg-blue-500/10 rounded-2xl text-blue-500">
+                    <ClipboardList className="w-6 h-6" />
+                  </div>
+                  <button 
+                    onClick={() => handleDelete(template.id)}
+                    className="p-2 text-white/10 hover:text-red-500 transition-colors"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="flex-1">
+                  <h4 className="text-lg font-black text-white italic uppercase tracking-tighter mb-2 group-hover:text-blue-500 transition-colors">
+                    {template.name}
+                  </h4>
+                  <p className="text-xs text-white/40 font-medium line-clamp-2 mb-6">
+                    {template.description || 'Sem descrição.'}
+                  </p>
+                </div>
+
+                <div className="pt-6 border-t border-white/5 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <HelpCircle className="w-3.5 h-3.5 text-blue-500" />
+                    <span className="text-[10px] font-black uppercase tracking-widest text-white/60">
+                      {template.steps?.length || 0} Perguntas
+                    </span>
+                  </div>
+                  <div className="flex -space-x-2">
+                    {template.steps?.slice(0, 3).map((s: any, i: number) => (
+                      <div key={i} className="w-6 h-6 rounded-lg bg-white/5 border border-[#0f1115] flex items-center justify-center text-[8px] font-black">
+                        {s.type === 'SELECT' ? <ListFilter className="w-2.5 h-2.5 opacity-40" /> : <Type className="w-2.5 h-2.5 opacity-40" />}
+                      </div>
+                    ))}
+                    {template.steps?.length > 3 && (
+                      <div className="w-6 h-6 rounded-lg bg-white/5 border border-[#0f1115] flex items-center justify-center text-[8px] font-black text-white/40">
+                        +{template.steps.length - 3}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))
+          ) : (
+            <div className="col-span-full py-20 bg-white/5 rounded-[3rem] border border-dashed border-white/10 flex flex-col items-center justify-center gap-4 opacity-50">
+              <ClipboardList className="w-12 h-12" />
+              <p className="text-xs font-black uppercase tracking-widest">Nenhum modelo criado ainda</p>
+            </div>
+          )}
+        </div>
+      )}
+    </MainLayout>
+  );
+}
