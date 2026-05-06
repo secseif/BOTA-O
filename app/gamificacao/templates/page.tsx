@@ -5,7 +5,7 @@ import { MainLayout } from '@/components/MainLayout';
 import { 
   ClipboardList, Plus, Trash2, ChevronLeft, 
   Settings2, HelpCircle, Save, Loader2, AlertCircle,
-  Type, ListFilter
+  Type, ListFilter, Star
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getEventTemplates, createTemplate, deleteTemplate } from '@/app/actions/events';
@@ -22,7 +22,7 @@ export default function TemplatesPage() {
     name: '',
     description: '',
     steps: [
-      { question: '', type: 'TEXT', options: [] as string[] }
+      { question: '', type: 'TEXT', options: [] as string[], points: 0, category: 'INDIVIDUAL' }
     ]
   });
 
@@ -40,7 +40,7 @@ export default function TemplatesPage() {
   const addStep = () => {
     setNewTemplate({
       ...newTemplate,
-      steps: [...newTemplate.steps, { question: '', type: 'TEXT', options: [] }]
+      steps: [...newTemplate.steps, { question: '', type: 'TEXT', options: [], points: 0, category: 'INDIVIDUAL' }]
     });
   };
 
@@ -188,11 +188,11 @@ export default function TemplatesPage() {
                     {idx + 1}
                   </div>
                   <div className="flex-1 space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-6 gap-4">
                       <div className="md:col-span-3">
                         <input 
                           type="text" 
-                          placeholder="Digite a pergunta..."
+                          placeholder="Nome da Missão (Ex: Adicionar Linha Nova)"
                           className="w-full bg-black/40 border border-white/10 rounded-xl p-3 text-white text-sm font-bold outline-none focus:border-blue-500/50 transition-all"
                           value={step.question}
                           onChange={e => updateStep(idx, 'question', e.target.value)}
@@ -204,8 +204,27 @@ export default function TemplatesPage() {
                           value={step.type}
                           onChange={e => updateStep(idx, 'type', e.target.value)}
                         >
-                          <option value="TEXT">Texto Livre</option>
+                          <option value="TEXT">Resposta Texto</option>
                           <option value="SELECT">Múltipla Escolha</option>
+                        </select>
+                      </div>
+                      <div>
+                        <input 
+                          type="number" 
+                          placeholder="Pontos"
+                          className="w-full bg-black/40 border border-white/10 rounded-xl p-3 text-white text-sm font-bold outline-none focus:border-blue-500/50 transition-all"
+                          value={step.points}
+                          onChange={e => updateStep(idx, 'points', parseInt(e.target.value) || 0)}
+                        />
+                      </div>
+                      <div>
+                        <select 
+                          className="w-full bg-black/40 border border-white/10 rounded-xl p-3 text-white text-xs font-black uppercase tracking-widest outline-none focus:border-blue-500/50 transition-all cursor-pointer"
+                          value={step.category}
+                          onChange={e => updateStep(idx, 'category', e.target.value)}
+                        >
+                          <option value="INDIVIDUAL">Individual</option>
+                          <option value="EQUIPE">Equipe</option>
                         </select>
                       </div>
                     </div>
@@ -267,11 +286,19 @@ export default function TemplatesPage() {
                 </div>
 
                 <div className="pt-6 border-t border-white/5 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <HelpCircle className="w-3.5 h-3.5 text-blue-500" />
-                    <span className="text-[10px] font-black uppercase tracking-widest text-white/60">
-                      {template.steps?.length || 0} Perguntas
-                    </span>
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center gap-2">
+                      <HelpCircle className="w-3.5 h-3.5 text-blue-500" />
+                      <span className="text-[10px] font-black uppercase tracking-widest text-white/60">
+                        {template.steps?.length || 0} Missões
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Star className="w-3.5 h-3.5 text-yellow-500" />
+                      <span className="text-[10px] font-black uppercase tracking-widest text-white/60">
+                        {template.steps?.reduce((acc: number, s: any) => acc + (s.points || 0), 0)} Pontos Totais
+                      </span>
+                    </div>
                   </div>
                   <div className="flex -space-x-2">
                     {template.steps?.slice(0, 3).map((s: any, i: number) => (
