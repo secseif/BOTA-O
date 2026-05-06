@@ -1,6 +1,3 @@
-
-
-
 'use server'
 
 import { prisma } from '@/lib/prisma'
@@ -99,7 +96,7 @@ export async function getDashboardActions() {
 
     const orgFilter = { OR: [{ organizationId: organizationId }, { organizationId: null }] };
 
-     const actions = await prisma.actionPlan.findMany({
+    const actions = await prisma.actionPlan.findMany({
       where: {
         ...orgFilter,
         status: { not: 'CONCLUIDA' },
@@ -108,7 +105,7 @@ export async function getDashboardActions() {
             { when: { lte: endOfDay(now) } },
             { createdAt: { gte: startOfDay(now), lte: endOfDay(now) } },
             { prioritySLA: 'URGENTE_24H' },
-            { priority: { equals: 'URGENTE', mode: 'insensitive' } }
+            { priority: 'URGENTE' }
           ]
         }]
       },
@@ -298,7 +295,12 @@ export async function getGamificationLeaderboard(area?: string) {
       ? userData.organizationId
       : 'cmnenuh3z0000s6at7vf62i7b';
 
-        const allAreaUsers = await prisma.user.findMany({
+    // Flexible area filter - Enums do not support mode: insensitive in Prisma
+    const areaFilter = area && area !== 'Todos'
+      ? { area: area as any }
+      : {}
+
+    const allAreaUsers = await prisma.user.findMany({
       where: { organizationId: orgId, ...areaFilter },
       select: { id: true, name: true, firstName: true, lastName: true, area: true, setor: true, image: true, shift: true }
     })
