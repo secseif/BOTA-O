@@ -15,6 +15,7 @@ interface CreateEventModalProps {
 
 type Tab = 'basic' | 'assignments' | 'plans';
 
+
 export function CreateEventModal({ isOpen, onClose, onSuccess }: CreateEventModalProps) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
