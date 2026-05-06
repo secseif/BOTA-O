@@ -8,9 +8,8 @@ import {
   Type, ListFilter, Star
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { getEventTemplates, createTemplate, deleteTemplate } from '@/app/actions/events';
+import { getEventTemplates, createTemplate, updateTemplate, deleteTemplate } from '@/app/actions/events';
 import Link from 'next/link';
-
 
 export default function TemplatesPage() {
   const [templates, setTemplates] = useState<any[]>([]);
@@ -18,14 +17,17 @@ export default function TemplatesPage() {
   const [isCreating, setIsCreating] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
-  const [newTemplate, setNewTemplate] = useState({
+  const initialTemplate = {
     name: '',
     description: '',
     steps: [
-      { question: '', type: 'TEXT', options: [] as string[], points: 0, category: 'INDIVIDUAL' }
+      { question: '', type: 'TEXT', options: [] as string[], points: 0, category: 'INDIVIDUAL', optionPoints: [] as number[], parentStepIndex: null as number | null, triggerValue: null as string | null }
     ]
-  });
+  };
+
+  const [newTemplate, setNewTemplate] = useState(initialTemplate);
 
   const loadTemplates = async () => {
     setLoading(true);
@@ -38,23 +40,28 @@ export default function TemplatesPage() {
     void loadTemplates();
   }, []);
 
-  const addStep = () => {
-    setNewTemplate({
-      ...newTemplate,
-      steps: [...newTemplate.steps, { question: '', type: 'TEXT', options: [], points: 0, category: 'INDIVIDUAL' }]
+  const handleEdit = (template: any) => {
+    setEditingId(template.id);
+    setIsCreating(true);
+    
+    const mappedSteps = template.steps.map((step: any) => {
+      let parentStepIndex = null;
+      if (step.parentStepId) {
+        parentStepIndex = template.steps.findIndex((s: any) => s.id === step.parentStepId);
+      }
+      return {
+        ...step,
+        parentStepIndex
+      };
     });
-  };
 
-  const removeStep = (index: number) => {
-    const steps = [...newTemplate.steps];
-    steps.splice(index, 1);
-    setNewTemplate({ ...newTemplate, steps });
-  };
-
-  const updateStep = (index: number, field: string, value: any) => {
-    const steps = [...newTemplate.steps];
-    (steps[index] as any)[field] = value;
-    setNewTemplate({ ...newTemplate, steps });
+    setNewTemplate({
+      name: template.name,
+      description: template.description || '',
+      steps: mappedSteps
+    });
+    
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSave = async () => {
@@ -68,13 +75,17 @@ export default function TemplatesPage() {
     }
 
     startTransition(async () => {
-      const result = await createTemplate(newTemplate);
+      const result = editingId 
+        ? await updateTemplate(editingId, newTemplate)
+        : await createTemplate(newTemplate);
+
       if (result.success) {
-        setNewTemplate({ name: '', description: '', steps: [{ question: '', type: 'TEXT', options: [] }] });
+        setNewTemplate(initialTemplate);
+        setEditingId(null);
         setIsCreating(false);
-        loadTemplates();
+        void loadTemplates();
       } else {
-        setError(result.error || 'Erro ao criar modelo.');
+        setError(result.error || 'Erro ao processar modelo.');
       }
     });
   };
@@ -83,6 +94,25 @@ export default function TemplatesPage() {
     if (!confirm('Deseja realmente excluir este modelo?')) return;
     const result = await deleteTemplate(id);
     if (result.success) loadTemplates();
+  };
+
+  const addStep = () => {
+    setNewTemplate({
+      ...newTemplate,
+      steps: [...newTemplate.steps, { question: '', type: 'TEXT', options: [], points: 0, category: 'INDIVIDUAL', optionPoints: [], parentStepIndex: null, triggerValue: null }]
+    });
+  };
+
+  const removeStep = (index: number) => {
+    const steps = [...newTemplate.steps];
+    steps.splice(index, 1);
+    setNewTemplate({ ...newTemplate, steps });
+  };
+
+  const updateStep = (index: number, field: string, value: any) => {
+    const steps = [...newTemplate.steps];
+    (steps[index] as any)[field] = value;
+    setNewTemplate({ ...newTemplate, steps });
   };
 
   return (
@@ -117,13 +147,17 @@ export default function TemplatesPage() {
           <div className="flex justify-between items-center bg-white/5 -m-8 mb-8 p-8 border-b border-white/5">
             <h3 className="font-black text-white uppercase italic tracking-tighter text-xl flex items-center gap-3">
               <div className="p-2 bg-blue-500/10 rounded-xl">
-                <Plus className="w-5 h-5 text-blue-500" />
+                {editingId ? <Settings2 className="w-5 h-5 text-blue-500" /> : <Plus className="w-5 h-5 text-blue-500" />}
               </div>
-              Criar Novo Modelo
+              {editingId ? 'Editar Modelo' : 'Criar Novo Modelo'}
             </h3>
             <div className="flex gap-3">
               <button 
-                onClick={() => setIsCreating(false)}
+                onClick={() => {
+                  setIsCreating(false);
+                  setEditingId(null);
+                  setNewTemplate(initialTemplate);
+                }}
                 className="text-[10px] font-black uppercase tracking-widest text-white/40 hover:text-white px-4 py-2"
               >
                 Cancelar
@@ -134,7 +168,7 @@ export default function TemplatesPage() {
                 className="bg-blue-600 hover:bg-blue-500 text-white px-8 py-2.5 rounded-2xl flex items-center gap-2 border border-blue-400/20 shadow-lg shadow-blue-600/20 transition-all font-black text-[10px] uppercase tracking-widest disabled:opacity-50"
               >
                 {isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                Salvar Modelo
+                {editingId ? 'Atualizar Modelo' : 'Salvar Modelo'}
               </button>
             </div>
           </div>
@@ -366,12 +400,20 @@ export default function TemplatesPage() {
                   <div className="p-3 bg-blue-500/10 rounded-2xl text-blue-500">
                     <ClipboardList className="w-6 h-6" />
                   </div>
-                  <button 
-                    onClick={() => handleDelete(template.id)}
-                    className="p-2 text-white/10 hover:text-red-500 transition-colors"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  <div className="flex gap-2">
+                    <button 
+                      onClick={() => handleEdit(template)}
+                      className="p-2.5 bg-white/5 border border-white/5 rounded-xl text-white/40 hover:text-blue-500 hover:bg-blue-500/10 transition-all"
+                    >
+                      <Settings2 className="w-4 h-4" />
+                    </button>
+                    <button 
+                      onClick={() => handleDelete(template.id)}
+                      className="p-2 text-white/10 hover:text-red-500 transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="flex-1">
