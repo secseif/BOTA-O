@@ -31,7 +31,7 @@ export async function getEvents() {
     return await prisma.event.findMany({
       where: {
         organizationId,
-        status: 'ACTIVE'
+        status: 'ACTIVE'  // ← Mantenha ACTIVE se esse é o status que você usa
       },
       include: {
         creator: {
@@ -56,7 +56,16 @@ export async function getEvents() {
   }
 }
 
-export async function createEvent(data: any) {
+export async function createEvent(data: {
+  title: string;
+  description?: string;
+  isPublic?: boolean;
+  area?: string | null;
+  templateId?: string;
+  startDate?: string;
+  endDate?: string;
+  location?: string;
+}) {
   const userSession = await getCurrentUser()
   if (!userSession) throw new Error('Não autorizado')
 
@@ -68,13 +77,18 @@ export async function createEvent(data: any) {
 
     const organizationId = user?.organizationId || FALLBACK_ORG
 
+    // Validação básica
+    if (!data.title || data.title.trim() === '') {
+      return { error: 'Título é obrigatório' }
+    }
+
     const event = await prisma.event.create({
       data: {
         title: data.title,
-        description: data.description,
-        isPublic: data.isPublic || false,
-        area: (data.area && data.area !== 'Geral') ? data.area : null,
-        status: 'ACTIVE',
+        description: data.description || null,
+        isPublic: data.isPublic ?? true,
+        area: data.area || null,  // ← Se for string vazia ou null, vai como null
+        status: 'ACTIVE',  // ← Mantenha consistente com o que você usa
         organizationId,
         creatorId: userSession.id,
         templateId: data.templateId || null,
@@ -87,9 +101,11 @@ export async function createEvent(data: any) {
     return { success: true, event }
   } catch (error) {
     console.error('Error creating event:', error)
-    return { error: 'Falha ao criar evento' }
+    return { error: error instanceof Error ? error.message : 'Falha ao criar evento' }
   }
 }
+
+// Resto do código permanece igual...
 
 export async function joinEvent(eventId: string) {
   const userSession = await getCurrentUser()
