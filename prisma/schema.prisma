@@ -69,6 +69,7 @@ enum Status {
   CONCLUIDA
   ATRASADA
   CANCELADA
+  ADIADA
 }
 
 enum Frequency {
@@ -92,16 +93,52 @@ model Shift {
 }
 
 model Organization {
-  id          String       @id @default(cuid())
-  name        String
-  slug        String       @unique
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
-  users       User[]
-  teams       Team[]
-  actionPlans ActionPlan[]
-events Event[]
-eventTemplates EventTemplate[]
+  id             String          @id @default(cuid())
+  name           String
+  slug           String          @unique
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  users          User[]
+  teams          Team[]
+  actionPlans    ActionPlan[]
+  events         Event[]
+  eventTemplates EventTemplate[]
+}
+
+model EventTemplate {
+  id             String        @id @default(cuid())
+  name           String
+  description    String?
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id])
+  steps          EventStep[]
+  events         Event[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+model EventStep {
+  id              String        @id @default(cuid())
+  templateId      String
+  template        EventTemplate @relation(fields: [templateId], references: [id])
+  question        String
+  type            String        @default("TEXT")
+  options         String[]      @default([])
+  order           Int           @default(0)
+  required        Boolean       @default(true)
+  responses       EventResponse[]
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+}
+
+model EventResponse {
+  id              String        @id @default(cuid())
+  eventId         String
+  event           Event         @relation(fields: [eventId], references: [id])
+  stepId          String
+  step            EventStep     @relation(fields: [stepId], references: [id])
+  value           String
+  createdAt       DateTime      @default(now())
 }
 
 model Team {
@@ -131,12 +168,13 @@ model User {
   whatsapp          String?
   isPhoneVerified   Boolean       @default(false)
   telegramChatId    String?       @unique
+  telegramId        String?       @unique
   role              Role          @default(OPERADOR_I)
   age               Int?
   birthDate         DateTime?
   admissionDate     DateTime?
   setor             String?
-  area              area?                          // ← agora é o enum
+  area              area?
   shift             String?
   points            Int           @default(0)
   xp                Int           @default(0)
@@ -153,7 +191,14 @@ model User {
   ledPlans          ActionPlan[]  @relation("Leader")
   routines          Routine[]
   achievements      Achievement[]
-eventParticipations EventParticipation[]
+  eventParticipations EventParticipation[]
+  createdEvents     Event[]       @relation("EventCreator")
+  approvedEvents    Event[]       @relation("EventApprover")
+  routineExecutions RoutineExecution[]
+
+  @@index([organizationId])
+  @@index([teamId])
+  @@index([telegramChatId])
 }
 
 model Account {
@@ -191,75 +236,85 @@ model VerificationToken {
 }
 
 model ActionPlan {
-  id             String       @id @default(cuid())
-  what           String
-  why            String
-  where          String
-  when           DateTime
-  how            String
-  category       String?      @default("Geral")
-  prioritySLA    PrioritySLA  @default(MEDIO_15D)
-  status         Status       @default(ABERTA)
-  difficulty     String?      @default("media")
-  priority       String?      @default("media")
-  risk           String?      @default("adequacao")
-  createdBy        String?
-  startDate        DateTime?
-  dueDate          DateTime?
-  isRecurrent      Boolean?      @default(false)
-  isLate           Boolean?      @default(false)
-  completedBy      String?
+  id              String       @id @default(cuid())
+  what            String
+  why             String
+  where           String
+  when            DateTime
+  how             String
+  category        String?      @default("Geral")
+  prioritySLA     PrioritySLA  @default(MEDIO_15D)
+  status          Status       @default(ABERTA)
+  difficulty      String?      @default("media")
+  priority        String?      @default("media")
+  risk            String?      @default("adequacao")
+  
+  // Relacionamentos obrigatórios
+  whoId           String
+  who             User         @relation("Responsible", fields: [whoId], references: [id])
+  leaderId        String
+  leader          User         @relation("Leader", fields: [leaderId], references: [id])
+  
+  // Campos opcionais
+  teamId          String?
+  team            Team?        @relation(fields: [teamId], references: [id])
+  participants    String[]     @default([])
+  attachments     String[]     @default([])
+  organizationId  String?
+  organization    Organization? @relation(fields: [organizationId], references: [id])
+  code            String?      @unique
+  eventId         String?
+  event           Event?       @relation(fields: [eventId], references: [id])
+  
+  // Novos campos
+  description     String?
+  startDate       DateTime?
+  dueDate         DateTime?
+  completedAt     DateTime?
+  completedBy     String?
+  isRecurrent     Boolean      @default(false)
+  isLate          Boolean      @default(false)
+  recurringDays   Int?
   checklistDetails Json?
- labels           String?
-  description      String?
-whoId          String
-reminder         String?
-  budget           String?       @default("R$ 0,00")
-who            User         @relation("Responsible", fields: [whoId], references: [id])
-  leaderId       String
-  leader         User         @relation("Leader", fields: [leaderId], references: [id])
-  teamId         String?
-  team           Team?        @relation(fields: [teamId], references: [id])
-  participants   String[]     @default([])
-  attachments    String[]     @default([])
-  organizationId String?
-  organization   Organization? @relation(fields: [organizationId], references: [id])
-  code           String?      @unique
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-  completedAt    DateTime?
-eventId   String?
-event     Event?  @relation(fields: [eventId], references: [id])
-}
+  labels          String[]     @default([])
+  budget          String?      @default("R$ 0,00")
+  reminder        String?
+  createdBy       String?
+  
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
 
-model SystemConfig {
-  id    String @id @default("singleton")
-  key   String @unique
-  value Json
+  @@index([whoId])
+  @@index([leaderId])
+  @@index([status])
+  @@index([organizationId])
 }
 
 model Routine {
-  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id              String        @id @default(cuid())
   title           String
-  frequency       Frequency @default(DAILY)
-  responsibleId   String
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  telegran_id     String?
-  lastExecutionAt DateTime? @db.Timestamptz(6)
-  createdBy       String?
-  updatedBy       String?
-  tags            String[]
-  priority        String?   @default("MEDIUM")
-  nextExecutionAt DateTime? @db.Timestamptz(6)
-  lastNotifiedAt  DateTime? @db.Timestamptz(6)
   description     String?
-  responsible     String?
-  interval        Int?      @default(1)
-  status          String?   @default("ACTIVE")
+  frequency       Frequency     @default(DAILY)
+  interval        Int           @default(1)
+  responsibleId   String
+  responsibleUser User          @relation(fields: [responsibleId], references: [id])
+  tags            String[]      @default([])
+  priority        String        @default("MEDIUM")
+  status          String        @default("ACTIVE")
   organizationId  String?
   setor           String?
-  responsibleUser User      @relation(fields: [responsibleId], references: [id])
+  createdBy       String?
+  updatedBy       String?
+  lastExecutionAt DateTime?
+  nextExecutionAt DateTime?
+  lastNotifiedAt  DateTime?
+  items           ChecklistItem[]
+  executions      RoutineExecution[]
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([responsibleId])
+  @@index([status])
 }
 
 model ChecklistItem {
@@ -268,31 +323,59 @@ model ChecklistItem {
   routine     Routine  @relation(fields: [routineId], references: [id])
   description String
   isCompleted Boolean  @default(false)
+  completedAt DateTime?
+  completedBy String?
+  order       Int      @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+
+  @@index([routineId])
+}
+
+model RoutineExecution {
+  id         String   @id @default(cuid())
+  routineId  String
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  status     String
+  executedAt DateTime @default(now())
+  notes      String?
+  duration   Int?
+
+  @@index([routineId])
+  @@index([userId])
 }
 
 model KPI {
-  id        String   @id @default(cuid())
-  name      String
-  value     Float
-  target    Float
-  unit      String
-  date      DateTime @default(now())
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-organizationId String?
+  id             String   @id @default(cuid())
+  name           String
+  value          Float
+  target         Float
+  unit           String
+  date           DateTime @default(now())
+  organizationId String?
+  category       String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([organizationId])
+  @@index([date])
 }
 
 model Achievement {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id])
-  type      String
-  points    Int
-  date      DateTime @default(now())
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  type        String
+  points      Int
+  title       String?
+  description String?
+  date        DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId])
+  @@index([type])
 }
 
 model Conversation {
@@ -304,74 +387,75 @@ model Conversation {
   lastMessageAt  DateTime @default(now())
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
-}
-model Event {
-  id                            String               @id @default(dbgenerated("gen_random_uuid()"))
-  title                         String
-  description                   String?
-  status                        String               @default("PENDING")
-  isPublic                      Boolean              @default(true)
-  area                          area?
-  organizationId                String
-  creatorId                     String
-  approvedById                  String?
-  templateId                    String?
-  template                      EventTemplate?       @relation(fields: [templateId], references: [id])
-  responses                     EventResponse[]
-  createdAt                     DateTime             @default(now())
-  updatedAt                     DateTime             @updatedAt
-  actionPlans                   ActionPlan[]
-  User_Event_approvedByIdToUser User?                @relation("Event_approvedByIdToUser", fields: [approvedById], references: [id])
-  User_Event_creatorIdToUser    User                 @relation("Event_creatorIdToUser", fields: [creatorId], references: [id])
-  organization                  Organization         @relation(fields: [organizationId], references: [id])
-  participations                EventParticipation[]
+
+  @@index([state])
 }
 
+model Event {
+  id              String               @id @default(cuid())
+  title           String
+  description     String?
+  status          String               @default("PENDING")
+  isPublic        Boolean              @default(true)
+  area            area?
+  organizationId  String
+  creatorId       String
+  approvedById    String?
+  templateId      String?
+  
+  organization    Organization         @relation(fields: [organizationId], references: [id])
+  creator         User                 @relation("EventCreator", fields: [creatorId], references: [id])
+  approver        User?                @relation("EventApprover", fields: [approvedById], references: [id])
+  template        EventTemplate?       @relation(fields: [templateId], references: [id])
+  
+  responses       EventResponse[]
+  actionPlans     ActionPlan[]
+  participations  EventParticipation[]
+  
+  startDate       DateTime?
+  endDate         DateTime?
+  location        String?
+  maxParticipants Int?
+  tags            String[]             @default([])
+  
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  @@index([organizationId])
+  @@index([status])
+  @@index([area])
+}
 
 model EventParticipation {
   id              String   @id @default(cuid())
   eventId         String
   userId          String
   currentActionId String?
-joinedAt        DateTime @default(now())
+  joinedAt        DateTime @default(now())
+  completedAt     DateTime?
+  status          String   @default("REGISTERED")
+  notes           String?
+  
   event           Event    @relation(fields: [eventId], references: [id])
   user            User     @relation(fields: [userId], references: [id])
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
 
   @@unique([eventId, userId])
-}
-model EventTemplate {
-  id             String        @id @default(dbgenerated("gen_random_uuid()"))
-  name           String
-  description    String?
-  organizationId String
-  organization   Organization  @relation(fields: [organizationId], references: [id])
-  steps          EventStep[]
-  events         Event[]
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
+  @@index([eventId])
+  @@index([userId])
 }
 
-model EventStep {
-  id              String        @id @default(dbgenerated("gen_random_uuid()"))
-  templateId      String
-  template        EventTemplate @relation(fields: [templateId], references: [id])
-  question        String
-  type            String        @default("TEXT") // TEXT, SELECT
-  options         String[]
-  order           Int           @default(0)
-  responses       EventResponse[]
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+model SystemConfig {
+  id        String   @id @default("singleton")
+  key       String   @unique
+  value     Json
+  updatedAt DateTime @updatedAt
 }
 
-model EventResponse {
-  id              String        @id @default(dbgenerated("gen_random_uuid()"))
-  eventId         String
-  event           Event         @relation(fields: [eventId], references: [id])
-  stepId          String
-  step            EventStep     @relation(fields: [stepId], references: [id])
-  value           String
-  createdAt       DateTime      @default(now())
+model UserSession {
+  id               String    @id @default(cuid())
+  telegram_user_id String    @unique
+  session_data     Json?
+  updated_at       DateTime? @default(now())
+  
+  @@index([telegram_user_id])
 }
