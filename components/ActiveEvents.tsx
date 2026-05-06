@@ -9,6 +9,7 @@ interface ActiveEventsProps {
   events: any[];
 }
 
+
 export function ActiveEvents({ events }: ActiveEventsProps) {
   if (!events || events.length === 0) {
     return (
