@@ -73,7 +73,7 @@ export async function createEvent(data: any) {
         title: data.title,
         description: data.description,
         isPublic: data.isPublic || false,
-        area: data.area || 'Geral',
+        area: (data.area && data.area !== 'Geral') ? data.area : null,
         status: 'ACTIVE',
         organizationId,
         creatorId: userSession.id,
