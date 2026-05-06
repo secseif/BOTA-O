@@ -309,12 +309,27 @@ model Routine {
   nextExecutionAt DateTime?
   lastNotifiedAt  DateTime?
   items           ChecklistItem[]
-  executions      RoutineExecution[]
+  executions      RoutineExecution[]  // ← mantém isso
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
   @@index([responsibleId])
   @@index([status])
+}
+
+model RoutineExecution {
+  id         String   @id @default(cuid())
+  routineId  String
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  routine    Routine  @relation(fields: [routineId], references: [id])  // ← ADICIONE ESTA LINHA
+  status     String
+  executedAt DateTime @default(now())
+  notes      String?
+  duration   Int?
+
+  @@index([routineId])
+  @@index([userId])
 }
 
 model ChecklistItem {
@@ -330,20 +345,6 @@ model ChecklistItem {
   updatedAt   DateTime @updatedAt
 
   @@index([routineId])
-}
-
-model RoutineExecution {
-  id         String   @id @default(cuid())
-  routineId  String
-  userId     String
-  user       User     @relation(fields: [userId], references: [id])
-  status     String
-  executedAt DateTime @default(now())
-  notes      String?
-  duration   Int?
-
-  @@index([routineId])
-  @@index([userId])
 }
 
 model KPI {
