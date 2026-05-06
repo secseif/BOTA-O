@@ -356,7 +356,7 @@ export default function GamificationPage() {
                 Eventos Ativos
               </h3>
             </div>
-            <ActiveEvents events={events} />
+            <ActiveEvents events={events} onRefresh={() => loadLeaderboard()} />
           </section>
 
           <section className="bg-[#0f1115] p-8 rounded-[2.5rem] border border-white/5 shadow-2xl mb-12">
