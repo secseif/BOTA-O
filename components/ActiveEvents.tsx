@@ -1,11 +1,12 @@
 'use client';
 
-import { Trophy, Users, Clock, ChevronRight, CheckCircle2, Play } from 'lucide-react';
+import { Trophy, Users, Clock, ChevronRight, CheckCircle2, Play, Settings2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion } from 'motion/react';
 import Image from 'next/image';
 import { useState } from 'react';
 import { MissionSubmissionModal } from '@/components/MissionSubmissionModal';
+import { CreateEventModal } from '@/components/CreateEventModal';
 
 interface ActiveEventsProps {
   events: any[];
@@ -14,6 +15,7 @@ interface ActiveEventsProps {
 
 export function ActiveEvents({ events, onRefresh }: ActiveEventsProps) {
   const [selectedEvent, setSelectedEvent] = useState<any>(null);
+  const [editingEvent, setEditingEvent] = useState<any>(null);
 
   if (!events || events.length === 0) {
     return (
@@ -124,16 +126,25 @@ export function ActiveEvents({ events, onRefresh }: ActiveEventsProps) {
                 )}
               </div>
 
-              <button 
-                onClick={() => setSelectedEvent(event)}
-                className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-primary hover:text-primary-container transition-colors"
-              >
-                {event.templateId ? (
-                  <>Missions <Play className="w-3 h-3" /></>
-                ) : (
-                  <>Detalhes <ChevronRight className="w-3 h-3" /></>
-                )}
-              </button>
+              <div className="flex items-center gap-3">
+                <button 
+                  onClick={() => setSelectedEvent(event)}
+                  className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-primary hover:text-primary-container transition-colors"
+                >
+                  {event.templateId ? (
+                    <>Missions <Play className="w-3 h-3" /></>
+                  ) : (
+                    <>Detalhes <ChevronRight className="w-3 h-3" /></>
+                  )}
+                </button>
+                <button 
+                  onClick={() => setEditingEvent(event)}
+                  className="p-1.5 bg-white/5 rounded-lg text-white/20 hover:text-white hover:bg-white/10 transition-all"
+                  title="Editar Evento"
+                >
+                  <Settings2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
           </motion.div>
         );
@@ -145,6 +156,15 @@ export function ActiveEvents({ events, onRefresh }: ActiveEventsProps) {
           onClose={() => setSelectedEvent(null)}
           event={selectedEvent}
           onSuccess={() => onRefresh?.()}
+        />
+      )}
+
+      {editingEvent && (
+        <CreateEventModal
+          isOpen={!!editingEvent}
+          onClose={() => setEditingEvent(null)}
+          onSuccess={() => onRefresh?.()}
+          editingEvent={editingEvent}
         />
       )}
     </div>
