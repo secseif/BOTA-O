@@ -178,7 +178,6 @@ model Routine {
   nextExecutionAt DateTime? @db.Timestamptz(6)
   lastNotifiedAt  DateTime? @db.Timestamptz(6)
   description     String?
-  responsible     String?
   interval        Int?      @default(1)
   status          String?   @default("ACTIVE")
   organizationId  String?
