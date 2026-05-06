@@ -3,18 +3,19 @@
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import { getLoggedBadgeUser } from './auth'
+import { supabase } from '@/lib/supabase'
+import { triggerPusherUpdate } from '@/lib/pusher-server'
+import { revalidatePath } from 'next/cache'
 
 async function getCurrentUser() {
   const session = await auth()
   if (session?.user?.id) return { id: session.user.id, organizationId: session.user.organizationId }
 
-  
   const badgeUser = await getLoggedBadgeUser()
   if (badgeUser) return { id: badgeUser.id, organizationId: badgeUser.organizationId }
 
   return null
 }
-
 
 export async function submitMissionResponses(eventId: string, responses: { stepId: string, value: string }[]) {
   const userSession = await getCurrentUser()
@@ -85,6 +86,78 @@ export async function submitMissionResponses(eventId: string, responses: { stepI
       update: { completedAt: new Date() },
       create: { eventId, userId: userSession.id, completedAt: new Date() }
     })
+
+    // 5. AUTOMATICALLY CREATE AN ACTION PLAN (5W1H)
+    try {
+      const user = await prisma.user.findUnique({
+        where: { id: userSession.id },
+        select: { organizationId: true }
+      })
+
+      const organizationId = user?.organizationId || 'cmnenuh3z0000s6at7vf62i7b'
+
+      // Construct a descriptive 'what' for the action plan
+      const responsesInOrder = event.template.steps
+        .sort((a, b) => (a.order || 0) - (b.order || 0))
+        .filter(s => responses.find(r => r.stepId === s.id))
+        .map(s => ({ question: s.question.toLowerCase(), value: responses.find(r => r.stepId === s.id)?.value }))
+
+      let actionWhat = responsesInOrder[0]?.value || 'Nova Ação Gerada por Evento'
+      
+      if (responsesInOrder.length > 1) {
+        const extraDetails = responsesInOrder.slice(1).map(r => {
+          if (r.question.includes('desenho')) return `no desenho ${r.value}`;
+          if (r.question.includes('linha')) return `na linha ${r.value}`;
+          if (r.question.includes('onde')) return `em ${r.value}`;
+          return r.value;
+        }).join(' ');
+        
+        actionWhat = `${actionWhat} ${extraDetails}`.trim();
+      }
+
+      // Generate a unique code
+      let code: string | null = null
+      try {
+        const { data: nextCode, error: rpcError } = await supabase.rpc('get_next_unique_code')
+        if (!rpcError) code = nextCode
+      } catch (e) {
+        console.error('Code gen error:', e)
+      }
+      if (!code) code = `EVT-${Date.now().toString(36).toUpperCase()}`
+
+      const plan = await prisma.actionPlan.create({
+        data: {
+          what: actionWhat,
+          why: `Gerado via Evento Estratégico: ${event.title}`,
+          where: event.location || 'Local do Evento',
+          whoId: userSession.id,
+          how: `Seguir diretrizes do evento de gamificação. ${event.description || ''}`,
+          risk: event.title, // As requested: "embaixo do nome risco das ações ficaria o nome do evento"
+          status: 'ABERTA',
+          priority: 'media',
+          difficulty: 'media',
+          organizationId,
+          creatorId: userSession.id,
+          leaderId: userSession.id,
+          eventId: event.id,
+          code
+        }
+      })
+
+      // Notify and revalidate
+      revalidatePath('/planos-5w1h')
+      revalidatePath('/dashboard')
+      await triggerPusherUpdate('main-updates', 'new-action', {
+        what: plan.what,
+        code: plan.code,
+        timestamp: new Date().toISOString()
+      })
+
+    } catch (actionError) {
+      console.error('Failed to auto-create action plan:', actionError)
+      // We don't fail the mission submission if action plan creation fails, 
+      // but it's recorded in logs.
+    }
 
     return { success: true, earnedPoints: totalPoints }
   } catch (error) {
