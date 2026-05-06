@@ -127,21 +127,42 @@ export function MissionSubmissionModal({ isOpen, onClose, event, onSuccess }: Mi
 
               {step.type === 'SELECT' ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-4">
-                  {step.options.map((opt: string) => (
-                    <button
-                      key={opt}
-                      type="button"
-                      onClick={() => setResponses({ ...responses, [step.id]: opt })}
-                      className={cn(
-                        "p-3 rounded-xl border text-[10px] font-black uppercase tracking-widest transition-all",
-                        responses[step.id] === opt
-                          ? "bg-primary/20 border-primary text-primary"
-                          : "bg-white/5 border-white/5 text-white/40 hover:bg-white/10"
-                      )}
-                    >
-                      {opt}
-                    </button>
-                  ))}
+                  {step.options.map((opt: string, optIdx: number) => {
+                    const optionPoints = step.optionPoints?.[optIdx];
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() => setResponses({ ...responses, [step.id]: opt })}
+                        className={cn(
+                          "relative p-4 rounded-2xl border text-left flex flex-col gap-1 transition-all group/opt",
+                          responses[step.id] === opt
+                            ? "bg-primary/20 border-primary shadow-lg shadow-primary/10"
+                            : "bg-white/5 border-white/5 text-white/40 hover:bg-white/10"
+                        )}
+                      >
+                        <span className={cn(
+                          "text-[10px] font-black uppercase tracking-widest",
+                          responses[step.id] === opt ? "text-primary" : "text-white/60"
+                        )}>
+                          {opt}
+                        </span>
+                        {optionPoints !== undefined && (
+                          <span className={cn(
+                            "text-[8px] font-black uppercase tracking-widest opacity-40",
+                            responses[step.id] === opt ? "text-primary opacity-100" : ""
+                          )}>
+                            +{optionPoints} PTS
+                          </span>
+                        )}
+                        {responses[step.id] === opt && (
+                          <div className="absolute top-2 right-2">
+                            <CheckCircle2 className="w-3 h-3 text-primary" />
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               ) : (
                 <textarea
