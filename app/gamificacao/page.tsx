@@ -16,6 +16,7 @@ import { Plus } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 
+
 export default function GamificationPage() {
   const [data, setData] = useState<any>(null);
   const [events, setEvents] = useState<any[]>([]);
