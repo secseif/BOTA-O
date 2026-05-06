@@ -69,7 +69,6 @@ enum Status {
   CONCLUIDA
   ATRASADA
   CANCELADA
-  ADIADA
 }
 
 enum Frequency {
@@ -102,6 +101,7 @@ model Organization {
   teams       Team[]
   actionPlans ActionPlan[]
 events Event[]
+eventTemplates EventTemplate[]
 }
 
 model Team {
@@ -203,8 +203,19 @@ model ActionPlan {
   difficulty     String?      @default("media")
   priority       String?      @default("media")
   risk           String?      @default("adequacao")
-  whoId          String
-  who            User         @relation("Responsible", fields: [whoId], references: [id])
+  createdBy        String?
+  startDate        DateTime?
+  dueDate          DateTime?
+  isRecurrent      Boolean?      @default(false)
+  isLate           Boolean?      @default(false)
+  completedBy      String?
+  checklistDetails Json?
+ labels           String?
+  description      String?
+whoId          String
+reminder         String?
+  budget           String?       @default("R$ 0,00")
+who            User         @relation("Responsible", fields: [whoId], references: [id])
   leaderId       String
   leader         User         @relation("Leader", fields: [leaderId], references: [id])
   teamId         String?
@@ -228,14 +239,27 @@ model SystemConfig {
 }
 
 model Routine {
-  id            String        @id @default(cuid())
-  title         String
-  frequency     Frequency     @default(DAILY)
-  responsibleId String
-  responsible   User          @relation(fields: [responsibleId], references: [id])
-  items         ChecklistItem[]
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title           String
+  frequency       Frequency @default(DAILY)
+  responsibleId   String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  telegran_id     String?
+  lastExecutionAt DateTime? @db.Timestamptz(6)
+  createdBy       String?
+  updatedBy       String?
+  tags            String[]
+  priority        String?   @default("MEDIUM")
+  nextExecutionAt DateTime? @db.Timestamptz(6)
+  lastNotifiedAt  DateTime? @db.Timestamptz(6)
+  description     String?
+  responsible     String?
+  interval        Int?      @default(1)
+  status          String?   @default("ACTIVE")
+  organizationId  String?
+  setor           String?
+  responsibleUser User      @relation(fields: [responsibleId], references: [id])
 }
 
 model ChecklistItem {
@@ -257,6 +281,7 @@ model KPI {
   date      DateTime @default(now())
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+organizationId String?
 }
 
 model Achievement {
@@ -281,26 +306,72 @@ model Conversation {
   updatedAt      DateTime @updatedAt
 }
 model Event {
-  id             String               @id @default(cuid())
-  title          String
-  status         String               @default("ACTIVE")
-  organizationId String?
-  organization   Organization?        @relation(fields: [organizationId], references: [id])
-  actionPlans    ActionPlan[]
-  participations EventParticipation[]
-  createdAt      DateTime             @default(now())
-  updatedAt      DateTime             @updatedAt
+  id                            String               @id @default(dbgenerated("gen_random_uuid()"))
+  title                         String
+  description                   String?
+  status                        String               @default("PENDING")
+  isPublic                      Boolean              @default(true)
+  area                          area?
+  organizationId                String
+  creatorId                     String
+  approvedById                  String?
+  templateId                    String?
+  template                      EventTemplate?       @relation(fields: [templateId], references: [id])
+  responses                     EventResponse[]
+  createdAt                     DateTime             @default(now())
+  updatedAt                     DateTime             @updatedAt
+  actionPlans                   ActionPlan[]
+  User_Event_approvedByIdToUser User?                @relation("Event_approvedByIdToUser", fields: [approvedById], references: [id])
+  User_Event_creatorIdToUser    User                 @relation("Event_creatorIdToUser", fields: [creatorId], references: [id])
+  organization                  Organization         @relation(fields: [organizationId], references: [id])
+  participations                EventParticipation[]
 }
+
 
 model EventParticipation {
   id              String   @id @default(cuid())
   eventId         String
   userId          String
   currentActionId String?
+joinedAt        DateTime @default(now())
   event           Event    @relation(fields: [eventId], references: [id])
   user            User     @relation(fields: [userId], references: [id])
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
   @@unique([eventId, userId])
+}
+model EventTemplate {
+  id             String        @id @default(dbgenerated("gen_random_uuid()"))
+  name           String
+  description    String?
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id])
+  steps          EventStep[]
+  events         Event[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+model EventStep {
+  id              String        @id @default(dbgenerated("gen_random_uuid()"))
+  templateId      String
+  template        EventTemplate @relation(fields: [templateId], references: [id])
+  question        String
+  type            String        @default("TEXT") // TEXT, SELECT
+  options         String[]
+  order           Int           @default(0)
+  responses       EventResponse[]
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+}
+
+model EventResponse {
+  id              String        @id @default(dbgenerated("gen_random_uuid()"))
+  eventId         String
+  event           Event         @relation(fields: [eventId], references: [id])
+  stepId          String
+  step            EventStep     @relation(fields: [stepId], references: [id])
+  value           String
+  createdAt       DateTime      @default(now())
 }
