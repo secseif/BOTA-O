@@ -54,7 +54,19 @@ export async function submitMissionResponses(eventId: string, responses: { stepI
       if (step) {
         // If it's a "SELECT" and the user answered, or if it's "TEXT" and not empty
         if (userRes.value && userRes.value.trim() !== '') {
-          totalPoints += (step.points || 0)
+          if (step.type === 'SELECT' && step.optionPoints && (step.optionPoints as number[]).length > 0) {
+            const stepOptions = step.options as string[];
+            const stepOptionPoints = step.optionPoints as number[];
+            const optionIndex = stepOptions.indexOf(userRes.value);
+            
+            if (optionIndex !== -1 && stepOptionPoints[optionIndex] !== undefined) {
+              totalPoints += stepOptionPoints[optionIndex];
+            } else {
+              totalPoints += (step.points || 0);
+            }
+          } else {
+            totalPoints += (step.points || 0);
+          }
         }
       }
     })
