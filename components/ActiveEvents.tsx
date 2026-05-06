@@ -1,16 +1,20 @@
 'use client';
 
-import { Trophy, Users, Clock, ChevronRight, CheckCircle2 } from 'lucide-react';
+import { Trophy, Users, Clock, ChevronRight, CheckCircle2, Play } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion } from 'motion/react';
 import Image from 'next/image';
+import { useState } from 'react';
+import { MissionSubmissionModal } from '@/components/MissionSubmissionModal';
 
 interface ActiveEventsProps {
   events: any[];
+  onRefresh?: () => void;
 }
 
+export function ActiveEvents({ events, onRefresh }: ActiveEventsProps) {
+  const [selectedEvent, setSelectedEvent] = useState<any>(null);
 
-export function ActiveEvents({ events }: ActiveEventsProps) {
   if (!events || events.length === 0) {
     return (
       <div className="bg-surface-container-low rounded-2xl p-8 border border-white/5 text-center">
@@ -120,13 +124,29 @@ export function ActiveEvents({ events }: ActiveEventsProps) {
                 )}
               </div>
 
-              <button className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-primary hover:text-primary-container transition-colors">
-                Detalhes <ChevronRight className="w-3 h-3" />
+              <button 
+                onClick={() => setSelectedEvent(event)}
+                className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-primary hover:text-primary-container transition-colors"
+              >
+                {event.templateId ? (
+                  <>Missions <Play className="w-3 h-3" /></>
+                ) : (
+                  <>Detalhes <ChevronRight className="w-3 h-3" /></>
+                )}
               </button>
             </div>
           </motion.div>
         );
       })}
+
+      {selectedEvent && (
+        <MissionSubmissionModal
+          isOpen={!!selectedEvent}
+          onClose={() => setSelectedEvent(null)}
+          event={selectedEvent}
+          onSuccess={() => onRefresh?.()}
+        />
+      )}
     </div>
   );
 }
