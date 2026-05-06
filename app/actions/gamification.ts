@@ -15,6 +15,7 @@ async function getCurrentUser() {
   return null
 }
 
+
 export async function submitMissionResponses(eventId: string, responses: { stepId: string, value: string }[]) {
   const userSession = await getCurrentUser()
   if (!userSession) throw new Error('Não autorizado')
