@@ -195,7 +195,9 @@ export async function createTemplate(data: { name: string, description?: string,
             type: step.type || 'TEXT',
             options: step.options || [],
             order: index,
-            required: true
+            required: true,
+            points: Number(step.points) || 0,
+            category: step.category || 'INDIVIDUAL'
           }))
         }
       }
