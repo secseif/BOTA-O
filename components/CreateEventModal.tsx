@@ -15,8 +15,7 @@ interface CreateEventModalProps {
 
 type Tab = 'basic' | 'assignments' | 'plans';
 
-
-export function CreateEventModal({ isOpen, onClose, onSuccess }: CreateEventModalProps) {
+export function CreateEventModal({ isOpen, onClose, onSuccess, editingEvent }: CreateEventModalProps) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<Tab>('basic');
@@ -107,7 +106,7 @@ export function CreateEventModal({ isOpen, onClose, onSuccess }: CreateEventModa
   );
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Novo Evento Estratégico">
+    <Modal isOpen={isOpen} onClose={onClose} title={editingEvent ? `Editar: ${editingEvent.title}` : "Novo Evento Estratégico"}>
       <div className="flex border-b border-white/5 mb-6">
         <TabButton id="basic" label="Geral" icon={Info} />
         <TabButton id="assignments" label="Atribuições" icon={Users} />
@@ -364,8 +363,10 @@ export function CreateEventModal({ isOpen, onClose, onSuccess }: CreateEventModa
             {isPending ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                Criando...
+                Processando...
               </>
+            ) : editingEvent ? (
+              'Salvar Alterações'
             ) : (
               'Finalizar Evento'
             )}
