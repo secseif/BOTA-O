@@ -242,6 +242,102 @@ export async function createTemplate(data: { name: string, description?: string,
   }
 }
 
+export async function updateTemplate(id: string, data: { name: string, description?: string, steps: any[] }) {
+  const userSession = await getCurrentUser()
+  if (!userSession) throw new Error('Não autorizado')
+
+  try {
+    // 1. Delete old steps
+    await prisma.eventStep.deleteMany({ where: { templateId: id } })
+
+    // 2. Update template and recreate steps
+    const template = await prisma.eventTemplate.update({
+      where: { id },
+      data: {
+        name: data.name,
+        description: data.description,
+        steps: {
+          create: data.steps.map((step, index) => ({
+            question: step.question,
+            type: step.type || 'TEXT',
+            options: step.options || [],
+            optionPoints: step.optionPoints || [],
+            order: index,
+            required: step.required ?? true,
+            points: Number(step.points) || 0,
+            category: step.category || 'INDIVIDUAL',
+            triggerValue: step.triggerValue || null
+          }))
+        }
+      },
+      include: { steps: { orderBy: { order: 'asc' } } }
+    })
+
+    // Resolve parentStepIds
+    const stepsWithLogic = data.steps
+      .map((s, i) => ({ ...s, index: i }))
+      .filter(s => s.parentStepIndex !== undefined && s.parentStepIndex !== null)
+
+    if (stepsWithLogic.length > 0) {
+      for (const s of stepsWithLogic) {
+        const parentStep = template.steps[s.parentStepIndex!]
+        const currentStep = template.steps[s.index]
+        if (parentStep && currentStep) {
+          await prisma.eventStep.update({
+            where: { id: currentStep.id },
+            data: { parentStepId: parentStep.id }
+          })
+        }
+      }
+    }
+
+    return { success: true, template }
+  } catch (error) {
+    console.error('Error updating template:', error)
+    return { error: 'Falha ao atualizar template' }
+  }
+}
+
+export async function updateEvent(id: string, data: any) {
+  const userSession = await getCurrentUser()
+  if (!userSession) throw new Error('Não autorizado')
+
+  try {
+    const event = await prisma.event.update({
+      where: { id },
+      data: {
+        title: data.title,
+        description: data.description,
+        isPublic: data.isPublic,
+        area: data.area,
+        templateId: data.templateId,
+        startDate: data.startDate ? new Date(data.startDate) : null,
+        endDate: data.endDate ? new Date(data.endDate) : null,
+        location: data.location,
+        assignedTeamIds: data.assignedTeamIds,
+        assignedUserIds: data.assignedUserIds
+      }
+    })
+
+    if (data.actionPlanIds) {
+      // Unlink current and link new
+      await prisma.actionPlan.updateMany({
+        where: { eventId: id },
+        data: { eventId: null }
+      })
+      await prisma.actionPlan.updateMany({
+        where: { id: { in: data.actionPlanIds } },
+        data: { eventId: id }
+      })
+    }
+
+    return { success: true, event }
+  } catch (error) {
+    console.error('Error updating event:', error)
+    return { error: 'Falha ao atualizar evento' }
+  }
+}
+
 export async function deleteTemplate(id: string) {
   const userSession = await getCurrentUser()
   if (!userSession) throw new Error('Não autorizado')
