@@ -14,7 +14,6 @@ interface MissionSubmissionModalProps {
   onSuccess: () => void;
 }
 
-
 export function MissionSubmissionModal({ isOpen, onClose, event, onSuccess }: MissionSubmissionModalProps) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -101,11 +100,15 @@ export function MissionSubmissionModal({ isOpen, onClose, event, onSuccess }: Mi
           </div>
           <div>
             <h3 className="text-3xl font-black text-white italic uppercase tracking-tighter">Parabéns!</h3>
-            <p className="text-white/60 font-bold uppercase tracking-widest text-[10px] mt-2">Você concluiu as tarefas do evento</p>
+            <p className="text-white/60 font-bold uppercase tracking-widest text-[10px] mt-2">Missão Concluída & Plano Gerado</p>
           </div>
           <div className="bg-white/5 border border-yellow-500/20 rounded-3xl p-6 py-8 inline-block min-w-[200px]">
             <p className="text-[10px] font-black text-yellow-500 uppercase tracking-[0.2em] mb-1">Pontos Ganhos</p>
             <p className="text-5xl font-black text-white tracking-tighter">+{successPoints}</p>
+          </div>
+          <div className="bg-blue-500/10 border border-blue-500/20 rounded-2xl p-4 max-w-sm mx-auto">
+            <p className="text-[10px] font-black text-blue-400 uppercase tracking-widest">Ação 5W1H Criada</p>
+            <p className="text-white/40 text-[9px] mt-1 uppercase">Verifique o menu &apos;Planos&apos; para acompanhar o progresso desta tarefa.</p>
           </div>
         </div>
       </Modal>
@@ -252,11 +255,11 @@ export function MissionSubmissionModal({ isOpen, onClose, event, onSuccess }: Mi
             {isPending ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                Processando...
+                Gerando Ação 5W1H...
               </>
             ) : (
               <>
-                {currentStepIdx === totalSteps - 1 ? 'Concluir Missão' : 'Próxima Etapa'}
+                {currentStepIdx === totalSteps - 1 ? 'Finalizar & Abrir Chamado' : 'Próxima Etapa'}
                 <ChevronRight className="w-4 h-4" />
               </>
             )}
