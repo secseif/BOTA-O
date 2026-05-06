@@ -100,19 +100,23 @@ export async function submitMissionResponses(eventId: string, responses: { stepI
       const responsesInOrder = event.template.steps
         .sort((a, b) => (a.order || 0) - (b.order || 0))
         .filter(s => responses.find(r => r.stepId === s.id))
-        .map(s => ({ question: s.question.toLowerCase(), value: responses.find(r => r.stepId === s.id)?.value }))
+        .map(s => ({ 
+          question: (s.question || '').toLowerCase(), 
+          value: responses.find(r => r.stepId === s.id)?.value || '' 
+        }))
 
-      let actionWhat = responsesInOrder[0]?.value || 'Nova Ação Gerada por Evento'
+      let actionWhat = responsesInOrder[0]?.value || 'Nova Ação'
       
       if (responsesInOrder.length > 1) {
         const extraDetails = responsesInOrder.slice(1).map(r => {
           if (r.question.includes('desenho')) return `no desenho ${r.value}`;
           if (r.question.includes('linha')) return `na linha ${r.value}`;
           if (r.question.includes('onde')) return `em ${r.value}`;
+          if (r.question.includes('qual')) return `(${r.value})`;
           return r.value;
         }).join(' ');
         
-        actionWhat = `${actionWhat} ${extraDetails}`.trim();
+        actionWhat = `${actionWhat} ${extraDetails}`.replace(/\s+/g, ' ').trim();
       }
 
       // Generate a unique code
@@ -132,7 +136,7 @@ export async function submitMissionResponses(eventId: string, responses: { stepI
           where: event.location || 'Local do Evento',
           whoId: userSession.id,
           how: `Seguir diretrizes do evento de gamificação. ${event.description || ''}`,
-          risk: event.title, // As requested: "embaixo do nome risco das ações ficaria o nome do evento"
+          risk: event.title, // Requested: Event name appears under the action's risk
           status: 'ABERTA',
           priority: 'media',
           difficulty: 'media',
