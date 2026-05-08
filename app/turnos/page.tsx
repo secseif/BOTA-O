@@ -75,17 +75,17 @@ function OrganogramNode({ member, onRemove, isCompact }: OrganogramNodeProps) {
   
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.98 }}
+      initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
       className={cn(
-        "relative flex border transition-all duration-200 group",
-        "bg-surface-container-high border-outline/10 rounded-xl",
-        isCompact ? "p-2 min-w-[140px]" : "p-4 min-w-[280px]"
+        "relative flex border rounded-2xl transition-all duration-300 group shadow-2xl",
+        "bg-[#1a1c20] border-white/5 z-10",
+        isCompact ? "p-1.5 min-w-[130px]" : "p-4 min-w-[260px]"
       )}
     >
       <div className={cn(
-        "absolute -top-2.5 left-3 px-2 py-0.5 rounded-full text-[9px] font-bold text-on-surface uppercase tracking-wider border border-outline/20 flex items-center gap-2 shadow-sm",
-        "bg-surface-container-highest"
+        "absolute -top-2.5 left-4 px-3 py-1 rounded-full text-[8px] font-black text-white uppercase tracking-widest shadow-lg border border-white/10 flex items-center gap-2",
+        "bg-zinc-800"
       )}>
         {rankKey}
       </div>
@@ -93,49 +93,49 @@ function OrganogramNode({ member, onRemove, isCompact }: OrganogramNodeProps) {
       {!isCompact && onRemove && (
         <button
           onClick={(e) => { e.stopPropagation(); onRemove(member.id); }}
-          className="absolute -top-2 -right-2 w-6 h-6 bg-error hover:bg-error/90 text-on-error rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all shadow-md z-10"
+          className="absolute -bottom-2 -right-2 w-7 h-7 bg-red-500/20 hover:bg-red-500 text-red-500 hover:text-white border border-red-500/30 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all shadow-lg z-10"
         >
-          <X className="w-3.5 h-3.5" />
+          <X className="w-4 h-4" />
         </button>
       )}
       
       <div className={cn(
-        "flex-shrink-0 rounded-lg overflow-hidden bg-surface border border-outline/10",
-        isCompact ? "w-8 h-8" : "w-14 h-14"
+        "flex-shrink-0 rounded-xl overflow-hidden bg-zinc-900 border border-white/5",
+        isCompact ? "w-10 h-10" : "w-16 h-16"
       )}>
         {member.image && member.image.length > 0 ? (
           <Image 
             src={member.image} 
             alt={member.name || ''} 
-            width={56} 
-            height={56} 
+            width={64} 
+            height={64} 
             className="object-cover w-full h-full"
             referrerPolicy="no-referrer"
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center bg-primary/10 text-primary font-bold text-base">
+          <div className="w-full h-full flex items-center justify-center bg-blue-600/20 text-blue-500 font-black text-lg">
             {member.name?.charAt(0) || '?'}
           </div>
         )}
       </div>
 
-      <div className="ml-3 flex flex-col justify-center overflow-hidden">
+      <div className="ml-4 flex flex-col justify-center overflow-hidden">
         <div className={cn(
-          "font-semibold text-on-surface truncate",
+          "font-bold text-white truncate",
           isCompact ? "text-[11px]" : "text-sm"
         )}>
           {member.name || 'Sem Nome'}
         </div>
         {!isCompact && (
           <>
-            <div className="text-[10px] text-on-surface-variant font-medium uppercase tracking-tight truncate">
+            <div className="text-[10px] text-white/40 font-bold uppercase tracking-tight truncate mt-0.5">
               {member.role || 'Sem Cargo'}
             </div>
             {member.admissionDate && (
               <div className="flex items-center gap-1.5 mt-2">
-                <ShieldCheck className="w-3 h-3 text-primary" />
-                <span className="text-[10px] text-on-surface-variant font-medium">
-                  {(() => {
+                <ShieldCheck className="w-3 h-3 text-blue-500" />
+                <span className="text-[9px] text-blue-500/80 font-black uppercase tracking-tighter">
+                  Admissão: {(() => {
                     const time = parseAdmissionDate(member.admissionDate);
                     return time === null ? 'N/D' : new Date(time).toLocaleDateString('pt-BR');
                   })()}
@@ -312,59 +312,52 @@ export default function TurnosPage() {
 
   return (
     <MainLayout>
-      <div className="space-y-10 pb-12 px-4 sm:px-6">
-        <header className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 border-b border-outline/10 pb-8">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-primary font-bold text-[10px] uppercase tracking-[0.2em] bg-primary/10 px-2 py-0.5 rounded">SaaS Ops</span>
-            </div>
-            <h1 className="text-3xl sm:text-4xl font-semibold text-on-surface tracking-tight">
-              Escalas de Turnos
+      <div className="space-y-8 pb-12">
+        <header className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+          <div>
+            <h1 className="text-4xl font-black text-white tracking-tighter uppercase italic">
+              Produção
             </h1>
-            <p className="text-on-surface-variant font-medium text-sm">Gerencie a distribuição da força de trabalho por setores.</p>
+            <p className="text-white/40 font-bold text-xs uppercase tracking-[0.2em] mt-1">Mapeamento de Turnos</p>
           </div>
           
-          <div className="bg-surface-container rounded-xl border border-outline/10 p-1 flex gap-1">
-            <button className="px-4 py-2 bg-primary text-on-primary rounded-lg text-xs font-semibold shadow-sm transition-all hover:bg-primary/90">
-              Produção
-            </button>
-            <button className="px-4 py-2 text-on-surface-variant hover:text-on-surface rounded-lg text-xs font-semibold transition-all">
-              Logística
-            </button>
+          <div className="bg-[#1a1c20] p-1.5 rounded-2xl border border-white/5 flex gap-1">
+            <div className="px-4 py-2 bg-blue-600 rounded-xl">
+              <span className="text-[10px] font-black text-white uppercase tracking-widest">Produção</span>
+            </div>
           </div>
         </header>
 
         <div className="flex flex-col xl:flex-row gap-8">
           <div className="flex-1 space-y-8">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
               {productionShifts.map((shift) => {
                 const { levels, count } = getShiftHierarchy(shift.id, 'produção');
                 return (
                   <motion.div
                     key={shift.id}
                     onClick={() => setExpandedShift(shift.id)}
-                    whileHover={{ y: -4 }}
-                    className="bg-surface-container-low border border-outline/10 rounded-3xl p-6 h-[400px] flex flex-col cursor-pointer group hover:border-primary/40 transition-all relative overflow-hidden"
+                    className="bg-[#0f1115] border border-white/5 rounded-[2.5rem] p-8 h-[420px] flex flex-col cursor-pointer group hover:border-blue-600/40 transition-all relative shadow-2xl"
                   >
-                    <div className="flex items-center justify-between mb-6 relative z-10">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center group-hover:scale-110 transition-transform">
-                          <Clock className="w-5 h-5 text-primary" />
+                    <div className="flex items-center justify-between mb-8">
+                      <div className="flex items-center gap-4">
+                        <div className="w-10 h-10 bg-blue-600/10 rounded-xl flex items-center justify-center">
+                          <Clock className="w-5 h-5 text-blue-500" />
                         </div>
-                        <h3 className="text-lg font-bold text-on-surface">{shift.title}</h3>
+                        <h3 className="text-xl font-black text-white uppercase tracking-tight">{shift.title}</h3>
                       </div>
                       <div className="flex items-center gap-3">
-                        <span className="text-[10px] font-bold text-primary bg-primary/10 px-2.5 py-1 rounded-full uppercase tracking-wider">
-                          {count} Membros
+                        <span className="text-[10px] font-black text-blue-500 bg-blue-600/10 px-3 py-1.5 rounded-full uppercase tracking-widest">
+                          {count} Integrantes
                         </span>
-                        <Maximize2 className="w-4 h-4 text-outline group-hover:text-primary transition-colors" />
+                        <Maximize2 className="w-5 h-5 text-white/20 group-hover:text-blue-500 transition-colors" />
                       </div>
                     </div>
 
-                    <div className="flex-1 flex flex-col items-center justify-start gap-4 scale-[0.65] origin-top pt-8 pointer-events-none opacity-80 group-hover:opacity-100 transition-opacity">
+                    <div className="flex-1 flex flex-col items-center justify-start gap-8 scale-[0.6] origin-top pt-16 pointer-events-none">
                       {levels.map((level) => (
                         <div key={level.rank} className="flex flex-col items-center w-full">
-                          <div className="flex flex-wrap justify-center gap-3">
+                          <div className="flex flex-wrap justify-center gap-4">
                             {level.members.map((m) => (
                               <OrganogramNode 
                                 key={m.id} 
@@ -375,16 +368,7 @@ export default function TurnosPage() {
                           </div>
                         </div>
                       ))}
-                      {count === 0 && (
-                        <div className="mt-20 flex flex-col items-center gap-2 opacity-30">
-                          <Users className="w-12 h-12" />
-                          <span className="text-xs font-bold uppercase tracking-widest text-on-surface">Vazio</span>
-                        </div>
-                      )}
                     </div>
-                    
-                    {/* Subtle background glow on hover */}
-                    <div className="absolute -bottom-24 -right-24 w-48 h-48 bg-primary/5 blur-[60px] rounded-full group-hover:bg-primary/10 transition-all duration-500" />
                   </motion.div>
                 );
               })}
@@ -392,240 +376,201 @@ export default function TurnosPage() {
           </div>
 
           <div className="w-full xl:w-96 space-y-6">
-            <div className="bg-surface-container-low border border-outline/10 rounded-3xl p-6 shadow-sm overflow-hidden relative">
-              <div className="flex items-center gap-3 mb-6 relative z-10">
-                <div className="w-8 h-8 bg-tertiary/10 rounded-lg flex items-center justify-center">
-                  <Award className="w-4 h-4 text-tertiary" />
+            <div className="bg-[#1a1c20] border border-white/5 rounded-[2.5rem] p-6 shadow-2xl">
+              <div className="flex items-center gap-3 mb-6">
+                <div className="w-8 h-8 bg-purple-600/10 rounded-lg flex items-center justify-center">
+                  <ShieldCheck className="w-4 h-4 text-purple-500" />
                 </div>
-                <h2 className="text-base font-bold text-on-surface uppercase tracking-tight">
-                  Suporte <span className="text-tertiary">Laboratório</span>
+                <h2 className="text-lg font-black text-white uppercase tracking-tight italic">
+                  Turnos <span className="text-purple-500">Laboratório</span>
                 </h2>
               </div>
               
-              <div className="space-y-4 relative z-10">
+              <div className="space-y-4">
                 {labShifts.map((shift) => {
                   const { levels, count } = getShiftHierarchy(shift.id, 'laboratório');
                   return (
                     <motion.div
                       key={shift.id}
                       onClick={() => setExpandedShift(shift.id)}
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
-                      className="bg-surface-container border border-outline/5 rounded-2xl p-4 cursor-pointer hover:border-tertiary/30 transition-all group"
+                      className="bg-black/40 border border-white/5 rounded-2xl p-4 cursor-pointer hover:border-purple-600/40 transition-all group"
                     >
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="text-xs font-semibold text-on-surface-variant uppercase tracking-wider">{shift.title}</span>
-                        <span className="text-[9px] font-bold text-tertiary bg-tertiary/10 px-2 py-0.5 rounded-full uppercase">
-                          {count} Ativos
+                      <div className="flex items-center justify-between mb-4">
+                        <span className="text-xs font-black text-white uppercase tracking-widest">{shift.title}</span>
+                        <span className="text-[9px] font-black text-purple-500 bg-purple-600/10 px-2 py-1 rounded-full uppercase">
+                          {count} Membros
                         </span>
                       </div>
                       
                       <div className="flex -space-x-2 overflow-hidden">
                         {levels.flatMap(l => l.members).slice(0, 5).map(m => (
-                          <div key={m.id} className="w-7 h-7 rounded-lg bg-surface-container-high border border-surface-container-low flex items-center justify-center text-[10px] font-bold text-tertiary overflow-hidden ring-2 ring-surface-container-low">
+                          <div key={m.id} className="w-8 h-8 rounded-lg bg-zinc-800 border-2 border-[#1a1c20] flex items-center justify-center text-[10px] font-black text-purple-500 overflow-hidden">
                             {m.image ? (
-                              <Image src={m.image} alt="" width={28} height={28} className="object-cover" referrerPolicy="no-referrer" />
+                              <Image src={m.image} alt="" width={32} height={32} className="object-cover" referrerPolicy="no-referrer" />
                             ) : (
                               m.name?.charAt(0)
                             )}
                           </div>
                         ))}
                         {count > 5 && (
-                          <div className="w-7 h-7 rounded-lg bg-surface-container-high border border-surface-container-low flex items-center justify-center text-[8px] font-bold text-on-surface-variant ring-2 ring-surface-container-low">
-                            +{count - 5}
+                          <div className="w-8 h-8 rounded-lg bg-zinc-800 border-2 border-[#1a1c20] flex items-center justify-center text-[8px] font-black text-white/40">
+                            +{count - 4}
                           </div>
                         )}
                         {count === 0 && (
-                          <span className="text-[10px] text-on-surface-variant/40 font-medium uppercase tracking-widest pl-1">A definir</span>
+                          <span className="text-[10px] text-white/20 font-bold uppercase tracking-widest">Vazio</span>
                         )}
                       </div>
                     </motion.div>
                   );
                 })}
               </div>
-              
-              <div className="absolute -top-12 -right-12 w-32 h-32 bg-tertiary/5 blur-3xl rounded-full" />
             </div>
-            
-            <div className="bg-surface-container-low border border-outline/10 p-5 rounded-2xl">
-              <p className="text-[10px] text-on-surface-variant font-medium leading-relaxed">
-                As escalas são sincronizadas automaticamente. Alterações impactam em tempo real os dashboards operacionais.
+
+            <div className="bg-blue-600/5 border border-blue-600/10 rounded-[2.5rem] p-8">
+              <p className="text-[10px] text-blue-500/60 font-black uppercase tracking-[0.2em] leading-relaxed">
+                As escalas são filtradas automaticamente por setor. Membros de produção não aparecem no laboratório e vice-versa.
               </p>
             </div>
           </div>
         </div>
       </div>
 
-      <AnimatePresence mode="wait">
+      <AnimatePresence>
         {expandedShift && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setExpandedShift(null)}
-              className="absolute inset-0 bg-background/80 backdrop-blur-sm"
-            />
-            
-            <motion.div
-              key={`modal-${expandedShift}`}
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-6xl h-[90vh] bg-surface-container rounded-[2rem] shadow-2xl border border-outline/10 flex flex-col overflow-hidden"
-            >
-              <div className="flex items-center justify-between p-6 bg-surface-container-high border-b border-outline/10">
-                <div className="flex items-center gap-6">
-                  <button 
-                    onClick={() => setExpandedShift(null)}
-                    className="p-2.5 bg-surface-container hover:bg-surface-container-highest rounded-xl text-on-surface-variant transition-all border border-outline/10"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
-                  <div>
-                    <div className="flex items-center gap-2 mb-0.5">
-                      <Clock className="w-3.5 h-3.5 text-primary" />
-                      <span className="text-[10px] font-bold text-primary uppercase tracking-[0.2em]">Escala Detalhada</span>
-                    </div>
-                    <h2 className="text-2xl font-bold text-on-surface">
-                      {getShiftTitle(expandedShift)}
-                    </h2>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-4">
-                  <div className="text-right mr-2 hidden sm:block">
-                    <p className="text-[10px] font-bold text-on-surface-variant uppercase tracking-widest">Capacidade Atual</p>
-                    <p className="text-sm font-bold text-on-surface">
-                      {getShiftHierarchy(expandedShift, expandedShift.startsWith('LAB_') ? 'laboratório' : 'produção').count} Membros
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => setIsAddingMember(true)}
-                    className="bg-primary hover:bg-primary/90 text-on-primary px-6 py-3 rounded-xl font-bold uppercase tracking-widest text-[11px] flex items-center gap-2.5 shadow-lg shadow-primary/20 transition-all active:scale-95"
-                  >
-                    <UserPlus className="w-4 h-4" />
-                    Gerenciar Equipe
-                  </button>
+          <motion.div
+            key={`modal-${expandedShift}`}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 20 }}
+            className="fixed inset-0 z-[100] bg-[#0f1115] flex flex-col p-8 overflow-hidden"
+          >
+            <div className="flex items-center justify-between mb-12 bg-[#1a1c20] p-8 rounded-[2.5rem] border border-white/5 shadow-2xl">
+              <div className="flex items-center gap-8">
+                <button 
+                  onClick={() => setExpandedShift(null)}
+                  className="p-4 bg-white/5 hover:bg-white/10 rounded-2xl text-white transition-all border border-white/5"
+                >
+                  <X className="w-6 h-6" />
+                </button>
+                <div>
+                  <h2 className="text-4xl font-black text-white uppercase italic tracking-tighter">
+                    {getShiftTitle(expandedShift)}
+                  </h2>
+                  <p className="text-blue-500 font-black text-xs uppercase tracking-[0.3em] mt-1">Estrutura de Raízes Operacionais</p>
                 </div>
               </div>
 
-              <div className="flex-1 overflow-auto custom-scrollbar bg-surface/30 p-12">
-                <div className="min-w-max mx-auto flex flex-col items-center gap-20 relative pt-10">
-                  {getShiftHierarchy(expandedShift, expandedShift.startsWith('LAB_') ? 'laboratório' : 'produção').levels.map((level, idx, allLevels) => (
-                    <div key={level.rank} className="flex flex-col items-center relative w-full">
-                      {/* Hierarchical Connecting Lines */}
-                      {idx < allLevels.length - 1 && (
-                        <div className="absolute top-full left-1/2 w-px h-20 bg-gradient-to-b from-outline/20 to-transparent -translate-x-1/2" />
-                      )}
-                      
-                      <div className="flex flex-wrap justify-center gap-10">
-                        {level.members.map((m) => (
-                          <div key={m.id} className="relative flex flex-col items-center">
-                            {idx > 0 && (
-                              <div className="absolute -top-20 w-px h-20 bg-outline/10" />
-                            )}
-                            
-                            <OrganogramNode 
-                              member={m} 
-                              onRemove={handleRemoveMember}
-                            />
-                          </div>
-                        ))}
-                      </div>
+              <button
+                onClick={() => setIsAddingMember(true)}
+                className="bg-blue-600 hover:bg-blue-500 text-white px-8 py-4 rounded-2xl font-black uppercase tracking-widest text-xs flex items-center gap-3 shadow-xl shadow-blue-600/20 transition-all active:scale-95"
+              >
+                <UserPlus className="w-5 h-5" />
+                Incluir no Turno
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-auto custom-scrollbar flex flex-col items-center p-20 bg-black/20 rounded-[4rem] border border-white/5 shadow-inner">
+              <div className="min-w-max flex flex-col items-center gap-24 relative">
+                {getShiftHierarchy(expandedShift, expandedShift.startsWith('LAB_') ? 'laboratório' : 'produção').levels.map((level, idx, allLevels) => (
+                  <div key={level.rank} className="flex flex-col items-center relative w-full">
+                    {idx < allLevels.length - 1 && (
+                      <div className="absolute top-full left-1/2 w-px h-24 bg-gradient-to-b from-blue-600/50 to-transparent -translate-x-1/2" />
+                    )}
+                    
+                    {level.members.length > 1 && (
+                      <div className="absolute top-1/2 left-0 right-0 h-px bg-white/5 -z-10" />
+                    )}
+
+                    <div className="flex flex-wrap justify-center gap-16">
+                      {level.members.map((m) => (
+                        <div key={m.id} className="relative flex flex-col items-center">
+                          {idx > 0 && (
+                            <div className="absolute -top-24 w-px h-24 bg-white/10" />
+                          )}
+                          
+                          <OrganogramNode 
+                            member={m} 
+                            onRemove={handleRemoveMember}
+                          />
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                  
-                  {getShiftHierarchy(expandedShift, expandedShift.startsWith('LAB_') ? 'laboratório' : 'produção').count === 0 && (
-                    <div className="flex flex-col items-center gap-4 py-32 opacity-20">
-                      <Users className="w-20 h-20" />
-                      <p className="text-lg font-bold uppercase tracking-widest">Nenhum membro escalado</p>
-                    </div>
-                  )}
-                </div>
+                  </div>
+                ))}
               </div>
-            </motion.div>
-          </div>
+            </div>
+          </motion.div>
         )}
       </AnimatePresence>
 
       <AnimatePresence>
         {isAddingMember && (
-          <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
             <motion.div 
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setIsAddingMember(false)}
-              className="absolute inset-0 bg-background/90 backdrop-blur-md"
-            />
-            <motion.div 
-              initial={{ opacity: 0, scale: 0.95 }}
+              initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="relative bg-surface-container-high border border-outline/10 rounded-3xl p-8 w-full max-w-xl shadow-2xl flex flex-col max-h-[80vh]"
+              className="bg-[#1a1c20] border border-white/10 rounded-[3rem] p-10 w-full max-w-2xl shadow-2xl flex flex-col max-h-[85vh]"
             >
               <div className="flex items-center justify-between mb-8">
-                <div className="space-y-1">
-                  <h3 className="text-xl font-bold text-on-surface">Escalar no {getShiftTitle(expandedShift || '')}</h3>
-                  <p className="text-on-surface-variant text-xs font-medium">Selecione colaboradores disponíveis para este turno.</p>
-                </div>
-                <button onClick={() => setIsAddingMember(false)} className="p-2 text-on-surface-variant hover:text-on-surface transition-colors bg-surface-container rounded-lg">
-                  <X className="w-5 h-5" />
+                <h3 className="text-2xl font-black text-white uppercase tracking-tight">Escalar Colaborador</h3>
+                <button onClick={() => setIsAddingMember(false)} className="text-white/20 hover:text-white transition-colors">
+                  <X className="w-7 h-7" />
                 </button>
               </div>
 
-              <div className="relative mb-6">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant/40 w-4 h-4" />
+              <div className="relative mb-8">
+                <Search className="absolute left-5 top-1/2 -translate-y-1/2 text-white/20 w-6 h-6" />
                 <input 
                   type="text" 
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Filtrar por nome ou cargo..."
-                  className="w-full bg-surface-container border border-outline/10 rounded-xl py-4 pl-12 pr-4 text-on-surface text-sm outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/20 transition-all font-medium"
+                  placeholder="Buscar por nome ou cargo..."
+                  className="w-full bg-black/40 border border-white/5 rounded-2xl py-5 pl-14 pr-6 text-white outline-none focus:border-blue-600 transition-all font-medium"
                 />
               </div>
 
-              <div className="flex-1 overflow-y-auto space-y-2 pr-2 custom-scrollbar">
+              <div className="flex-1 overflow-y-auto space-y-3 pr-3 custom-scrollbar">
                 {availableMembers.length === 0 ? (
-                  <div className="text-center py-16 opacity-30">
-                    <Users className="w-12 h-12 mx-auto mb-4" />
-                    <p className="font-bold uppercase tracking-widest text-[10px]">Busca sem resultados</p>
+                  <div className="text-center py-20">
+                    <Users className="w-16 h-16 text-white/5 mx-auto mb-4" />
+                    <p className="text-white/20 font-bold uppercase tracking-widest text-xs">Nenhum colaborador disponível</p>
                   </div>
                 ) : (
                   availableMembers.map(member => (
-                    <motion.div 
+                    <div 
                       key={member.id}
                       onClick={() => handleAddMember(member)}
-                      whileHover={{ x: 4 }}
-                      className="flex items-center justify-between p-4 bg-surface-container border border-outline/5 hover:border-primary/30 rounded-xl cursor-pointer transition-all group"
+                      className="flex items-center justify-between p-5 bg-white/5 hover:bg-blue-600/10 border border-white/5 hover:border-blue-600/30 rounded-2xl cursor-pointer transition-all group"
                     >
-                      <div className="flex items-center gap-4">
-                        <div className="w-10 h-10 rounded-lg bg-surface border border-outline/10 flex items-center justify-center text-primary font-bold overflow-hidden ring-primary/10 group-hover:ring-2">
+                      <div className="flex items-center gap-5">
+                        <div className="w-12 h-12 rounded-xl bg-blue-600/20 flex items-center justify-center text-blue-500 font-black text-xl overflow-hidden">
                           {member.image ? (
-                            <Image src={member.image} alt="" width={40} height={40} className="object-cover w-full h-full" referrerPolicy="no-referrer" />
+                            <Image src={member.image} alt="" width={48} height={48} className="object-cover w-full h-full" referrerPolicy="no-referrer" />
                           ) : (
                             member.name.charAt(0)
                           )}
                         </div>
                         <div>
-                          <div className="font-semibold text-on-surface text-sm">{member.name}</div>
-                          <div className="text-[10px] text-on-surface-variant uppercase font-bold tracking-wider">{member.role}</div>
-                          {member.shift && (
-                            <div className="flex items-center gap-1.5 text-[9px] font-bold text-orange-400 mt-1 uppercase">
-                              <span className="w-1 h-1 rounded-full bg-orange-400 animate-pulse" />
-                              Atualmente no Turno {member.shift}
+                          <div className="font-bold text-white text-base">{member.name}</div>
+                          <div className="text-[10px] text-white/40 uppercase font-black tracking-widest mt-0.5">{member.role}</div>
+                          {member.shift ? (
+                            <div className="flex items-center gap-2 text-[9px] font-black text-orange-500 bg-orange-500/10 px-2 py-0.5 rounded mt-1 uppercase w-fit">
+                              <Clock className="w-2.5 h-2.5" />
+                              Turno {member.shift} - Trocar?
                             </div>
+                          ) : (
+                            <div className="text-[9px] text-green-500 font-black uppercase tracking-widest mt-1">Disponível</div>
                           )}
                         </div>
                       </div>
                       <div className={cn(
-                        "w-8 h-8 rounded-lg flex items-center justify-center transition-all",
-                        member.shift ? "bg-orange-400/10 text-orange-400 group-hover:bg-orange-400 group-hover:text-white" : "bg-primary/10 text-primary group-hover:bg-primary group-hover:text-white"
+                        "w-10 h-10 rounded-full flex items-center justify-center transition-all",
+                        member.shift ? "bg-orange-500/20 group-hover:bg-orange-500" : "bg-white/5 group-hover:bg-blue-600"
                       )}>
-                        <UserPlus className="w-4 h-4" />
+                        {member.shift ? <Clock className="w-5 h-5 text-orange-500 group-hover:text-white" /> : <UserPlus className="w-5 h-5 text-white/20 group-hover:text-white" />}
                       </div>
-                    </motion.div>
+                    </div>
                   ))
                 )}
               </div>
@@ -635,10 +580,10 @@ export default function TurnosPage() {
       </AnimatePresence>
 
       <style jsx global>{`
-        .custom-scrollbar::-webkit-scrollbar { width: 5px; height: 5px; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
         .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(130, 140, 160, 0.1); border-radius: 10px; }
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(37, 99, 235, 0.3); }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.05); border-radius: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(59, 130, 246, 0.5); }
       `}</style>
     </MainLayout>
   );
