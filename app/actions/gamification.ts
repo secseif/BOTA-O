@@ -74,17 +74,19 @@ export async function submitMissionResponses(eventId: string, responses: { stepI
       }
     })
 
-    // 4. Record the submission/participation completion if not already marked
-    // Here we can simply award points to the user's total points (if we had a direct points field)
-    // Actually, points are usually calculated from events completed.
-    // Let's assume we have a table to track point gains for audit.
-    // For now, I will just return the success and total points.
-    
-    // Check if user is already participating
+    // 4. Record the contribution (Participation stays active until event date ends)
     await prisma.eventParticipation.upsert({
       where: { eventId_userId: { eventId, userId: userSession.id } },
-      update: { completedAt: new Date() },
-      create: { eventId, userId: userSession.id, completedAt: new Date() }
+      update: { 
+        completedAt: new Date(),
+        status: 'IN_PROGRESS' // Keep it in progress so it doesn't look "finished" in the list
+      },
+      create: { 
+        eventId, 
+        userId: userSession.id, 
+        completedAt: new Date(),
+        status: 'IN_PROGRESS'
+      }
     })
 
     // 5. AUTOMATICALLY CREATE AN ACTION PLAN (5W1H)
@@ -96,24 +98,35 @@ export async function submitMissionResponses(eventId: string, responses: { stepI
 
       const organizationId = user?.organizationId || 'cmnenuh3z0000s6at7vf62i7b'
 
-      // Construct a descriptive 'what' for the action plan
+      // Construct a highly descriptive 'what' for the action plan based on user choices
       const responsesInOrder = event.template.steps
         .sort((a, b) => (a.order || 0) - (b.order || 0))
         .filter(s => responses.find(r => r.stepId === s.id))
-        .map(s => ({ 
-          question: (s.question || '').toLowerCase(), 
-          value: responses.find(r => r.stepId === s.id)?.value || '' 
-        }))
+        .map(s => {
+          const userVal = responses.find(r => r.stepId === s.id)?.value || ''
+          return { 
+            question: (s.question || '').toLowerCase(), 
+            value: userVal,
+            isChoice: s.type === 'SELECT'
+          }
+        })
 
-      let actionWhat = responsesInOrder[0]?.value || 'Nova Ação'
+      // If the first response is a choice, use it as the main verb/action
+      let actionWhat = (responsesInOrder[0]?.value || 'Nova Contribuição').toUpperCase()
       
       if (responsesInOrder.length > 1) {
         const extraDetails = responsesInOrder.slice(1).map(r => {
-          if (r.question.includes('desenho')) return `no desenho ${r.value}`;
-          if (r.question.includes('linha')) return `na linha ${r.value}`;
-          if (r.question.includes('onde')) return `em ${r.value}`;
-          if (r.question.includes('qual')) return `(${r.value})`;
-          return r.value;
+          const q = r.question;
+          const v = r.value;
+          if (q.includes('desenho')) return `no desenho ${v}`;
+          if (q.includes('linha')) return `na linha ${v}`;
+          if (q.includes('setor') || q.includes('onde')) return `em ${v}`;
+          if (q.includes('máquina') || q.includes('maquina')) return `na máquina ${v}`;
+          if (q.includes('equipamento')) return `no equipamento ${v}`;
+          if (q.includes('peça') || q.includes('peca')) return `na peça ${v}`;
+          if (q.includes('porque') || q.includes('motivo')) return `devido a ${v}`;
+          if (r.isChoice) return `(${v})`;
+          return v;
         }).join(' ');
         
         actionWhat = `${actionWhat} ${extraDetails}`.replace(/\s+/g, ' ').trim();
