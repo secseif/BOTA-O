@@ -290,7 +290,8 @@ export default function ActionPlansPage() {
 
   const filteredPlans = (plans || []).filter(p => {
     const matchesSearch = (p.what?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
-                         (p.who?.name?.toLowerCase() || '').includes(searchTerm.toLowerCase());
+                         (p.who?.name?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
+                         (p.event?.title?.toLowerCase() || '').includes(searchTerm.toLowerCase());
     
     if (!matchesSearch) return false;
 
@@ -679,6 +680,12 @@ export default function ActionPlansPage() {
                 <Calendar className="w-3.5 h-3.5" />
                 <span>Data de abertura: <span className="text-on-surface font-semibold">{new Date((editingPlan as any).createdAt).toLocaleDateString('pt-BR')} às {new Date((editingPlan as any).createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span></span>
               </div>
+              {editingPlan?.event && (
+                <div className="mt-1 flex items-center gap-2 text-xs text-blue-500 font-bold uppercase tracking-widest bg-blue-500/10 p-2 rounded-lg">
+                  <Trophy className="w-4 h-4" />
+                  <span>Vinculado ao Evento: {editingPlan.event.title}</span>
+                </div>
+              )}
             </div>
           )}
           
