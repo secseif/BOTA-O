@@ -6,7 +6,7 @@ import { MainLayout } from '@/components/MainLayout'
 import { getDashboardStats, getTeamStats, getDashboardActions } from '@/app/actions/stats'
 import { updateActionPlan } from '@/app/actions/plans'
 import { cn } from '@/lib/utils'
-import { LayoutDashboard, CheckCircle2, TrendingUp, Users, Calendar, AlertCircle, Clock } from 'lucide-react'
+import { LayoutDashboard, CheckCircle2, TrendingUp, Users, Calendar, AlertCircle, Clock, Trophy } from 'lucide-react'
 import { FormattedDate } from '@/components/FormattedDate'
 import { usePusher } from '@/hooks/usePusher'
 import Image from 'next/image'
@@ -151,7 +151,22 @@ export default function DashboardPage() {
                               <span className="bg-blue-500 text-[8px] font-black text-white px-1.5 py-0.5 rounded uppercase tracking-widest">Novo</span>
                             )}
                           </div>
-                          <span className="text-[10px] text-white/30 uppercase tracking-wider">{action.category}</span>
+                          <div className="flex flex-col gap-1">
+                            <span className="text-[10px] text-white/30 uppercase tracking-wider">{action.category}</span>
+                            {action.risk && (
+                              <span className="text-[9px] text-white/20 font-medium uppercase tracking-widest">
+                                Risco: {action.risk}
+                              </span>
+                            )}
+                            {action.event && (
+                              <div className="flex items-center gap-1.5 mt-0.5">
+                                <Trophy className="w-2.5 h-2.5 text-blue-500/70" />
+                                <span className="text-[9px] text-blue-500 font-bold uppercase tracking-widest bg-blue-500/10 px-1.5 py-0.5 rounded">
+                                  Evento: {action.event.title}
+                                </span>
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </td>
                       <td className="px-6 py-4">
