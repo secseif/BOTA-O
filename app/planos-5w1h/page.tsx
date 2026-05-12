@@ -893,7 +893,6 @@ export default function ActionPlansPage() {
                 onChange={(e) => setFormData({...formData, how: e.target.value})}
               />
             </div>
-          </div>
 
           <div>
             <label className="block text-sm font-semibold text-white/70 mb-2">Anexar Evidência (Foto/Arquivo)</label>
