@@ -82,7 +82,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                 accept="image/*"
               />
               <div className={cn(
-                "relative w-32 h-32 rounded-3xl overflow-hidden border-4 border-primary/20 bg-surface-container-high shadow-2xl",
+                "relative w-32 h-32 rounded-3xl border-4 border-primary/20 bg-surface-container-high shadow-2xl",
                 isUploading && "opacity-50"
               )}>
                 {profile?.image ? (
