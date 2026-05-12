@@ -70,10 +70,13 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
           <p className="text-white/40 font-bold uppercase tracking-widest text-xs">Carregando informações...</p>
         </div>
       ) : (
-        <div className="space-y-8 py-4">
-          {/* Cabeçalho do Perfil com Foto */}
-          <div className="flex flex-col items-center">
-            <div className="relative group/avatar">
+        <div className="space-y-8 py-2">
+          {/* Cabeçalho do Perfil com Foto - Reestruturado para visibilidade máxima */}
+          <div className="relative flex flex-col items-center pb-2">
+            {/* Fundo decorativo para destaque */}
+            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-24 bg-gradient-to-b from-primary/10 to-transparent rounded-t-3xl -z-10" />
+            
+            <div className="relative group/avatar mt-4">
               <input 
                 type="file" 
                 ref={fileInputRef}
@@ -82,7 +85,8 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                 accept="image/*"
               />
               <div className={cn(
-                "relative w-32 h-32 rounded-3xl border-4 border-primary/20 bg-surface-container-high shadow-2xl",
+                "relative w-32 h-32 rounded-3xl overflow-hidden border-4 border-primary/20 bg-surface-container-high shadow-2xl flex items-center justify-center",
+                "before:absolute before:inset-0 before:bg-gradient-to-br before:from-white/5 before:to-transparent",
                 isUploading && "opacity-50"
               )}>
                 {profile?.image ? (
@@ -90,8 +94,9 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                     src={profile.image} 
                     alt={profile.name || 'Profile'} 
                     fill
-                    className="object-cover"
+                    className="object-cover transition-transform duration-500 group-hover/avatar:scale-110"
                     referrerPolicy="no-referrer"
+                    priority
                   />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center">
