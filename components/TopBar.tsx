@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { Bell, HelpCircle, UserCircle, Search, Menu, LogOut, AlertCircle, Clock, ChevronRight, Loader2 } from 'lucide-react';
+import { Bell, HelpCircle, UserCircle, Search, Menu, LogOut, AlertCircle, Clock, ChevronRight, Loader2, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { logout } from '@/app/actions/auth';
 import { getActionPlans } from '@/app/actions/plans';
@@ -13,9 +13,11 @@ import { FormattedDate } from '@/components/FormattedDate';
 
 interface TopBarProps {
   onMenuClick: () => void;
+  onToggleSidebar?: () => void;
+  isSidebarCollapsed?: boolean;
 }
 
-export function TopBar({ onMenuClick }: TopBarProps) {
+export function TopBar({ onMenuClick, onToggleSidebar, isSidebarCollapsed }: TopBarProps) {
   const { data: session, update } = useSession();
   const [overduePlans, setOverduePlans] = useState<any[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -63,13 +65,23 @@ export function TopBar({ onMenuClick }: TopBarProps) {
   }, []);
 
   return (
-    <header className="fixed top-0 right-0 w-full lg:w-[calc(100%-18rem)] h-16 z-40 bg-surface/70 backdrop-blur-xl border-b border-outline-variant/15 flex items-center justify-between px-4 md:px-8 transition-all duration-300">
+    <header className={cn(
+      "fixed top-0 right-0 h-16 z-40 bg-surface/70 backdrop-blur-xl border-b border-outline-variant/15 flex items-center justify-between px-4 md:px-8 transition-all duration-300",
+      isSidebarCollapsed ? "w-full" : "w-full lg:w-[calc(100%-18rem)]"
+    )}>
       <div className="flex items-center gap-4">
         <button 
           onClick={onMenuClick}
           className="lg:hidden p-2 text-on-surface-variant hover:text-on-surface transition-colors"
         >
           <Menu className="w-6 h-6" />
+        </button>
+        <button 
+          onClick={onToggleSidebar}
+          className="hidden lg:flex p-2 text-on-surface-variant hover:text-on-surface transition-colors"
+          title={isSidebarCollapsed ? "Mostrar Menu" : "Esconder Menu"}
+        >
+          {isSidebarCollapsed ? <PanelLeftOpen className="w-6 h-6" /> : <PanelLeftClose className="w-6 h-6" />}
         </button>
         <span className="text-on-surface-variant font-medium text-[10px] md:text-xs tracking-widest uppercase truncate max-w-[150px] md:max-w-none">
           Sistema de Controle de Produção
