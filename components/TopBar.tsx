@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { Bell, HelpCircle, UserCircle, Search, Menu, LogOut, AlertCircle, Clock, ChevronRight, Loader2, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { Bell, HelpCircle, UserCircle, Search, Menu, LogOut, AlertCircle, Clock, ChevronRight, Loader2, PanelLeftClose, PanelLeftOpen, Maximize, Minimize } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { logout } from '@/app/actions/auth';
 import { getActionPlans } from '@/app/actions/plans';
@@ -22,7 +22,28 @@ export function TopBar({ onMenuClick, onToggleSidebar, isSidebarCollapsed }: Top
   const [overduePlans, setOverduePlans] = useState<any[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const notificationRef = useRef<HTMLDivElement>(null);
+
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(err => {
+        console.error(`Error attempting to enable full-screen mode: ${err.message} (${err.name})`);
+      });
+      setIsFullscreen(true);
+    } else {
+      document.exitFullscreen();
+      setIsFullscreen(false);
+    }
+  };
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(!!document.fullscreenElement);
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+  }, []);
 
   const loadNotifications = async () => {
     try {
@@ -174,6 +195,14 @@ export function TopBar({ onMenuClick, onToggleSidebar, isSidebarCollapsed }: Top
           
           <HelpCircle className="w-5 h-5 text-on-surface-variant hover:text-on-surface cursor-pointer" />
           
+          <button 
+            onClick={toggleFullscreen}
+            className="p-2 text-on-surface-variant hover:text-on-surface transition-colors"
+            title={isFullscreen ? "Sair da Tela Cheia" : "Tela Cheia"}
+          >
+            {isFullscreen ? <Minimize className="w-5 h-5" /> : <Maximize className="w-5 h-5" />}
+          </button>
+
           <div className="flex items-center gap-3 pl-4 border-l border-outline-variant/20">
             <button 
               onClick={() => setIsProfileModalOpen(true)}
