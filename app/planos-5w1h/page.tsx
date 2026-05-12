@@ -131,7 +131,7 @@ export default function ActionPlansPage() {
   const [formData, setFormData] = useState<any>({
     what: '', why: '', where: '', when: '', who: '', how: '',
     category: 'Geral', priority: 'media', status: 'ABERTA', participants: [],
-    difficulty: 'media', risk: 'adequacao'
+    difficulty: 'media', risk: 'adequacao', startDate: new Date().toISOString().split('T')[0]
   });
 
   useEffect(() => {
@@ -209,7 +209,7 @@ export default function ActionPlansPage() {
     setFormData({
       what: '', why: '', where: '', when: '', who: '', how: '',
       category: 'Geral', priority: 'media', status: 'ABERTA', participants: [],
-      difficulty: 'media', risk: 'adequacao'
+      difficulty: 'media', risk: 'adequacao', startDate: new Date().toISOString().split('T')[0]
     });
     setSelectedParticipants([]);
     setAttachments([]);
@@ -218,7 +218,12 @@ export default function ActionPlansPage() {
 
   const openEditModal = (plan: any) => {
     setEditingPlan(plan);
-    setFormData(plan);
+    const updatedPlan = {
+      ...plan,
+      startDate: plan.startDate ? new Date(plan.startDate).toISOString().split('T')[0] : (plan.createdAt ? new Date(plan.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]),
+      when: plan.when ? new Date(plan.when).toISOString().split('T')[0] : ''
+    };
+    setFormData(updatedPlan);
     setSelectedParticipants(plan.participants || []);
     setAttachments([]);
     setIsModalOpen(true);
@@ -485,6 +490,7 @@ export default function ActionPlansPage() {
               <tr className="bg-surface-container-high/50">
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">O que (What)</th>
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">Responsável (Who)</th>
+                <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">Início</th>
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">Data Limite (When)</th>
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70 text-center">Prioridade</th>
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70 text-center">Prazo</th>
@@ -565,6 +571,11 @@ export default function ActionPlansPage() {
                           </div>
                           <span className="text-sm text-on-surface-variant">{plan.who?.name || 'Não atribuído'}</span>
                         </div>
+                      </td>
+                      <td className="px-6 py-5">
+                        <span className="text-sm font-mono text-on-surface-variant">
+                          {plan.startDate ? <FormattedDate date={plan.startDate} /> : <FormattedDate date={plan.createdAt} />}
+                        </span>
                       </td>
                       <td className="px-6 py-5">
                         <span className="text-sm font-mono text-on-surface-variant">
@@ -843,7 +854,16 @@ export default function ActionPlansPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-              <label className="block text-sm font-semibold text-white/70 mb-2">Quando? (When)</label>
+              <label className="block text-sm font-semibold text-white/70 mb-2">Data de Início</label>
+              <input 
+                type="date" 
+                className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none [color-scheme:dark]" 
+                value={formData.startDate}
+                onChange={(e) => setFormData({...formData, startDate: e.target.value})}
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-white/70 mb-2">Data Limite (When)</label>
               <input 
                 type="date" 
                 className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none [color-scheme:dark]" 
@@ -851,9 +871,10 @@ export default function ActionPlansPage() {
                 onChange={(e) => setFormData({...formData, when: e.target.value})}
               />
             </div>
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="block text-sm font-semibold text-white/70">Como? (How)</label>
+          </div>
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className="block text-sm font-semibold text-white/70">Como? (How)</label>
                 <button 
                   onClick={handleAISuggestHow}
                   disabled={isAIHowLoading}
