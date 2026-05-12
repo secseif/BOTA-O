@@ -13,7 +13,6 @@ interface MissionSubmissionModalProps {
   event: any;
   onSuccess: () => void;
 }
-
 export function MissionSubmissionModal({ isOpen, onClose, event, onSuccess }: MissionSubmissionModalProps) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
