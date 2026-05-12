@@ -25,9 +25,11 @@ const menuItems = [
 interface SidebarProps {
   isOpen: boolean;
   onClose: () => void;
+  isCollapsed?: boolean;
+  onToggleCollapsed?: () => void;
 }
 
-export function Sidebar({ isOpen, onClose }: SidebarProps) {
+export function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapsed }: SidebarProps) {
   const pathname = usePathname();
 
   return (
@@ -41,8 +43,11 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
       )}
 
       <aside className={cn(
-        "h-screen w-72 fixed left-0 top-0 flex flex-col bg-[#0f1115] border-r border-white/5 py-10 z-50 transition-transform duration-300 lg:translate-x-0",
-        isOpen ? "translate-x-0" : "-translate-x-full"
+        "h-screen w-72 fixed left-0 top-0 flex flex-col bg-[#0f1115] border-r border-white/5 py-10 z-50 transition-all duration-300",
+        // Mobile visibility
+        isOpen ? "translate-x-0" : "-translate-x-full",
+        // Desktop visibility
+        isCollapsed ? "lg:-translate-x-full" : "lg:translate-x-0"
       )}>
         <div className="px-10 mb-12 flex items-center justify-between">
           <div className="flex items-center gap-3">
