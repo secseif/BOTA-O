@@ -830,10 +830,10 @@ export default function ActionPlansPage() {
                 value={formData.priority}
                 onChange={(e) => setFormData({...formData, priority: e.target.value})}
               >
-                <option value="baixa" className="bg-[#0f1115]">Baixa</option>
-                <option value="media" className="bg-[#0f1115]">Média</option>
-                <option value="alta" className="bg-[#0f1115]">Alta</option>
-                <option value="URGENTE" className="bg-[#0f1115]">URGENTE</option>
+               <option value="baixa" className="bg-[#0f1115] text-white">Baixa</option>
+<option value="media" className="bg-[#0f1115]">Média</option>
+<option value="alta" className="bg-[#0f1115] text-orange-500">Alta</option>
+<option value="URGENTE" className="bg-[#0f1115] text-red-500">URGENTE</option>
               </select>
             </div>
             <div>
