@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { triggerPusherUpdate } from '@/lib/pusher-server';
 import { GoogleGenAI } from '@google/genai';
 import { Role, PrioritySLA, Status, Frequency } from '@prisma/client';
+import { supabase } from '@/lib/supabase';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -994,7 +995,18 @@ async function finalizeActionPlanCreation(botToken: string, chatId: number, tele
     }
   }
 
-  const code = `AP5W-${Math.floor(100000 + Math.random() * 900000)}`;
+  // Obter código exclusivo sincronizado com o Supabase RPC
+  let code: string | null = null;
+  try {
+    const { data: nextCode } = await supabase.rpc('get_next_unique_code');
+    code = nextCode;
+  } catch (err) {
+    console.error('Error fetching unique code from Supabase RPC:', err);
+  }
+
+  if (!code) {
+    code = `AP5W-${Math.floor(100000 + Math.random() * 900000)}`;
+  }
 
   let mappedPrioritySLA = PrioritySLA.MEDIO_15D;
   if (actionData.priority === 'alta') mappedPrioritySLA = PrioritySLA.IMPORTANTE_7D;
@@ -1720,7 +1732,18 @@ Digite o número:`;
 
       // Generate action plan as outcome
       const ev = await prisma.event.findUnique({ where: { id: session.selectedEventId } });
-      const code = `EVT-${Math.floor(100000 + Math.random() * 900000)}`;
+      // Obter código exclusivo sincronizado com o Supabase RPC
+      let code: string | null = null;
+      try {
+        const { data: nextCode } = await supabase.rpc('get_next_unique_code');
+        code = nextCode;
+      } catch (err) {
+        console.error('Error fetching unique code from Supabase RPC:', err);
+      }
+
+      if (!code) {
+        code = `EVT-${Math.floor(100000 + Math.random() * 900000)}`;
+      }
 
       await prisma.actionPlan.create({
         data: {
@@ -1737,7 +1760,8 @@ Digite o número:`;
           whoId: usr.id,
           leaderId: usr.id,
           organizationId: usr.organizationId,
-          eventId: ev?.id
+          eventId: ev?.id,
+          code
         }
       });
 
