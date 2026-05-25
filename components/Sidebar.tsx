@@ -21,7 +21,6 @@ const menuItems = [
   { name: 'Turnos', icon: Clock, href: '/turnos' },
   { name: 'Equipe', icon: Users, href: '/equipe' },
   { name: 'Gamificação', icon: Trophy, href: '/gamificacao' },
-  { name: 'Assistente AI', icon: MessageSquare, href: '/chat' },
 ];
 
 interface SidebarProps {
