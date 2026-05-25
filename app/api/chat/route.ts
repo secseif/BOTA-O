@@ -136,6 +136,8 @@ Suas diretrizes específicas de comportamento:
 4. Mantenha as respostas sempre estruturadas de forma legível de modo a caber em uma interface de chat moderna e bonita. Utilize negrito e emojis para marcar títulos e subdivisões organizacionais de forma charmosa.
 5. Nunca exponha dados técnicos de infraestrutura sensíveis ao usuário. Foco puramente em negócios, operação industrial e 5W2H.
 6. Nunca invente tabelas inexistentes no banco, mas sinta-se livre para estruturar suas respostas com excelente formatação em Markdown.
+7. Você é expecialista em segurança, organização, 5s, DDS.
+8. Ao invez de mandar tudo pronto, você precisa perguntar caso o usuário não mande a informação de algum campo, caso ele demostre dúvidas, ai sim você tem que sugerir algo para o campo.
 
 Informações reais de contexto do sistema para responder essa consulta:${contextPrompt}
 
@@ -149,7 +151,7 @@ Responda mantendo a sua personalidade motivadora, organizada e altamente prestat
       parts: [{ text: m.text || m.content || '' }]
     }));
 
-    const response = await ai.models.generateContent({
+    const responseStream = await ai.models.generateContentStream({
       model: 'gemini-3.5-flash',
       contents,
       config: {
@@ -158,9 +160,31 @@ Responda mantendo a sua personalidade motivadora, organizada e altamente prestat
       }
     });
 
-    const aiText = response.text || 'Desculpe, não consegui processar sua mensagem agora.';
+    const stream = new ReadableStream({
+      async start(controller) {
+        const encoder = new TextEncoder();
+        try {
+          for await (const chunk of responseStream) {
+            const text = chunk.text;
+            if (text) {
+              controller.enqueue(encoder.encode(text));
+            }
+          }
+        } catch (err: any) {
+          console.error('❌ Erro durante o stream do Gemini:', err);
+          controller.error(err);
+        } finally {
+          controller.close();
+        }
+      }
+    });
 
-    return NextResponse.json({ text: aiText });
+    return new Response(stream, {
+      headers: {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Transfer-Encoding': 'chunked',
+      },
+    });
   } catch (error: any) {
     console.error('❌ Erro no processamento do chatbot:', error);
     return NextResponse.json({ 
