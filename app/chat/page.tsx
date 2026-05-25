@@ -102,20 +102,46 @@ export default function ChatPage() {
         body: JSON.stringify({ messages: historyToSend })
       });
 
-      const data = await res.json();
-
       if (!res.ok) {
-        throw new Error(data.error || 'Falha ao buscar resposta do modelo.');
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Falha ao buscar resposta do modelo.');
       }
 
+      if (!res.body) {
+        throw new Error('Readable stream não suportado neste navegador.');
+      }
+
+      const botMessageId = crypto.randomUUID();
       const botMessage: ChatMessage = {
-        id: crypto.randomUUID(),
+        id: botMessageId,
         role: 'assistant',
-        text: data.text,
+        text: '',
         timestamp: new Date()
       };
 
       setMessages(prev => [...prev, botMessage]);
+      setIsLoading(false);
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let done = false;
+      let accumulatedText = '';
+
+      while (!done) {
+        const { value, done: readerDone } = await reader.read();
+        done = readerDone;
+        if (value) {
+          const chunk = decoder.decode(value, { stream: !done });
+          accumulatedText += chunk;
+          
+          setMessages(prev => prev.map(m => {
+            if (m.id === botMessageId) {
+              return { ...m, text: accumulatedText };
+            }
+            return m;
+          }));
+        }
+      }
     } catch (err: any) {
       console.error('Error during chatbot call:', err);
       setErrorMsg(err.message || 'Ocorreu um erro ao chamar o Assistente de Inteligência Artificial.');
