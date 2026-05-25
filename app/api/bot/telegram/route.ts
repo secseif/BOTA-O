@@ -4,19 +4,33 @@ import { triggerPusherUpdate } from '@/lib/pusher-server';
 import { GoogleGenAI } from '@google/genai';
 import { Role, PrioritySLA, Status, Frequency } from '@prisma/client';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
-// Lazy initialize Gemini client
-function getAI() {
-  const apiKey = process.env.GEMINI_API_KEY || process.env.NEXT_PUBLIC_GEMINI_API_KEY;
-  if (!apiKey) {
-    console.error('⚠️ GEMINI_API_KEY is not set');
+
+function resolveOrg(orgId?: string | null): string {
+  return (orgId && orgId.length > 5) ? orgId : 'cmnenuh3z0000s6at7vf62i7b';
+}
+
+async function getLoggedBadgeUser() {
+  try {
+    const cookieStore = await cookies();
+    const userId = cookieStore.get('user_badge_id')?.value;
+    if (!userId) return null;
+
+    return await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        name: true,
+        role: true,
+        shift: true,
+        isManagement: true,
+        organizationId: true
+      }
+    });
+  } catch (error) {
     return null;
   }
-  return new GoogleGenAI({ apiKey });
 }
+
 
 // Global utility for Pusher alerts
 async function notifyPusher(channel: string, event: string, data: any) {
