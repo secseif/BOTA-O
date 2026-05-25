@@ -2,7 +2,13 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
 import { cookies } from 'next/headers';
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, Type } from '@google/genai';
+import { supabase } from '@/lib/supabase';
+import { triggerPusherUpdate } from '@/lib/pusher-server';
+
+function resolveOrg(orgId?: string | null): string {
+  return (orgId && orgId.length > 5) ? orgId : 'cmnenuh3z0000s6at7vf62i7b';
+}
 
 async function getLoggedBadgeUser() {
   try {
