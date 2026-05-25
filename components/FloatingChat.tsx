@@ -117,6 +117,17 @@ export function FloatingChat() {
     setMessages(updatedMessages);
     setIsLoading(true);
 
+    const botMessageId = crypto.randomUUID();
+    const botMessage: ChatMessage = {
+      id: botMessageId,
+      role: 'assistant',
+      text: '',
+      timestamp: new Date().toISOString()
+    };
+
+    // Adiciona a placeholder do bot antes de começar a receber dados
+    setMessages(prev => [...prev, botMessage]);
+
     try {
       // Mandar apenas os textos e roles para poupar consumo, mapeando o histórico recente
       const historyToSend = updatedMessages.slice(-15).map(m => ({
@@ -130,23 +141,43 @@ export function FloatingChat() {
         body: JSON.stringify({ messages: historyToSend })
       });
 
-      const data = await res.json();
-
       if (!res.ok) {
-        throw new Error(data.error || 'Falha ao buscar resposta do modelo.');
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Falha ao buscar resposta do modelo.');
       }
 
-      const botMessage: ChatMessage = {
-        id: crypto.randomUUID(),
-        role: 'assistant',
-        text: data.text,
-        timestamp: new Date().toISOString()
-      };
+      if (!res.body) {
+        throw new Error('Readable stream não suportado neste navegador.');
+      }
 
-      setMessages(prev => [...prev, botMessage]);
+      // Desliga o indicador de carregamento inicial
+      setIsLoading(false);
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let done = false;
+      let accumulatedText = '';
+
+      while (!done) {
+        const { value, done: readerDone } = await reader.read();
+        done = readerDone;
+        if (value) {
+          const chunk = decoder.decode(value, { stream: !done });
+          accumulatedText += chunk;
+          
+          setMessages(prev => prev.map(m => {
+            if (m.id === botMessageId) {
+              return { ...m, text: accumulatedText };
+            }
+            return m;
+          }));
+        }
+      }
     } catch (err: any) {
       console.error('Error during chatbot call:', err);
       setErrorMsg(err.message || 'Ocorreu um erro ao chamar o Assistente de Inteligência Artificial.');
+      // Remove a mensagem de carregamento vazia em caso de erro imediato
+      setMessages(prev => prev.filter(m => m.id !== botMessageId || m.text.length > 0));
     } finally {
       setIsLoading(false);
     }
