@@ -1,5 +1,5 @@
 {
-  "name": "Sistema BOTACAO",
-  "description": "Sistema de controle de operações chão-de-fábrica, gestão 5W1H e rotinas industriais.",
-  "requestFramePermissions": []
+  "name": "Gestão 5W2H Bot",
+  "description": "Bot de Telegram para gestão de planos de ação e rotinas usando metodologia 5W2H",
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
