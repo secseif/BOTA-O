@@ -123,6 +123,10 @@ export async function POST(req: Request) {
       httpOptions: {
         headers: {
           'User-Agent': 'aistudio-build',
+        }
+      }
+    });
+
     // 4. Configurar instruções do sistema com muita personalidade
     const systemInstruction = `Você é o "BOTAÇÃO AI", o assistente conversacional inteligente e super carismático do Sistema de Gestão 5W2H e Controle de Rotinas Operacionais.
 
@@ -235,7 +239,12 @@ Responda mantendo a sua personalidade motivadora, organizada e altamente prestat
             }
 
             const dueDate = toolCallArgs.when ? new Date(toolCallArgs.when) : new Date(Date.now() + 15 * 24 * 60 * 60 * 1000);
-            const whoId = user?.id || 'cmnenuh3z0000s6at7vf62i7b'; // Id do usuário atual ou fallback
+            
+            let whoId = user?.id;
+            if (!whoId) {
+              const fallbackDbUser = await prisma.user.findFirst({ select: { id: true } });
+              whoId = fallbackDbUser?.id || 'cmnenuh3z0000s6at7vf62i7b';
+            }
 
             const createdPlan = await prisma.actionPlan.create({
               data: {
