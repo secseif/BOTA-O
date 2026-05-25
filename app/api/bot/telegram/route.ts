@@ -293,7 +293,7 @@ Responda mantendo a sua personalidade motivadora, organizada e altamente prestat
             // Responder ao usuário com uma confirmação linda formatada
             const confirmationMarkdown = `\n\n🚀 **PLANO DE AÇÃO REGISTRADO COM SUCESSO!** 🚀
 
-Com certeza, Eliton! Conforme você autorizou, acabo de registrar seu novo plano de ação diretamente na plataforma. Ele agora está ativo e visível instantaneamente nos seus painéis operacionais sob o código único **${code}**!
+Com certeza! Conforme você autorizou, acabo de registrar seu novo plano de ação diretamente na plataforma. Ele agora está ativo e visível instantaneamente nos seus painéis operacionais sob o código único **${code}**!
 
 ### 📋 Detalhes do Plano de Ação 5W2H
 *   **🎯 O que (What):** ${toolCallArgs.what}
