@@ -10,6 +10,7 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
+  
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Sidebar 
