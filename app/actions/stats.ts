@@ -345,60 +345,80 @@ export async function getGamificationLeaderboard(area?: string) {
       }
     })
 
-    plans.forEach(plan => {
-      const eventBonus = plan.eventId ? 15 : 0
+   plans.forEach(plan => {
+  const eventBonus = plan.eventId ? 10 : 0
+  const isSamePerson = plan.leaderId === plan.whoId
 
-      // Metric 1: Opened Plans (Leader)
+  // Ao ABRIR: líder ganha 15
+  if (plan.leaderId && userStats[plan.leaderId]) {
+    userStats[plan.leaderId].opened++
+    userStats[plan.leaderId].points += 15
+
+    const shift = plan.leader?.shift
+    if (shift && shiftStats[shift]) {
+      shiftStats[shift].opened++
+      shiftStats[shift].points += 15
+    }
+  }
+
+  // Ao FECHAR
+  if (plan.status === 'CONCLUIDA' && plan.completedAt && plan.completedAt >= startOfCurrentMonth) {
+
+    if (isSamePerson) {
+      // Mesma pessoa: ganha 50 (ignora os 15 do abrir e substitui tudo por 50)
+      // Remove os 15 que já foram dados ao abrir e coloca 50 no total
       if (plan.leaderId && userStats[plan.leaderId]) {
-        userStats[plan.leaderId].opened++
-        // Pontos atribuídos somente na conclusão da ação, não ao abrir
-        
+        userStats[plan.leaderId].closed++
+        userStats[plan.leaderId].points -= 15  // remove o bônus de abrir
+        userStats[plan.leaderId].points += (50 + eventBonus)
+
         const shift = plan.leader?.shift
         if (shift && shiftStats[shift]) {
-          shiftStats[shift].opened++
-          // Pontos atribuídos somente na conclusão da ação, não ao abrir
+          shiftStats[shift].closed++
+          shiftStats[shift].points -= 15
+          shiftStats[shift].points += (50 + eventBonus)
         }
       }
 
-      // Metric 2: Closed Plans (Leader and Responsible)
-      if (plan.status === 'CONCLUIDA' && plan.completedAt && plan.completedAt >= startOfCurrentMonth) {
-        // Leader gets points for closing
-        if (plan.leaderId && userStats[plan.leaderId]) {
-          userStats[plan.leaderId].closed++
-          userStats[plan.leaderId].points += (0 + eventBonus)
-          
-          const shift = plan.leader?.shift
-          if (shift && shiftStats[shift]) {
-            shiftStats[shift].closed++
-            shiftStats[shift].points += (25 + eventBonus)
-          }
-        }
-        
-        // Responsible gets points for closing
-        if (plan.whoId && userStats[plan.whoId]) {
-          userStats[plan.whoId].points += (35 + eventBonus)
-          
-          const shift = plan.who?.shift
-          if (shift && shiftStats[shift]) {
-            shiftStats[shift].points += (0 + eventBonus)
-          }
-        }
+    } else {
+      // Pessoas diferentes
 
-        // Participants get points
-        plan.participants.forEach(pId => {
-          if (userStats[pId]) {
-            userStats[pId].points += 20
-            
-            // Note: participants shift might be different but we use user's current shift
-            const pShift = userStats[pId].shift
-            if (pShift && shiftStats[pShift]) {
-              shiftStats[pShift].points += 0
-            }
-          }
-        })
+      // Líder ganha +5 por fechar
+      if (plan.leaderId && userStats[plan.leaderId]) {
+        userStats[plan.leaderId].closed++
+        userStats[plan.leaderId].points += (5 + eventBonus)
+
+        const shift = plan.leader?.shift
+        if (shift && shiftStats[shift]) {
+          shiftStats[shift].closed++
+          shiftStats[shift].points += (5 + eventBonus)
+        }
+      }
+
+      // Responsável ganha 30 por executar
+      if (plan.whoId && userStats[plan.whoId]) {
+        userStats[plan.whoId].points += (30 + eventBonus)
+
+        const shift = plan.who?.shift
+        if (shift && shiftStats[shift]) {
+          shiftStats[shift].points += (30 + eventBonus)
+        }
+      }
+    }
+
+    // Participantes ganham 20 cada
+    plan.participants.forEach(pId => {
+      if (userStats[pId]) {
+        userStats[pId].points += (20 + eventBonus)
+
+        const pShift = userStats[pId].shift
+        if (pShift && shiftStats[pShift]) {
+          shiftStats[pShift].points += (20 + eventBonus)
+        }
       }
     })
-
+  }
+})
     // Individual Sorting
     const individualRanking = Object.values(userStats)
       .sort((a: any, b: any) => b.points - a.points || b.closed - a.closed || a.name.localeCompare(b.name))
