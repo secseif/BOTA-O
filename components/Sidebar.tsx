@@ -14,7 +14,6 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-
 const menuItems = [
   { name: 'Dashboard', icon: LayoutDashboard, href: '/dashboard' },
   { name: 'Planos 5W1H', icon: ClipboardList, href: '/planos-5w1h' },
@@ -45,7 +44,7 @@ export function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapsed }: Sid
       )}
 
       <aside className={cn(
-        "h-screen w-72 fixed left-0 top-0 flex flex-col bg-[#0f1115] border-r border-white/5 py-10 z-50 transition-all duration-300",
+        "h-screen w-72 fixed left-0 top-0 flex flex-col bg-surface border-r border-outline/10 py-10 z-50 transition-all duration-300",
         // Mobile visibility
         isOpen ? "translate-x-0" : "-translate-x-full",
         // Desktop visibility
@@ -53,12 +52,12 @@ export function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapsed }: Sid
       )}>
         <div className="px-10 mb-12 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
+            <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
               <ClipboardList className="w-5 h-5 text-white" />
             </div>
             <div>
               <h1 className="text-xl font-bold tracking-tight text-white leading-none">BOTACAO</h1>
-              <p className="text-[10px] text-blue-500 font-medium mt-1">Control Panel</p>
+              <p className="text-[10px] text-primary font-medium mt-1">Control Panel</p>
             </div>
           </div>
           <button 
@@ -77,9 +76,9 @@ export function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapsed }: Sid
               key={item.name}
               href={item.href}
               className={cn(
-                "flex items-center gap-4 px-6 py-4 rounded-2xl transition-all duration-300 group",
+                "flex items-center gap-4 px-6 py-4 rounded-xl transition-all duration-300 group",
                 isActive 
-                  ? "bg-blue-600 text-white shadow-lg shadow-blue-600/20" 
+                  ? "bg-primary text-white shadow-lg shadow-primary/20" 
                   : "text-white/40 hover:text-white hover:bg-white/5"
               )}
             >
@@ -94,9 +93,9 @@ export function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapsed }: Sid
       </nav>
 
       <div className="mt-auto px-6 pt-6">
-        <div className="w-full flex items-center gap-4 px-6 py-4 text-white/20 border border-white/5 rounded-2xl">
-          <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
-          <span className="text-xs font-bold uppercase tracking-widest">Sistema Ativo</span>
+        <div className="w-full flex items-center gap-4 px-6 py-4 text-white/40 border border-white/5 rounded-xl">
+          <div className="w-2 h-2 bg-[#107c41] rounded-full animate-pulse" />
+          <span className="text-xs font-bold uppercase tracking-widest text-[#107c41]">Sistema Ativo</span>
         </div>
       </div>
     </aside>
