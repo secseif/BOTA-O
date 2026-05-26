@@ -63,11 +63,6 @@ export async function POST(req: Request) {
     const body = await req.json();
     const { messages, images } = body;
 
-    console.log(`📥 [API/CHAT] Recebida nova mensagem. Total de mensagens no histórico: ${messages?.length || 0}. Imagens anexadas: ${images?.length || 0}`);
-    if (images && images.length > 0) {
-      console.log(`📸 [API/CHAT] Detalhes das imagens:`, images.map((img: any) => ({ mimeType: img.mimeType || 'não definido', dataLength: img.data?.length || 0 })));
-    }
-
     if (!messages || !Array.isArray(messages)) {
       return NextResponse.json({ error: 'Parâmetro "messages" é obrigatório e deve ser uma lista.' }, { status: 400 });
     }
@@ -161,7 +156,6 @@ Responda mantendo a sua personalidade motivadora, organizada e altamente prestat
       const role = m.role === 'assistant' ? 'model' : 'user';
 
       if (isLast && role === 'user' && images && Array.isArray(images) && images.length > 0) {
-        console.log(`📸 [API/CHAT] Mapeando ${images.length} imagem(ns) no último input do usuário.`);
         // Mapeia imagens base64 reais
         const parts = images.map((img: any) => {
           let rawData = img.data || '';
@@ -184,8 +178,6 @@ Responda mantendo a sua personalidade motivadora, organizada e altamente prestat
         parts: [{ text: m.text || m.content || '' }]
       };
     });
-
-    console.log(`⚙️ [API/CHAT] Estrutura "contents" enviada ao Gemini:`, JSON.stringify(contents.map(c => ({ role: c.role, partsCount: c.parts.length, hasInlineData: c.parts.some((p: any) => !!p.inlineData) })), null, 2));
 
     const responseStream = await ai.models.generateContentStream({
       model: 'gemini-3.5-flash',
