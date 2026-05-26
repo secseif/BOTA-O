@@ -15,9 +15,14 @@ import {
   CalendarDays,
   X,
   MessageSquare,
-  GripHorizontal
+  GripHorizontal,
+  Paperclip
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { 
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell,
+  PieChart, Pie, LineChart, Line 
+} from 'recharts';
 
 interface ChatMessage {
   id: string;
@@ -57,10 +62,84 @@ const SUGGESTED_PROMPTS = [
   }
 ];
 
+// Desenha componentes do Recharts de forma dinâmica no padrão Microsoft Fluent
+function renderChartComponent(chartData: any) {
+  const chartType = chartData.type || 'bar';
+  const data = chartData.data || [];
+  const colors = ['#0078D4', '#107C41', '#E81123', '#F2C811', '#8764B8', '#00B7C3'];
+
+  if (chartType === 'line') {
+    return (
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 5 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="#222" />
+          <XAxis dataKey="name" stroke="#666" fontSize={10} />
+          <YAxis stroke="#666" fontSize={10} />
+          <Tooltip contentStyle={{ backgroundColor: '#111', border: 'none', borderRadius: '8px', fontSize: '11px' }} />
+          <Line type="monotone" dataKey="value" stroke="#0078D4" strokeWidth={3} strokeType="monotone" defaultType="monotone" />
+        </LineChart>
+      </ResponsiveContainer>
+    );
+  }
+
+  if (chartType === 'pie') {
+    return (
+      <ResponsiveContainer width="100%" height="100%">
+        <PieChart>
+          <Pie
+            data={data}
+            cx="50%"
+            cy="50%"
+            innerRadius={45}
+            outerRadius={65}
+            paddingAngle={3}
+            dataKey="value"
+          >
+            {data.map((entry: any, index: number) => (
+              <Cell key={`cell-${index}`} fill={colors[index % colors.length]} />
+            ))}
+          </Pie>
+          <Tooltip contentStyle={{ backgroundColor: '#111', border: 'none', borderRadius: '8px', fontSize: '11px' }} />
+        </PieChart>
+      </ResponsiveContainer>
+    );
+  }
+
+  return (
+    <ResponsiveContainer width="100%" height="100%">
+      <BarChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 5 }}>
+        <CartesianGrid strokeDasharray="3 3" stroke="#222" />
+        <XAxis dataKey="name" stroke="#666" fontSize={10} />
+        <YAxis stroke="#666" fontSize={10} />
+        <Tooltip contentStyle={{ backgroundColor: '#111', border: 'none', borderRadius: '8px', fontSize: '11px' }} />
+        <Bar dataKey="value" fill="#0078D4" radius={[4, 4, 0, 0]}>
+          {data.map((entry: any, index: number) => (
+            <Cell key={`cell-${index}`} fill={colors[index % colors.length]} />
+          ))}
+        </Bar>
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
 // Função inteligente para dividir a resposta do assistente em balões menores e limpos
 function splitBotMessage(text: string): string[] {
   if (!text) return [];
   if (text.length < 50) return [text];
+
+  // Caso contenha um gráfico json-chart completo, preservar todo o bloco idêntico
+  if (text.includes('```json-chart')) {
+    const parts: string[] = [];
+    const segments = text.split(/(```json-chart[\s\S]*?```)/g);
+    for (const seg of segments) {
+      if (seg.includes('```json-chart')) {
+        parts.push(seg);
+      } else {
+        parts.push(...splitBotMessage(seg));
+      }
+    }
+    return parts.filter(p => p.trim().length > 0);
+  }
 
   const result: string[] = [];
   const paragraphs = text.split(/\n\n+/);
@@ -113,6 +192,11 @@ export function FloatingChat() {
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Estados extras de upload e arraste de fotos
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploadedImages, setUploadedImages] = useState<{ id: string; name: string; data: string; mimeType: string }[]>([]);
+  const [dragOverChat, setDragOverChat] = useState(false);
   
   const chatEndRef = useRef<HTMLDivElement>(null);
 
@@ -133,12 +217,12 @@ export function FloatingChat() {
   useEffect(() => {
     setIsMounted(true);
     setBtnPosition({
-      x: window.innerWidth - 180,
-      y: window.innerHeight - 90
+      x: window.innerWidth - 185,
+      y: window.innerHeight - 85
     });
     setChatPosition({
-      x: window.innerWidth - 550, // 520px de largura + deslocamento
-      y: window.innerHeight - 830  // 720px de altura + deslocamento
+      x: window.innerWidth - 560, // 520px de largura + deslocamento
+      y: window.innerHeight - 820  // 720px de altura + deslocamento
     });
 
     const handleResize = () => {
@@ -201,6 +285,46 @@ export function FloatingChat() {
     }
   }, [messages, isLoading, isOpen]);
 
+  // Auxiliares para ler arquivo e guardar em string base64
+  const handleImageUpload = (files: FileList) => {
+    Array.from(files).forEach(file => {
+      if (!file.type.startsWith('image/')) return;
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        if (event.target?.result) {
+          setUploadedImages(prev => [
+            ...prev,
+            {
+              id: crypto.randomUUID(),
+              name: file.name,
+              data: event.target!.result as string,
+              mimeType: file.type
+            }
+          ]);
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+  };
+
+  // Drag and Drop de arquivos dentro da janela do chat
+  const handleChatDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    setDragOverChat(true);
+  };
+
+  const handleChatDragLeave = () => {
+    setDragOverChat(false);
+  };
+
+  const handleChatDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setDragOverChat(false);
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      handleImageUpload(e.dataTransfer.files);
+    }
+  };
+
   // Handlers para arrastar o botão flutuante (nacional e mobile seguro)
   const handleBtnPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -239,7 +363,7 @@ export function FloatingChat() {
   // Handlers para arrastar a janela do chat flutuante
   const handleChatPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
-    if (target.closest('button') || target.closest('textarea')) return;
+    if (target.closest('button') || target.closest('textarea') || target.closest('id=attached-images')) return;
 
     e.currentTarget.setPointerCapture(e.pointerId);
     draggingChatRef.current = true;
@@ -266,15 +390,19 @@ export function FloatingChat() {
 
   const handleSendMessage = async (rawText: string) => {
     const textToSend = rawText.trim();
-    if (!textToSend || isLoading) return;
+    if (!textToSend && uploadedImages.length === 0 || isLoading) return;
 
     setErrorMsg(null);
     setInput('');
 
+    // Prepara os uploads na última mensagem
+    const imagesPayloadTemp = [...uploadedImages];
+    setUploadedImages([]);
+
     const userMessage: ChatMessage = {
       id: crypto.randomUUID(),
       role: 'user',
-      text: textToSend,
+      text: textToSend || 'Análise de múltiplas fotos em anexo.',
       timestamp: new Date().toISOString()
     };
 
@@ -301,7 +429,10 @@ export function FloatingChat() {
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: historyToSend })
+        body: JSON.stringify({ 
+          messages: historyToSend,
+          attachments: imagesPayloadTemp.map(img => ({ data: img.data, mimeType: img.mimeType }))
+        })
       });
 
       if (!res.ok) {
@@ -398,7 +529,10 @@ export function FloatingChat() {
       {isOpen && (
         <div 
           id="chat-ia-flutuante"
-          className="fixed w-[520px] max-w-[calc(100vw-2rem)] h-[720px] max-h-[calc(100vh-6rem)] bg-[#0f1115] border border-white/10 rounded-3xl overflow-hidden flex flex-col shadow-2xl z-[55] animate-fade-in select-none"
+          className={cn(
+            "fixed w-[520px] max-w-[calc(100vw-2rem)] h-[720px] max-h-[calc(100vh-6rem)] bg-[#0f1115] border border-white/10 rounded-3xl overflow-hidden flex flex-col shadow-2xl z-[55] animate-fade-in select-none transition-colors",
+            dragOverChat && "border-blue-500 bg-[#121620]"
+          )}
           style={isMounted ? {
             left: `${chatPosition.x}px`,
             top: `${chatPosition.y}px`
@@ -406,6 +540,9 @@ export function FloatingChat() {
             right: '24px',
             bottom: '96px'
           }}
+          onDragOver={handleChatDragOver}
+          onDragLeave={handleChatDragLeave}
+          onDrop={handleChatDrop}
         >
           {/* Header da Janela de Chat (Área Arrastável) */}
           <div 
@@ -420,7 +557,7 @@ export function FloatingChat() {
               </div>
               <div>
                 <h3 className="text-sm font-black text-white uppercase tracking-tight leading-none mb-1">
-                  BOTAÇÃO <span className="text-blue-500">AI</span> 🤖
+                  M-COPILOT <span className="text-blue-500">AI</span> 🤖
                 </h3>
                 <p className="text-[9px] text-white/40 font-bold uppercase tracking-widest leading-none">Cérebro 5W2H Ativo</p>
               </div>
@@ -454,9 +591,9 @@ export function FloatingChat() {
                 <div className="w-14 h-14 bg-blue-500/10 border border-blue-500/20 text-blue-500 rounded-2xl flex items-center justify-center mx-auto mb-4">
                   <MessageSquare className="w-7 h-7" />
                 </div>
-                <h4 className="text-base font-black text-white uppercase tracking-tight">Assistente Operacional de IA</h4>
+                <h4 className="text-base font-black text-white uppercase tracking-tight">Assistente Operacional M-Copilot</h4>
                 <p className="text-white/40 text-xs mt-2 mb-6 font-semibold leading-relaxed">
-                  Estou programado com todo o know-how do nosso sistema 5W2H e rotinas industriais. Como posso te auxiliar?
+                  Estou programado no estilo de ferramentas de IA da Microsoft. Arraste e solte várias fotos de planos escritos ou comande-me sobre turnos e escalas!
                 </p>
 
                 {/* Sugestões de Quick Prompt */}
@@ -510,18 +647,44 @@ export function FloatingChat() {
                     <div className="flex flex-col gap-2 flex-1">
                       {isBot ? (
                         // Exibe as mensagens do assistente divididas em múltiplos balões refinados
-                        splitBotMessage(message.text).map((segment, segIdx) => (
-                          <div
-                            key={`${message.id}-${segIdx}`}
-                            className="rounded-2xl p-4 text-xs leading-relaxed border shadow-md bg-[#141822] border-white/5 text-white/95 animate-fade-in transition-all duration-300"
-                          >
-                            <div className="prose prose-invert prose-xs max-w-none prose-p:leading-relaxed text-xs">
-                              <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                                {segment}
-                              </ReactMarkdown>
+                        splitBotMessage(message.text).map((segment, segIdx) => {
+                          const isChartBlock = segment.includes('```json-chart');
+                          if (isChartBlock) {
+                            try {
+                              const regex = /```json-chart\s*([\s\S]*?)\s*```/;
+                              const match = segment.match(regex);
+                              if (match && match[1]) {
+                                const chartData = JSON.parse(match[1].trim());
+                                return (
+                                  <div key={`${message.id}-${segIdx}`} className="bg-[#141822] border border-white/5 rounded-2xl p-4 my-2 text-xs text-white selection:bg-blue-500/30">
+                                    <div className="font-bold text-white uppercase text-xs mb-3 tracking-wide flex items-center gap-1.5 border-b border-white/5 pb-2">
+                                      <TrendingUp className="w-4 h-4 text-blue-500" />
+                                      {chartData.title || 'Análise Operacional'}
+                                    </div>
+                                    <div className="w-full h-44 select-none">
+                                      {renderChartComponent(chartData)}
+                                    </div>
+                                  </div>
+                                );
+                              }
+                            } catch (err) {
+                              console.error('Falha ao renderizar json-chart:', err);
+                            }
+                          }
+
+                          return (
+                            <div
+                              key={`${message.id}-${segIdx}`}
+                              className="rounded-2xl p-4 text-xs leading-relaxed border shadow-md bg-[#141822] border-white/5 text-white/95 animate-fade-in transition-all duration-300"
+                            >
+                              <div className="prose prose-invert prose-xs max-w-none prose-p:leading-relaxed text-xs">
+                                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                                  {segment}
+                                </ReactMarkdown>
+                              </div>
                             </div>
-                          </div>
-                        ))
+                          );
+                        })
                       ) : (
                         <div className="rounded-2xl p-4 text-xs leading-relaxed border shadow-md bg-blue-600/10 border-blue-600/20 text-blue-100">
                           <p className="whitespace-pre-wrap">{message.text}</p>
@@ -568,29 +731,71 @@ export function FloatingChat() {
           </div>
 
           {/* Rodapé e Campo de Texto */}
-          <div className="p-4 bg-[#0a0c10] border-t border-white/5 shrink-0 flex items-end gap-2 select-text">
-            <div className="flex-1 bg-[#10141b] border border-white/5 focus-within:border-blue-500/40 rounded-xl overflow-hidden transition-all flex items-end pr-2 pl-3 py-1.5">
-              <textarea
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder="Pergunte ou comande a IA..."
-                className="flex-1 bg-transparent text-white placeholder-white/20 text-xs focus:outline-none resize-none max-h-20 min-h-[32px] py-1 leading-normal"
-                rows={1}
+          <div className="p-4 bg-[#0a0c10] border-t border-white/5 shrink-0 flex flex-col gap-2 select-text">
+            
+            {/* Lista de Imagens Anexadas */}
+            {uploadedImages.length > 0 && (
+              <div id="attached-images" className="flex items-center gap-2 overflow-x-auto pb-2 border-b border-white/5 max-w-full">
+                {uploadedImages.map((img) => (
+                  <div key={img.id} className="relative w-12 h-12 rounded-lg overflow-hidden border border-white/10 shrink-0 group">
+                    <img src={img.data} alt="Anexo" className="w-full h-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => setUploadedImages(prev => prev.filter(i => i.id !== img.id))}
+                      className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-rose-500 hover:text-rose-400 cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="flex items-end gap-2">
+              {/* Input Invisível para Upload */}
+              <input
+                type="file"
+                ref={fileInputRef}
+                onChange={(e) => {
+                  if (e.target.files) handleImageUpload(e.target.files);
+                }}
+                multiple
+                accept="image/*"
+                className="hidden"
               />
+              
               <button
                 type="button"
-                onClick={() => handleSendMessage(input)}
-                disabled={!input.trim() || isLoading}
-                className={cn(
-                  "w-8 h-8 rounded-lg items-center justify-center transition-all flex shrink-0 cursor-pointer",
-                  input.trim() && !isLoading
-                    ? "bg-blue-600 border border-blue-500/20 hover:scale-105 text-white"
-                    : "bg-white/5 text-white/20 cursor-not-allowed"
-                )}
+                onClick={() => fileInputRef.current?.click()}
+                className="w-10 h-10 rounded-xl bg-[#10141b] hover:bg-[#151c27] text-white/60 hover:text-white flex items-center justify-center border border-white/5 transition-all shrink-0 cursor-pointer"
+                title="Anexar Fotos Escritas para Filtrar 5W2H"
               >
-                <Send className="w-3.5 h-3.5" />
+                <Paperclip className="w-4 h-4" />
               </button>
+
+              <div className="flex-1 bg-[#10141b] border border-white/5 focus-within:border-blue-500/40 rounded-xl overflow-hidden transition-all flex items-end pr-2 pl-3 py-1.5">
+                <textarea
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  placeholder={uploadedImages.length > 0 ? "Comente as fotos anexadas..." : "Pergunte ou comande a IA em 5W2H..."}
+                  className="flex-1 bg-transparent text-white placeholder-white/20 text-xs focus:outline-none resize-none max-h-20 min-h-[32px] py-1 leading-normal"
+                  rows={1}
+                />
+                <button
+                  type="button"
+                  onClick={() => handleSendMessage(input)}
+                  disabled={(!input.trim() && uploadedImages.length === 0) || isLoading}
+                  className={cn(
+                    "w-8 h-8 rounded-lg items-center justify-center transition-all flex shrink-0 cursor-pointer",
+                    (input.trim() || uploadedImages.length > 0) && !isLoading
+                      ? "bg-blue-600 border border-blue-500/20 hover:scale-105 text-white"
+                      : "bg-white/5 text-white/20 cursor-not-allowed"
+                  )}
+                >
+                  <Send className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
           </div>
         </div>
