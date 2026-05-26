@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
 import { cookies } from 'next/headers';
-import { GoogleGenAI, Type } from '@google/genai';
+//import { GoogleGenAI, Type } from '@google/genai';
 import OpenAI from 'openai';
 import { supabase } from '@/lib/supabase';
 import { triggerPusherUpdate } from '@/lib/pusher-server';
@@ -56,7 +56,7 @@ export async function POST(req: Request) {
 
     if (!apiKey) {
       return NextResponse.json({ 
-        error: 'Chave API do Gemini não configurada no servidor. Por favor, adicione a chave no painel de Configurações.' 
+        error: 'Chave API do OpenAI não configurada no servidor. Por favor, adicione a chave no painel de Configurações.' 
       }, { status: 500 });
     }
 
@@ -122,15 +122,9 @@ export async function POST(req: Request) {
     } else {
       contextPrompt = `\nNão há nenhum usuário ativamente logado neste momento (acesso anônimo/visitante).`;
     }
-
-    // 3. Inicializar o cliente Gemini de forma segura e moderna (v2 SDK)
-    const ai = new GoogleGenAI({
-      apiKey,
-      httpOptions: {
-        headers: {
-          'User-Agent': 'aistudio-build',
-        }
-      }
+ // 3. Inicializar o cliente OpenAI ✅ NOVO
+    const openai = new OpenAI({
+      apiKey: apiKey,
     });
 
     // 4. Configurar instruções do sistema com muita personalidade
