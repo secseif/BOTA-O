@@ -351,12 +351,12 @@ export async function getGamificationLeaderboard(area?: string) {
       // Metric 1: Opened Plans (Leader)
       if (plan.leaderId && userStats[plan.leaderId]) {
         userStats[plan.leaderId].opened++
-        userStats[plan.leaderId].points += (50 + eventBonus)
+        // Pontos atribuídos somente na conclusão da ação, não ao abrir
         
         const shift = plan.leader?.shift
         if (shift && shiftStats[shift]) {
           shiftStats[shift].opened++
-          shiftStats[shift].points += (50 + eventBonus)
+          // Pontos atribuídos somente na conclusão da ação, não ao abrir
         }
       }
 
