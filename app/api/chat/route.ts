@@ -635,48 +635,46 @@ Você gostaria que eu gerasse um roteiro rápido de DDS sobre este assunto para 
             }
 
             else if (toolName === 'generate_safety_image') {
-              let generatedImageBase64: string | null = null;
-              try {
-                const imgResponse = await ai.models.generateImages({
-                  model: 'imagen-4.0-generate-001',
-                  prompt: `Industrial safety visual poster art illustration of: ${toolCallArgs.prompt}, modern signs design, highly polished graphics with professional typography, high-contrast, warning colors, corporate clean workspace mood.`,
-                  config: {
-                    numberOfImages: 1,
-                    outputMimeType: 'image/jpeg',
-                    aspectRatio: '1:1',
-                  },
-                });
-                if (imgResponse?.generatedImages?.[0]?.image?.imageBytes) {
-                  generatedImageBase64 = `data:image/jpeg;base64,${imgResponse.generatedImages[0].image.imageBytes}`;
-                }
-              } catch (err) {
-                console.error('Paid Key limits crossed for Imagen generate, fall-back to custom modern SVGs:', err);
-              }
+  let generatedImageBase64: string | null = null;
+  
+  try {
+    // Usar DALL-E da OpenAI para gerar imagem
+    const dalleResponse = await openai.images.generate({
+      model: "dall-e-3",
+      prompt: `Industrial safety visual poster art illustration of: ${toolCallArgs.prompt}, modern signs design, highly polished graphics with professional typography, high-contrast, warning colors, corporate clean workspace mood.`,
+      n: 1,
+      size: "1024x1024",
+      quality: "standard",
+      response_format: "b64_json"
+    });
+    
+    if (dalleResponse.data[0]?.b64_json) {
+      generatedImageBase64 = `data:image/png;base64,${dalleResponse.data[0].b64_json}`;
+    }
+  } catch (err) {
+    console.error('Erro ao gerar imagem com DALL-E, usando fallback SVG:', err);
+  }
 
-              if (!generatedImageBase64) {
-                const cleanPrompt = (toolCallArgs.prompt || "Prioridade a Vida e Seguranca").replace(/"/g, "'");
-                const svgString = `<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <rect width="512" height="512" rx="32" fill="#0f1115"/>
-                  <circle cx="256" cy="256" r="230" fill="#141822" stroke="#ef4444" stroke-width="4" stroke-dasharray="12 4"/>
-                  
-                  <!-- Warning Sign icon -->
-                  <path d="M256 75L400 330H112L256 75Z" fill="#fee2e2" stroke="#ef4444" stroke-width="12" stroke-linejoin="round"/>
-                  <rect x="249" y="160" width="14" height="65" rx="7" fill="#dc2626"/>
-                  <circle cx="256" cy="270" r="9" fill="#dc2626"/>
-                  
-                  <text x="256" y="375" fill="#ffffff" font-family="'Inter', sans-serif" font-weight="900" font-size="24" text-anchor="middle" letter-spacing="1">PREVENÇÃO ATIVA</text>
-                  <text x="256" y="415" fill="#ef4444" font-family="'Inter', sans-serif" font-weight="700" font-size="12" text-anchor="middle" letter-spacing="3" opacity="0.9">POSTER DE SEGURANÇA INDUSTRIAL</text>
-                  
-                  <rect x="40" y="440" width="432" height="42" rx="10" fill="#1e293b" opacity="0.5"/>
-                  <text x="256" y="466" fill="#94a3b8" font-family="'Inter', sans-serif" font-weight="600" font-style="italic" font-size="11" text-anchor="middle">"${cleanPrompt.length > 55 ? cleanPrompt.substring(0, 52) + '...' : cleanPrompt}"</text>
-                </svg>`;
-                generatedImageBase64 = `data:image/svg+xml;base64,${Buffer.from(svgString).toString('base64')}`;
-              }
+  // Fallback para SVG (mantido igual)
+  if (!generatedImageBase64) {
+    const cleanPrompt = (toolCallArgs.prompt || "Prioridade a Vida e Seguranca").replace(/"/g, "'");
+    const svgString = `<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect width="512" height="512" rx="32" fill="#0f1115"/>
+      <circle cx="256" cy="256" r="230" fill="#141822" stroke="#ef4444" stroke-width="4" stroke-dasharray="12 4"/>
+      <path d="M256 75L400 330H112L256 75Z" fill="#fee2e2" stroke="#ef4444" stroke-width="12" stroke-linejoin="round"/>
+      <rect x="249" y="160" width="14" height="65" rx="7" fill="#dc2626"/>
+      <circle cx="256" cy="270" r="9" fill="#dc2626"/>
+      <text x="256" y="375" fill="#ffffff" font-family="'Inter', sans-serif" font-weight="900" font-size="24" text-anchor="middle" letter-spacing="1">PREVENÇÃO ATIVA</text>
+      <text x="256" y="415" fill="#ef4444" font-family="'Inter', sans-serif" font-weight="700" font-size="12" text-anchor="middle" letter-spacing="3" opacity="0.9">POSTER DE SEGURANÇA INDUSTRIAL</text>
+      <rect x="40" y="440" width="432" height="42" rx="10" fill="#1e293b" opacity="0.5"/>
+      <text x="256" y="466" fill="#94a3b8" font-family="'Inter', sans-serif" font-weight="600" font-style="italic" font-size="11" text-anchor="middle">"${cleanPrompt.length > 55 ? cleanPrompt.substring(0, 52) + '...' : cleanPrompt}"</text>
+    </svg>`;
+    generatedImageBase64 = `data:image/svg+xml;base64,${Buffer.from(svgString).toString('base64')}`;
+  }
 
-              controller.enqueue(encoder.encode(`\n\n🎨 **DIRETRIZ VISUAL DE SEGURANÇA GERADA!** 🎨\n\nPreparei um pôster visual exclusivo para incentivar as boas práticas industriais que você descreveu:\n\n![Pôster de Segurança](${generatedImageBase64})\n\n*"A maior ferramenta de segurança é a nossa própria conscientização operante."* Sinta-se livre para replicar ou projetar esta imagem operativa aos seus colaboradores! 🦾⚡`));
-            }
-
-         }         // fecha if (hasToolCall)
+  controller.enqueue(encoder.encode(`\n\n🎨 **DIRETRIZ VISUAL DE SEGURANÇA GERADA!** 🎨\n\nPreparei um pôster visual exclusivo para incentivar as boas práticas industriais que você descreveu:\n\n![Pôster de Segurança](${generatedImageBase64})\n\n*"A maior ferramenta de segurança é a nossa própria conscientização operante."* Sinta-se livre para replicar ou projetar esta imagem operativa aos seus colaboradores! 🦾⚡`));
+}
+      }
 
         controller.close();
       } catch (err: any) {
