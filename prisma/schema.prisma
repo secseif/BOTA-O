@@ -199,6 +199,7 @@ model User {
   ledPlans          ActionPlan[]  @relation("Leader")
   routines          Routine[]
   achievements      Achievement[]
+  userAchievements  UserAchievement[]
   eventParticipations EventParticipation[]
   eventResponses    EventResponse[]
   createdEvents     Event[]       @relation("EventCreator")
@@ -258,13 +259,11 @@ model ActionPlan {
   priority        String?      @default("media")
   risk            String?      @default("adequacao")
   
-  // Relacionamentos obrigatórios
   whoId           String
   who             User         @relation("Responsible", fields: [whoId], references: [id])
   leaderId        String
   leader          User         @relation("Leader", fields: [leaderId], references: [id])
   
-  // Campos opcionais
   teamId          String?
   team            Team?        @relation(fields: [teamId], references: [id])
   participants    String[]     @default([])
@@ -275,7 +274,6 @@ model ActionPlan {
   eventId         String?
   event           Event?       @relation(fields: [eventId], references: [id])
   
-  // Novos campos
   description     String?
   startDate       DateTime?
   dueDate         DateTime?
@@ -472,16 +470,6 @@ model UserSession {
   
   @@index([telegram_user_id])
 }
-
-
-
-
-
-//novo
-
-
-
-
 
 model ChatHistory {
   id             String   @id @default(cuid())
