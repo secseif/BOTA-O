@@ -323,13 +323,33 @@ Responda mantendo a sua personalidade motivadora, organizada e altamente prestat
             console.log(`🤖 AI triggered tool [${toolName}]:`, toolCallArgs);
 
             if (toolName === 'create_action_plan') {
-              // Gerar código único via Supabase
+              // Gerar código único via Supabase ou diretamente pelo Postgres com Prisma (mesma função get_next_unique_code)
               let code: string | null = null;
               try {
-                const { data: nextCode } = await supabase.rpc('get_next_unique_code');
-                code = nextCode;
+                const { data: nextCode, error: rpcError } = await supabase.rpc('get_next_unique_code');
+                if (!rpcError && nextCode) {
+                  code = nextCode;
+                  console.log(`✅ Código único gerado via Supabase RPC: ${code}`);
+                } else if (rpcError) {
+                  console.warn('⚠️ Supabase RPC erro:', rpcError);
+                }
               } catch (err) {
                 console.error('Erro na geração do código Supabase do assistente:', err);
+              }
+
+              // Se falhar via Supabase RPC, tenta com a conexão direta Prisma para invocar a mesma função postgres
+              if (!code) {
+                try {
+                  const result = await prisma.$queryRawUnsafe<{ get_next_unique_code: string }[]>(
+                    'SELECT get_next_unique_code() as "get_next_unique_code"'
+                  );
+                  if (result && result[0] && result[0].get_next_unique_code) {
+                    code = result[0].get_next_unique_code;
+                    console.log(`✅ Código gerado via Prisma query direct: ${code}`);
+                  }
+                } catch (prismaErr) {
+                  console.error('Erro na geração do código via Prisma query:', prismaErr);
+                }
               }
 
               if (!code) {
