@@ -6,26 +6,15 @@ import { MainLayout } from '@/components/MainLayout'
 import { getDashboardStats, getTeamStats, getDashboardActions } from '@/app/actions/stats'
 import { updateActionPlan } from '@/app/actions/plans'
 import { cn } from '@/lib/utils'
-import { LayoutDashboard, CheckCircle2, TrendingUp, Users, Calendar, AlertCircle, Clock, Trophy } from 'lucide-react'
+import { LayoutDashboard, CheckCircle2, TrendingUp, Calendar, Clock, Trophy } from 'lucide-react'
 import { FormattedDate } from '@/components/FormattedDate'
 import { usePusher } from '@/hooks/usePusher'
 import Image from 'next/image'
-import { 
-  BarChart, 
-  Bar, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
-  ResponsiveContainer, 
-  Cell,
-  PieChart,
-  Pie
-} from 'recharts'
+
 
 export default function DashboardPage() {
   const [stats, setStats] = useState<any>(null)
-  const [teamStats, setTeamStats] = useState<any[]>([])
+  const [setTeamStats] = useState<any[]>([])
   const [dashboardActions, setDashboardActions] = useState<any[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isRefreshing, setIsRefreshing] = useState(false)
@@ -79,9 +68,9 @@ export default function DashboardPage() {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
         <div>
           <h2 className="text-3xl font-black tracking-tighter text-on-surface leading-none mb-1 italic uppercase">
-            Visão <span className="text-blue-500">Geral</span>
+            Visão <span className="text-primary">Geral</span>
             {isRefreshing && (
-              <span className="ml-4 inline-flex items-center gap-2 text-[10px] bg-blue-500/20 text-blue-500 px-2 py-1 rounded-full animate-pulse tracking-widest normal-case italic font-bold">
+              <span className="ml-4 inline-flex items-center gap-2 text-[10px] bg-primary/20 text-primary px-2 py-1 rounded-full animate-pulse tracking-widest normal-case italic font-bold">
                 <Clock className="w-3 h-3" /> Atualizando...
               </span>
             )}
@@ -92,12 +81,12 @@ export default function DashboardPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
         {[
-          { label: 'Concluídas', value: stats?.counts?.CONCLUIDA || 0, icon: CheckCircle2, color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
+          { label: 'Concluídas', value: stats?.counts?.CONCLUIDA || 0, icon: CheckCircle2, color: 'text-tertiary', bg: 'bg-tertiary/10' },
           { label: 'Atrasadas', value: stats?.counts?.ATRASADA || 0, icon: Calendar, color: 'text-error', bg: 'bg-error/10' },
-          { label: 'Em Andamento', value: stats?.counts?.EM_ANDAMENTO || 0, icon: TrendingUp, color: 'text-blue-500', bg: 'bg-blue-500/10' },
+          { label: 'Em Andamento', value: stats?.counts?.EM_ANDAMENTO || 0, icon: TrendingUp, color: 'text-primary', bg: 'bg-primary/10' },
           { label: 'Total Aberta', value: (stats?.counts?.EM_ANDAMENTO || 0) + (stats?.counts?.ATRASADA || 0), icon: LayoutDashboard, color: 'text-orange-500', bg: 'bg-orange-500/10' }
         ].map((item, i) => (
-          <div key={i} className="bg-[#0f1115] p-5 rounded-2xl border border-white/5 flex items-center gap-4 hover:border-blue-500/30 transition-all group shadow-xl">
+          <div key={i} className="bg-surface-container p-5 rounded-2xl border border-outline/10 flex items-center gap-4 hover:border-primary/30 transition-all group shadow-xl">
             <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center transition-transform group-hover:scale-110 shrink-0", item.bg)}>
               <item.icon className={cn("w-5 h-5", item.color)} />
             </div>
@@ -113,13 +102,13 @@ export default function DashboardPage() {
         <div className="flex items-center justify-between mb-6">
           <div>
             <h3 className="text-xl font-black text-white uppercase italic tracking-tighter">
-              Ações do <span className="text-blue-500">Dia & Urgentes</span>
+              Ações do <span className="text-primary">Dia & Urgentes</span>
             </h3>
             <p className="text-white/40 text-[10px] font-bold uppercase tracking-[0.2em] mt-1">Monitoramento em tempo real de prioridades críticas.</p>
           </div>
         </div>
 
-        <div className="bg-[#0f1115] rounded-[2.5rem] border border-white/5 overflow-hidden shadow-2xl">
+        <div className="bg-surface-container rounded-3xl border border-outline/10 overflow-hidden shadow-2xl">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
@@ -148,7 +137,7 @@ export default function DashboardPage() {
                           <div className="flex items-center gap-2 mb-1">
                             <span className="text-sm font-bold text-white">{action.what}</span>
                             {new Date(action.createdAt).toDateString() === new Date().toDateString() && (
-                              <span className="bg-blue-500 text-[8px] font-black text-white px-1.5 py-0.5 rounded uppercase tracking-widest">Novo</span>
+                              <span className="bg-primary text-[8px] font-black text-white px-1.5 py-0.5 rounded uppercase tracking-widest">Novo</span>
                             )}
                           </div>
                           <div className="flex flex-col gap-1">
@@ -160,8 +149,8 @@ export default function DashboardPage() {
                             )}
                             {action.event && (
                               <div className="flex items-center gap-1.5 mt-0.5">
-                                <Trophy className="w-2.5 h-2.5 text-blue-500/70" />
-                                <span className="text-[9px] text-blue-500 font-bold uppercase tracking-widest bg-blue-500/10 px-1.5 py-0.5 rounded">
+                                <Trophy className="w-2.5 h-2.5 text-primary/70" />
+                                <span className="text-[9px] text-primary font-bold uppercase tracking-widest bg-primary/10 px-1.5 py-0.5 rounded">
                                   Evento: {action.event.title}
                                 </span>
                               </div>
@@ -171,7 +160,7 @@ export default function DashboardPage() {
                       </td>
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-xl bg-white/5 flex items-center justify-center text-[10px] font-bold text-blue-500 border border-white/10 overflow-hidden">
+                          <div className="w-8 h-8 rounded-xl bg-white/5 flex items-center justify-center text-[10px] font-bold text-primary border border-white/10 overflow-hidden">
                             {action.who?.image ? (
                               <Image src={action.who.image} alt="" width={32} height={32} className="object-cover" referrerPolicy="no-referrer" />
                             ) : (
@@ -185,7 +174,7 @@ export default function DashboardPage() {
                         <div className="flex items-center justify-center gap-2 text-xs font-mono">
                           <span className="text-white/40"><FormattedDate date={action.createdAt} /></span>
                           <span className="text-white/20">/</span>
-                          <span className="text-blue-500 font-bold"><FormattedDate date={action.when} /></span>
+                          <span className="text-primary font-bold"><FormattedDate date={action.when} /></span>
                         </div>
                       </td>
                       <td className="px-6 py-4 text-center">
@@ -193,7 +182,7 @@ export default function DashboardPage() {
                           "px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-tighter",
                           action.prioritySLA === 'URGENTE_24H' ? "bg-error/20 text-error" : 
                           action.prioritySLA === 'IMPORTANTE_7D' ? "bg-orange-500/20 text-orange-500" :
-                          "bg-blue-500/20 text-blue-500"
+                          "bg-primary/20 text-primary"
                         )}>
                           {action.prioritySLA === 'URGENTE_24H' ? 'URGENTE' : 
                            action.prioritySLA === 'IMPORTANTE_7D' ? 'MÉDIO' : 'NORMAL'}
@@ -222,7 +211,7 @@ export default function DashboardPage() {
                               }
                               
                             }}
-                            className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center hover:bg-emerald-500 hover:text-white transition-all group/btn"
+                            className="w-8 h-8 rounded-lg bg-tertiary/10 text-tertiary flex items-center justify-center hover:bg-tertiary hover:text-white transition-all group/btn"
                             title="Concluir Ação"
                           >
                             <CheckCircle2 className="w-4 h-4" />
