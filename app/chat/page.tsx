@@ -26,7 +26,6 @@ import {
   Download
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import Image from 'next/image';
 import { 
   BarChart, 
   Bar, 
@@ -99,30 +98,87 @@ export default function ChatPage() {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isLoading]);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const resizeAndCompressImage = (file: File): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        try {
+          const rawResult = event.target?.result as string;
+          const img = new window.Image();
+          img.onload = () => {
+            try {
+              const canvas = document.createElement('canvas');
+              const maxDim = 1024; // Resolução ideal para o Gemini interpretar texto mantendo o corpo levíssimo
+              let width = img.width;
+              let height = img.height;
+
+              if (width > height) {
+                if (width > maxDim) {
+                  height = Math.round((height * maxDim) / width);
+                  width = maxDim;
+                }
+              } else {
+                if (height > maxDim) {
+                  width = Math.round((width * maxDim) / height);
+                  height = maxDim;
+                }
+              }
+
+              canvas.width = width;
+              canvas.height = height;
+              const ctx = canvas.getContext('2d');
+              if (ctx) {
+                ctx.drawImage(img, 0, 0, width, height);
+                // Comprime como JPEG com qualidade progressiva de 75%
+                const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.75);
+                resolve(compressedDataUrl);
+              } else {
+                resolve(rawResult);
+              }
+            } catch (canvasErr) {
+              console.warn('Sandbox or browser restricted canvas ops; falling back to raw base64:', canvasErr);
+              resolve(rawResult);
+            }
+          };
+          img.onerror = () => {
+            resolve(rawResult);
+          };
+          img.src = rawResult;
+        } catch (imgErr) {
+          console.error('Image loading initialization failed, falling back to raw:', imgErr);
+          resolve(event.target?.result as string);
+        }
+      };
+      reader.onerror = (err) => reject(err);
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files) return;
 
-    Array.from(files).forEach((file) => {
+    for (const file of Array.from(files)) {
       if (!file.type.startsWith('image/')) {
         alert('Por favor, envie apenas arquivos de imagem para extração (fotos/prints).');
-        return;
+        continue;
       }
 
-      const reader = new FileReader();
-      reader.onloadend = () => {
+      try {
+        const compressedData = await resizeAndCompressImage(file);
         setAttachedFiles((prev) => [
           ...prev,
           {
             id: crypto.randomUUID(),
             name: file.name,
-            type: file.type,
-            data: reader.result as string
+            type: 'image/jpeg',
+            data: compressedData
           }
         ]);
-      };
-      reader.readAsDataURL(file);
-    });
+      } catch (err) {
+        console.error('Erro ao processar imagem:', err);
+      }
+    }
 
     e.target.value = ''; // Reset file input
   };
@@ -402,7 +458,7 @@ export default function ChatPage() {
                               <div className="flex flex-wrap gap-2 pt-2 border-t border-white/5">
                                 {message.attachedImages.map((src, i) => (
                                   <div key={i} className="relative w-16 h-16 rounded-lg overflow-hidden border border-white/10">
-                                    <Image src={src} alt="user uploaded evidence" fill className="object-cover" referrerPolicy="no-referrer" />
+                                    <img src={src} alt="user uploaded evidence" className="w-full h-full object-cover" />
                                   </div>
                                 ))}
                               </div>
@@ -456,7 +512,7 @@ export default function ChatPage() {
               <div className="flex flex-wrap gap-2 p-2 bg-[#10141b]/50 border border-white/5 rounded-2xl">
                 {attachedFiles.map((file) => (
                   <div key={file.id} className="relative w-14 h-14 rounded-lg overflow-hidden border border-white/10 group">
-                    <Image src={file.data} alt="file preview" fill className="object-cover" referrerPolicy="no-referrer" />
+                    <img src={file.data} alt="file preview" className="w-full h-full object-cover" />
                     <button
                       onClick={() => removeAttachedFile(file.id)}
                       className="absolute top-1 right-1 bg-black/60 hover:bg-rose-500 text-white rounded-full p-0.5 transition-colors"
