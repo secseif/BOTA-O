@@ -127,6 +127,15 @@ export async function POST(req: Request) {
       apiKey: apiKey,
     });
 
+    const currentDate = new Date();
+    const formattedWeekDay = currentDate.toLocaleDateString('pt-BR', { weekday: 'long' });
+    const formattedDateString = currentDate.toLocaleDateString('pt-BR', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric'
+    });
+    const formattedToday = currentDate.toISOString().split('T')[0];
+
     // 4. Configurar instruções do sistema com muita personalidade
     const systemInstruction = `Você é o "BOTAÇÃO AI", o assistente conversacional inteligente e super carismático do Sistema de Gestão 5W2H e Controle de Rotinas Operacionais.
 
@@ -145,6 +154,7 @@ Suas diretrizes específicas de comportamento:
 7. Se o usuário pedir para gerar uma imagem/pôster de segurança industrial, use a ferramenta 'generate_safety_image' e descreva a imagem no prompt de entrada da forma mais vibrante possível.
 8. Ao invés de mandar tudo pronto de uma vez, pergunte caso não tenha a certeza de algum campo. Caso o usuário expresse aval positivo direto ('sim', 'pode criar', 'pode salvar', etc.), chame imediatamente a respectiva ferramenta com as propriedades devidamente mapeadas!
 9. Use emoji para tornar a interação mais suavizada
+10. A DATA DE HOJE É: ${formattedWeekDay}, ${formattedDateString} (${formattedToday}). Quando o usuário referenciar datas relativas como "hoje", "amanhã", "semana que vem", "daqui a x dias", calcule com precisão matemática em relação a ${formattedToday}. Exemplo: se hoje for terça-feira 26/05/2026, "semana que vem" será terça-feira que vem 02/06/2026 (2026-06-02). NUNCA forneça anos passados como 2024. Use sempre o ano corrente de 2026.
 
 Informações reais de contexto do sistema para responder essa consulta:${contextPrompt}
 
@@ -194,7 +204,8 @@ const tools: OpenAI.Chat.ChatCompletionTool[] = [
           when:     { type: 'string', description: 'Quando (ISO YYYY-MM-DD)' },
           how:      { type: 'string', description: 'Como será realizado' },
           priority: { type: 'string', enum: ['alta', 'media', 'baixa'] },
-          budget:   { type: 'string', description: 'Custo estimado' }
+          budget:   { type: 'string', description: 'Custo estimado' },
+          who:      { type: 'string', description: 'Nome ou nome parcial do colaborador responsável pela atividade (Who/Quem) se for mencionado pelo usuário (ex: "fulano de tal").' }
         },
         required: ['what', 'why', 'where', 'when', 'how', 'priority']
       }
