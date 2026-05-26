@@ -99,76 +99,30 @@ export default function ChatPage() {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isLoading]);
 
-  const resizeAndCompressImage = (file: File): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const img = new window.Image();
-        img.onload = () => {
-          const canvas = document.createElement('canvas');
-          const maxDim = 1024; // Resolução ideal para o Gemini interpretar texto mantendo o corpo levíssimo
-          let width = img.width;
-          let height = img.height;
-
-          if (width > height) {
-            if (width > maxDim) {
-              height = Math.round((height * maxDim) / width);
-              width = maxDim;
-            }
-          } else {
-            if (height > maxDim) {
-              width = Math.round((width * maxDim) / height);
-              height = maxDim;
-            }
-          }
-
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext('2d');
-          if (ctx) {
-            ctx.drawImage(img, 0, 0, width, height);
-            // Comprime como JPEG com qualidade progressiva de 75%
-            const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.75);
-            resolve(compressedDataUrl);
-          } else {
-            resolve(event.target?.result as string);
-          }
-        };
-        img.onerror = () => {
-          resolve(event.target?.result as string);
-        };
-        img.src = event.target?.result as string;
-      };
-      reader.onerror = (err) => reject(err);
-      reader.readAsDataURL(file);
-    });
-  };
-
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files) return;
 
-    for (const file of Array.from(files)) {
+    Array.from(files).forEach((file) => {
       if (!file.type.startsWith('image/')) {
         alert('Por favor, envie apenas arquivos de imagem para extração (fotos/prints).');
-        continue;
+        return;
       }
 
-      try {
-        const compressedData = await resizeAndCompressImage(file);
+      const reader = new FileReader();
+      reader.onloadend = () => {
         setAttachedFiles((prev) => [
           ...prev,
           {
             id: crypto.randomUUID(),
             name: file.name,
-            type: 'image/jpeg',
-            data: compressedData
+            type: file.type,
+            data: reader.result as string
           }
         ]);
-      } catch (err) {
-        console.error('Erro ao processar imagem:', err);
-      }
-    }
+      };
+      reader.readAsDataURL(file);
+    });
 
     e.target.value = ''; // Reset file input
   };
