@@ -13,7 +13,6 @@ interface StatusCount {
   _count: { _all: number };
   status: string;
 }
-
 /**
  * Helper para construir o gráfico e o corpo do PDF e retornar um Buffer binário
  */
