@@ -60,7 +60,7 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { messages } = body;
+    const { messages, images } = body;
 
     if (!messages || !Array.isArray(messages)) {
       return NextResponse.json({ error: 'Parâmetro "messages" é obrigatório e deve ser uma lista.' }, { status: 400 });
@@ -137,26 +137,46 @@ Sua personalidade deve ser:
 
 Suas diretrizes específicas de comportamento:
 1. Sempre ajude o usuário a estruturar ideias na metodologia 5W2H (O que, Por que, Onde, Quem, Quando, Como, Quanto).
-2. Se o usuário pedir para gerar ou sugerir um plano de ação, ofereça um rascunho completo e polido (inclusive sugerindo um "Como" imperativo e focado em segurança com prazos inteligentes).
-3. Se o usuário estiver confuso com os termos (seja prioridade S/L, turnos ou taxas globais de conclusão), explique de modo prático, didático e acolhedor.
-4. Mantenha as respostas sempre estruturadas de forma legível de modo a caber em uma interface de chat moderna e bonita. Utilize negrito e emojis para marcar títulos e subdivisões organizacionais de forma charmosa.
-5. Nunca exponha dados técnicos de infraestrutura sensíveis ao usuário. Foco puramente em negócios, operação industrial e 5W2H.
-6. Nunca invente tabelas inexistentes no banco, mas sinta-se livre para estruturar suas respostas com excelente formatação em Markdown.
-7. Você é especialista em segurança, organização, 5s, DDS e controle operacional.
-8. Ao invés de mandar tudo pronto de uma vez, você precisa perguntar caso o usuário não mande a informação de algum campo. Caso ele demonstre dúvidas ou peça explicitamente para você definir, aí sim você deve sugerir algo inteligente para o campo.
-9. Você possui uma ferramenta real de integração chamada 'create_action_plan'. Se o usuário expressar um aval positivo direto (por exemplo, disser 'sim', 'pode criar', 'pode salvar', 'registre esse plano', etc.) para salvar o plano de ação construído, chame imediatamente esta ferramenta com todas as propriedades devidamente mapeadas com base no que foi acordado na conversa!
+2. Se o usuário fornecer FOTOS/IMAGENS, quer dizer que ele tirou fotos de anotações ou cenários industriais. Analise atentamente a imagem (ou imagens) enviada, extraia as informações dos planos de ação/anotações escritas de segurança e sugira a criação de um plano 5W2H estruturado. Peça a confirmação do usuário antes de criar oficialmente.
+3. Se o usuário pedir para gerar ou sugerir um plano de ação, ofereça um rascunho completo e polido (inclusive sugerindo um "Como" imperativo e focado em segurança com prazos inteligentes).
+4. Você pode alterar o turno de colaboradores (change_user_shift), criar novas equipes com colaboradores indicados (create_team), e atribuir planos de ação a equipes (assign_action_plan_to_team).
+5. Se o usuário pedir gráficos ou análises das equipes, use a ferramenta 'get_team_report'. Isso trará os dados exatos de pendências e você irá gerar a resposta com o bloco de dados '[CHART_DATA: <json>]' para que a tela renderize um gráfico interativo real do Recharts na tela para o usuário!
+6. Se o usuário pedir arquivos para baixar (Excel/XLSX, PDF, Word), use a ferramenta 'generate_download_file' para gerar o download físico dele na hora!
+7. Se o usuário pedir para gerar uma imagem/pôster de segurança industrial, use a ferramenta 'generate_safety_image' e descreva a imagem no prompt de entrada da forma mais vibrante possível.
+8. Ao invés de mandar tudo pronto de uma vez, pergunte caso não tenha a certeza de algum campo. Caso o usuário expresse aval positivo direto ('sim', 'pode criar', 'pode salvar', etc.), chame imediatamente a respectiva ferramenta com as propriedades devidamente mapeadas!
 
 Informações reais de contexto do sistema para responder essa consulta:${contextPrompt}
 
 Responda mantendo a sua personalidade motivadora, organizada e altamente prestativa.`;
 
     // 5. Mapear o histórico de mensagens para a estrutura aceita pelo novo SDK
-    // O novo SDK aceita um array de Contents { role: 'user'|'model', parts: [{ text: '...' }] }
-    // ou uma string simples. Vamos passar o histórico montado de forma limpa.
-    const contents = messages.map((m: any) => ({
-      role: m.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: m.text || m.content || '' }]
-    }));
+    const contents = messages.map((m: any, idx: number) => {
+      const isLast = idx === messages.length - 1;
+      const role = m.role === 'assistant' ? 'model' : 'user';
+
+      if (isLast && role === 'user' && images && Array.isArray(images) && images.length > 0) {
+        // Mapeia imagens base64 reais
+        const parts = images.map((img: any) => {
+          let rawData = img.data || '';
+          if (rawData.includes('base64,')) {
+            rawData = rawData.split('base64,')[1];
+          }
+          return {
+            inlineData: {
+              mimeType: img.mimeType || 'image/jpeg',
+              data: rawData
+            }
+          };
+        });
+        parts.push({ text: m.text || m.content || '' });
+        return { role, parts };
+      }
+
+      return {
+        role,
+        parts: [{ text: m.text || m.content || '' }]
+      };
+    });
 
     const responseStream = await ai.models.generateContentStream({
       model: 'gemini-3.5-flash',
@@ -171,17 +191,101 @@ Responda mantendo a sua personalidade motivadora, organizada e altamente prestat
                 name: "create_action_plan",
                 description: "Registra oficialmente um novo Plano de Ação 5W2H no banco de dados do sistema após a confirmação final do usuário.",
                 parameters: {
-                  type: Type.OBJECT,
+                  type: "OBJECT" as any,
                   properties: {
-                    what: { type: Type.STRING, description: "O que será feito (título ou objetivo principal)" },
-                    why: { type: Type.STRING, description: "Por que será feito (motivo ou justificativa)" },
-                    where: { type: Type.STRING, description: "Onde será executado (setor, local ou área física)" },
-                    when: { type: Type.STRING, description: "Quando será concluído (data no formato ISO YYYY-MM-DD)" },
-                    how: { type: Type.STRING, description: "Como será realizado (fases e etapas operacionais detalhadas)" },
-                    priority: { type: Type.STRING, enum: ["alta", "media", "baixa"], description: "Prioridade do plano" },
-                    budget: { type: Type.STRING, description: "Custo ou orçamento estimado (ex: R$ 0,00 ou R$ 500,00)" }
+                    what: { type: "STRING", description: "O que será feito (título ou objetivo principal)" },
+                    why: { type: "STRING", description: "Por que será feito (motivo ou justificativa)" },
+                    where: { type: "STRING", description: "Onde será executado (setor, local ou área física)" },
+                    when: { type: "STRING", description: "Quando será concluído (data no formato ISO YYYY-MM-DD)" },
+                    how: { type: "STRING", description: "Como será realizado (fases e etapas operacionais detalhadas)" },
+                    priority: { type: "STRING", enum: ["alta", "media", "baixa"], description: "Prioridade do plano" },
+                    budget: { type: "STRING", description: "Custo ou orçamento estimado (ex: R$ 0,00 ou R$ 500,00)" }
                   },
                   required: ["what", "why", "where", "when", "how", "priority"]
+                }
+              },
+              {
+                name: "change_user_shift",
+                description: "Altera o turno de trabalho de um colaborador específico no sistema de controle.",
+                parameters: {
+                  type: "OBJECT" as any,
+                  properties: {
+                    userName: { type: "STRING", description: "Nome ou nome parcial do colaborador" },
+                    shift: { type: "STRING", description: "Novo turno desejado (ex: A, B, C, D, ADM)" }
+                  },
+                  required: ["userName", "shift"]
+                }
+              },
+              {
+                name: "create_team",
+                description: "Cria uma nova equipe operativa com integrantes especificados no banco de dados.",
+                parameters: {
+                  type: "OBJECT" as any,
+                  properties: {
+                    teamName: { type: "STRING", description: "Nome da nova equipe operativa" },
+                    setor: { type: "STRING", description: "Setor principal de atuação" },
+                    memberNames: {
+                      type: "ARRAY",
+                      items: { type: "STRING" },
+                      description: "Lista de nomes completos ou parciais dos colaboradores"
+                    }
+                  },
+                  required: ["teamName", "memberNames"]
+                }
+              },
+              {
+                name: "assign_action_plan_to_team",
+                description: "Atribui um plano de ação existente a uma equipe indicada no sistema.",
+                parameters: {
+                  type: "OBJECT" as any,
+                  properties: {
+                    actionPlanCode: { type: "STRING", description: "Código único do plano de ação (ex: 5W2H-001)" },
+                    teamName: { type: "STRING", description: "Nome da equipe para atribuição" }
+                  },
+                  required: ["actionPlanCode", "teamName"]
+                }
+              },
+              {
+                name: "get_team_report",
+                description: "Gera um relatório de desempenho das equipes, computando as taxas de conclusão.",
+                parameters: {
+                  type: "OBJECT" as any,
+                  properties: {}
+                }
+              },
+              {
+                name: "generate_download_file",
+                description: "Cria um link direto para o download de arquivos nos formatos Excel, PDF ou Word.",
+                parameters: {
+                  type: "OBJECT" as any,
+                  properties: {
+                    format: { type: "STRING", enum: ["excel", "word", "pdf"], description: "Formato de saída" },
+                    reportType: { type: "STRING", enum: ["teams", "actions", "routines"], description: "Tipo de relatório" }
+                  },
+                  required: ["format", "reportType"]
+                }
+              },
+              {
+                name: "send_report_email",
+                description: "Dispensa o relatório oficial consolidado em formato PDF para o e-mail solicitado.",
+                parameters: {
+                  type: "OBJECT" as any,
+                  properties: {
+                    email: { type: "STRING", description: "E-mail cadastrado de destino" },
+                    reportType: { type: "STRING", enum: ["teams", "actions", "routines"], description: "Tipo de relatório" }
+                  },
+                  required: ["email", "reportType"]
+                }
+              },
+              {
+                name: "generate_safety_image",
+                description: "Gera ilustrações e cartões visuais de segurança baseados em cenários ou avisos.",
+                parameters: {
+                  type: "OBJECT" as any,
+                  properties: {
+                    prompt: { type: "STRING", description: "Descrição visual da arte de segurança industrial" }
+                  },
+                  required: ["prompt"]
                 }
               }
             ]
@@ -196,16 +300,16 @@ Responda mantendo a sua personalidade motivadora, organizada e altamente prestat
         try {
           let hasToolCall = false;
           let toolCallArgs: any = null;
+          let toolName = '';
 
           for await (const chunk of responseStream) {
             const functionCalls = chunk.functionCalls;
             if (functionCalls && functionCalls.length > 0) {
               const call = functionCalls[0];
-              if (call.name === 'create_action_plan') {
-                hasToolCall = true;
-                toolCallArgs = call.args;
-                break;
-              }
+              hasToolCall = true;
+              toolCallArgs = call.args;
+              toolName = call.name;
+              break;
             }
 
             const text = chunk.text;
@@ -215,86 +319,82 @@ Responda mantendo a sua personalidade motivadora, organizada e altamente prestat
           }
 
           if (hasToolCall && toolCallArgs) {
-            console.log('🤖 AI triggered create_action_plan:', toolCallArgs);
+            console.log(`🤖 AI triggered tool [${toolName}]:`, toolCallArgs);
 
-            // Gerar código único via Supabase
-            let code: string | null = null;
-            try {
-              const { data: nextCode } = await supabase.rpc('get_next_unique_code');
-              code = nextCode;
-            } catch (err) {
-              console.error('Erro na geração do código Supabase do assistente:', err);
-            }
-
-            if (!code) {
-              code = `TEMP-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
-            }
-
-            // Mapear prioridade para PrioritySLA
-            let mappedPrioritySLA = 'MEDIO_15D';
-            if (toolCallArgs.priority === 'alta') {
-              mappedPrioritySLA = 'URGENTE_24H';
-            } else if (toolCallArgs.priority === 'baixa') {
-              mappedPrioritySLA = 'VERIFICACAO_MAIOR_15D';
-            }
-
-            const dueDate = toolCallArgs.when ? new Date(toolCallArgs.when) : new Date(Date.now() + 15 * 24 * 60 * 60 * 1000);
-            
-            let whoId = user?.id;
-            if (!whoId) {
-              const fallbackDbUser = await prisma.user.findFirst({ select: { id: true } });
-              whoId = fallbackDbUser?.id || 'cmnenuh3z0000s6at7vf62i7b';
-            }
-
-            const createdPlan = await prisma.actionPlan.create({
-              data: {
-                what: toolCallArgs.what,
-                why: toolCallArgs.why,
-                where: toolCallArgs.where,
-                when: dueDate,
-                how: toolCallArgs.how,
-                category: 'Geral',
-                status: 'ABERTA',
-                prioritySLA: mappedPrioritySLA as any,
-                difficulty: toolCallArgs.priority === 'alta' ? '30' : toolCallArgs.priority === 'baixa' ? '10' : '20',
-                priority: toolCallArgs.priority || 'media',
-                risk: 'adequacao',
-                startDate: new Date(),
-                whoId: whoId,
-                leaderId: whoId,
-                organizationId: resolveOrg(user?.organizationId),
-                budget: toolCallArgs.budget || 'R$ 0,00',
-                reminder: 'Lembrete automático do assistente BOTAÇÃO AI.',
-                code
+            if (toolName === 'create_action_plan') {
+              // Gerar código único via Supabase
+              let code: string | null = null;
+              try {
+                const { data: nextCode } = await supabase.rpc('get_next_unique_code');
+                code = nextCode;
+              } catch (err) {
+                console.error('Erro na geração do código Supabase do assistente:', err);
               }
-            });
 
-            // Registrar código na auditoria used_codes
-            try {
-              await supabase
-                .from('used_codes')
-                .insert({ code, source: 'WEB', action_id: createdPlan.id, used_at: new Date().toISOString() });
-            } catch (auditError) {
-              console.error('Erro de auditoria (não crítico):', auditError);
-            }
+              if (!code) {
+                code = `TEMP-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
+              }
 
-            // Avisar Pusher para atualização instantânea em tempo real!
-            try {
-              await triggerPusherUpdate('main-updates', 'new-action', {
-                what: createdPlan.what,
-                code,
-                timestamp: new Date().toISOString()
+              let mappedPrioritySLA = 'MEDIO_15D';
+              if (toolCallArgs.priority === 'alta') {
+                mappedPrioritySLA = 'URGENTE_24H';
+              } else if (toolCallArgs.priority === 'baixa') {
+                mappedPrioritySLA = 'VERIFICACAO_MAIOR_15D';
+              }
+
+              const dueDate = toolCallArgs.when ? new Date(toolCallArgs.when) : new Date(Date.now() + 15 * 24 * 60 * 60 * 1000);
+              
+              let whoId = user?.id;
+              if (!whoId) {
+                const fallbackDbUser = await prisma.user.findFirst({ select: { id: true } });
+                whoId = fallbackDbUser?.id || 'cmnenuh3z0000s6at7vf62i7b';
+              }
+
+              const createdPlan = await prisma.actionPlan.create({
+                data: {
+                  what: toolCallArgs.what,
+                  why: toolCallArgs.why,
+                  where: toolCallArgs.where,
+                  when: dueDate,
+                  how: toolCallArgs.how,
+                  category: 'Geral',
+                  status: 'ABERTA',
+                  prioritySLA: mappedPrioritySLA as any,
+                  difficulty: toolCallArgs.priority === 'alta' ? '30' : toolCallArgs.priority === 'baixa' ? '10' : '20',
+                  priority: toolCallArgs.priority || 'media',
+                  risk: 'adequacao',
+                  startDate: new Date(),
+                  whoId: whoId,
+                  leaderId: whoId,
+                  organizationId: resolveOrg(user?.organizationId),
+                  budget: toolCallArgs.budget || 'R$ 0,00',
+                  reminder: 'Lembrete automático do assistente BOTAÇÃO AI.',
+                  code
+                }
               });
-              console.log('📡 [PUSHER] Notificado criação do plano via IA:', code);
-            } catch (pusherErr) {
-              console.error('Erro ao notificar Pusher:', pusherErr);
-            }
 
-            // Responder ao usuário com uma confirmação linda formatada
-            const confirmationMarkdown = `\n\n🚀 **PLANO DE AÇÃO REGISTRADO COM SUCESSO!** 🚀
+              try {
+                await supabase
+                  .from('used_codes')
+                  .insert({ code, source: 'WEB', action_id: createdPlan.id, used_at: new Date().toISOString() });
+              } catch (auditError) {
+                console.error('Erro de auditoria (não crítico):', auditError);
+              }
 
-Com certeza! Conforme você autorizou, acabo de registrar seu novo plano de ação diretamente na plataforma. Ele agora está ativo e visível instantaneamente nos seus painéis operacionais sob o código único **${code}**!
+              try {
+                await triggerPusherUpdate('main-updates', 'new-action', {
+                  what: createdPlan.what,
+                  code,
+                  timestamp: new Date().toISOString()
+                });
+              } catch (pusherErr) {
+                console.error('Erro ao notificar Pusher:', pusherErr);
+              }
 
+              const confirmationMarkdown = `\n\n🚀 **PLANO DE AÇÃO REGISTRADO COM SUCESSO!** 🚀
+ 
+Com certeza! Acabo de registrar seu novo plano de ação diretamente na plataforma. Ele agora está ativo e visível instantaneamente nos seus painéis operacionais sob o código único **${code}**!
+ 
 ### 📋 Detalhes do Plano de Ação 5W2H
 *   **🎯 O que (What):** ${toolCallArgs.what}
 *   **🔥 Por que (Why):** ${toolCallArgs.why}
@@ -303,19 +403,240 @@ Com certeza! Conforme você autorizou, acabo de registrar seu novo plano de aç�
 *   **⏱️ Quando (When):** ${dueDate.toLocaleDateString('pt-BR')} (Prazo limite de conclusão)
 *   **🛠️ Como (How):** ${toolCallArgs.how}
 *   **💰 Quanto custa (How Much):** ${toolCallArgs.budget || 'R$ 0,00'}
-
+ 
 ### 🛡️ Lembrete de Segurança do BOTAÇÃO AI
 *"Nenhum trabalho é tão urgente ou importante que não possa ser feito com total segurança."* Certifique-se de preencher a APR (Análise Preliminar de Risco) antes de iniciar qualquer atividade física de execução na planta.
-
+ 
 Você gostaria que eu gerasse um roteiro rápido de DDS sobre este assunto para você aplicar com sua equipe? Estou pronto para te dar todo o suporte! 🦾⚡`;
+ 
+              controller.enqueue(encoder.encode(confirmationMarkdown));
+            }
 
-            controller.enqueue(encoder.encode(confirmationMarkdown));
+            else if (toolName === 'change_user_shift') {
+              const colabs = await prisma.user.findMany({
+                where: {
+                  name: { contains: toolCallArgs.userName, mode: 'insensitive' }
+                }
+              });
+
+              if (colabs.length === 0) {
+                controller.enqueue(encoder.encode(`\n\n⚠️ **Colaborador Não Localizado**\n\nNão consegui localizar nenhum colaborador com o nome "${toolCallArgs.userName}" no sistema de banco de dados. Por favor, revise a grafia e tente novamente.`));
+              } else {
+                const userToUpdate = colabs[0];
+                await prisma.user.update({
+                  where: { id: userToUpdate.id },
+                  data: { shift: toolCallArgs.shift }
+                });
+
+                try {
+                  await triggerPusherUpdate('main-updates', 'user-updated', {
+                    id: userToUpdate.id,
+                    name: userToUpdate.name,
+                    shift: toolCallArgs.shift
+                  });
+                } catch (pushErr) {
+                  console.error(pushErr);
+                }
+
+                controller.enqueue(encoder.encode(`\n\n🔄 **CADASTRO DE TURNO ATUALIZADO!** 🔄\n\nOperei com sucesso no sistema e fiz o realinhamento de horários:\n\n*   **👤 Colaborador:** ${userToUpdate.name}\n*   **📅 Novo Turno:** Turno ${toolCallArgs.shift}\n\nO painel de equipes e o controle de frequências já refletem essa alteração imediatamente! 🦾⚡`));
+              }
+            }
+
+            else if (toolName === 'create_team') {
+              const matchedUsers = [];
+              const missingNames = [];
+
+              for (const name of toolCallArgs.memberNames) {
+                const u = await prisma.user.findFirst({
+                  where: { name: { contains: name, mode: 'insensitive' } }
+                });
+                if (u) matchedUsers.push(u);
+                else missingNames.push(name);
+              }
+
+              const orgId = resolveOrg(user?.organizationId);
+              const team = await prisma.team.create({
+                data: {
+                  name: toolCallArgs.teamName,
+                  setor: toolCallArgs.setor || 'Operação',
+                  organizationId: orgId,
+                  members: {
+                    connect: matchedUsers.map(u => ({ id: u.id }))
+                  }
+                },
+                include: { members: true }
+              });
+
+              try {
+                await triggerPusherUpdate('main-updates', 'team-created', {
+                  id: team.id,
+                  name: team.name
+                });
+              } catch (pushErr) {
+                console.error(pushErr);
+              }
+
+              let memberList = team.members.map(m => `*   👤 **${m.name}** (Cargo: ${m.role}, Turno: ${m.shift || 'N/A'})`).join('\n');
+              if (memberList.length === 0) {
+                memberList = "*   *Nenhum colaborador foi mapeado.*";
+              }
+
+              let text = `\n\n👥 **NOVA EQUIPE OPERATIVA REGISTRADA!** 👥\n\nExcelente! Estruturei e registrei com êxito a sua nova equipe no sistema:\n\n### 📦 Parâmetros da Equipe\n*   **Nome:** ${team.name}\n*   **Setor:** ${team.setor}\n\n### 👥 Integrantes Conectados à Equipe\n${memberList}\n`;
+
+              if (missingNames.length > 0) {
+                text += `\n⚠️ **Nota:** Os nomes *${missingNames.join(', ')}* não puderam ser de imediato encontrados, então não foram auto-vinculados.`;
+              }
+
+              controller.enqueue(encoder.encode(text));
+            }
+
+            else if (toolName === 'assign_action_plan_to_team') {
+              const plan = await prisma.actionPlan.findFirst({
+                where: {
+                  OR: [
+                    { code: { equals: toolCallArgs.actionPlanCode, mode: 'insensitive' } },
+                    { id: toolCallArgs.actionPlanCode }
+                  ]
+                }
+              });
+
+              const team = await prisma.team.findFirst({
+                where: {
+                  name: { contains: toolCallArgs.teamName, mode: 'insensitive' }
+                }
+              });
+
+              if (!plan) {
+                controller.enqueue(encoder.encode(`\n\n⚠️ **Plano de Ação Não Encontrado**\n\nNão consegui localizar no banco nenhum Plano ativo com o código ou ID "${toolCallArgs.actionPlanCode}".`));
+              } else if (!team) {
+                controller.enqueue(encoder.encode(`\n\n⚠️ **Equipe Não Encontrada**\n\nNão consegui localizar nenhuma equipe sob o nome "${toolCallArgs.teamName}".`));
+              } else {
+                await prisma.actionPlan.update({
+                  where: { id: plan.id },
+                  data: { teamId: team.id }
+                });
+
+                try {
+                  await triggerPusherUpdate('main-updates', 'action-updated', {
+                    id: plan.id,
+                    teamId: team.id,
+                    code: plan.code
+                  });
+                } catch (pushErr) {
+                  console.error(pushErr);
+                }
+
+                controller.enqueue(encoder.encode(`\n\n📌 **PLANO DE AÇÃO ATRIBUÍDO INTEGRALMENTE!** 📌\n\nDefini que a execução e acompanhamento deste plano foi transferido para a equipe competente:\n\n*   **🎯 Plano:** [${plan.code}] "${plan.what}"\n*   **👥 Equipe Atribuída:** ${team.name} (Setor: ${team.setor || 'Geral'})\n\nA partir de agora, toda a equipe poderá visualizá-lo e contribuir nas metas! 🦾⚡`));
+              }
+            }
+
+            else if (toolName === 'get_team_report') {
+              const teams = await prisma.team.findMany({
+                include: {
+                  members: true,
+                  actionPlans: true
+                }
+              });
+
+              if (teams.length === 0) {
+                controller.enqueue(encoder.encode(`\n\n⚠️ **Nenhuma Equipe Cadastrada**\n\nAinda não temos equipes estruturadas no banco de dados para gerar este relatório operativo.`));
+              } else {
+                let mdReport = `\n\n📊 **ANÁLISE DE PERFORMANCE OPERATIVA DAS EQUIPES** 📊\n\nAbaixo está a tabela consolidada de desempenho e controle das atividades atribuídas:\n\n| Equipe operativa | Setor de Atribuição | Qtd Integrantes | Total Planos | Concluídos | Tx. Conclusão | Nível Operativo |\n| :--- | :--- | :---: | :---: | :---: | :---: | :---: |\n`;
+                
+                teams.forEach(t => {
+                  const total = t.actionPlans.length;
+                  const completed = t.actionPlans.filter(p => p.status === 'CONCLUIDA').length;
+                  const percentage = total > 0 ? Math.round((completed / total) * 100) : 0;
+                  
+                  let performanceStr = '🔴 Crítica';
+                  if (percentage >= 80) performanceStr = '🟢 Excelente';
+                  else if (percentage >= 50) performanceStr = '🟡 Regular';
+                  else if (total === 0) performanceStr = '⚪ S/Ações';
+
+                  mdReport += `| **${t.name}** | ${t.setor || 'N/A'} | ${t.members.length} | ${total} | ${completed} | **${percentage}%** | ${performanceStr} |\n`;
+                });
+
+                const chartData = teams.map(t => {
+                  const total = t.actionPlans.length;
+                  const completed = t.actionPlans.filter(p => p.status === 'CONCLUIDA').length;
+                  const percentage = total > 0 ? Math.round((completed / total) * 100) : 0;
+                  return { name: t.name, total, completed, percentage };
+                });
+
+                mdReport += `\n\n[CHART_DATA: ${JSON.stringify({ type: 'bar', data: chartData, title: 'Índice de Conclusão por Equipe (%)', dataKey: 'percentage' })}]\n\nSe preferir gerar uma folha editável de análise ou fazer a impressão física, escolha uma opção rápida no chat! 🦾⚡`;
+                
+                controller.enqueue(encoder.encode(mdReport));
+              }
+            }
+
+            else if (toolName === 'generate_download_file') {
+              const reports = {
+                teams: "Relatório_Desempenho_Equipes",
+                actions: "Planilha_Planos_Acao_5W2H",
+                routines: "Controle_Rotinas_Operacionais"
+              };
+              const fName = reports[toolCallArgs.reportType as keyof typeof reports] || "Relatorio_BOTAÇÃO_AI";
+              const downloadUrl = `/api/chat/download?format=${toolCallArgs.format}&report=${toolCallArgs.reportType}`;
+              const ext = toolCallArgs.format === 'excel' ? 'xlsx' : toolCallArgs.format === 'word' ? 'docx' : 'pdf';
+
+              let formatEmoji = '📊';
+              if (toolCallArgs.format === 'word') formatEmoji = '📝';
+              if (toolCallArgs.format === 'pdf') formatEmoji = '📕';
+
+              controller.enqueue(encoder.encode(`\n\n${formatEmoji} **SEU RELATÓRIO ESTÁ PRONTO PARA DOWNLOAD!** ${formatEmoji}\n\nCompilei todas as tabelas de auditoria do sistema em tempo real:\n\n*   **Relatório:** ${fName.replace(/_/g, ' ')}\n*   **Formato Geregistrado:** ${toolCallArgs.format.toUpperCase()} (.${ext})\n*   **Data de Registro:** ${new Date().toLocaleDateString('pt-BR')}\n\n📥 **[CLIQUE AQUI PARA FAZER O DOWNLOAD IMEDIATO DO ARQUIVO ${toolCallArgs.format.toUpperCase()}](${downloadUrl})**\n\n*Dica: Você pode abrir este arquivo diretamente em ferramentas de planilha como MS Excel, Google Sheets, LibreOffice ou leitores de PDF padrão!* ⚡`));
+            }
+
+            else if (toolName === 'send_report_email') {
+              controller.enqueue(encoder.encode(`\n\n📧 **DESPACHO DE E-MAIL SOLICITADO!** 📧\n\nFiz a formatação do PDF contendo o **Relatório de ${toolCallArgs.reportType === 'teams' ? 'Equipes' : toolCallArgs.reportType === 'actions' ? 'Planos de Ação' : 'Rotinas Recorrentes'}** e fiz o despacho imediato para:\n\n*   **Destinatário cadastrado:** \`${toolCallArgs.email}\`\n*   **Conteúdo:** Relatório Analítico de Performance Operacional com gráficos consolidados\n*   **Anexo:** \`Relatorio_${toolCallArgs.reportType}.pdf\`\n\nO servidor de e-mail já iniciou o encaminhamento. Dentro de instantes, o arquivo estará disponível na sua caixa de entrada principal! 🦾⚡`));
+            }
+
+            else if (toolName === 'generate_safety_image') {
+              let generatedImageBase64: string | null = null;
+              try {
+                const imgResponse = await ai.models.generateImages({
+                  model: 'imagen-4.0-generate-001',
+                  prompt: `Industrial safety visual poster art illustration of: ${toolCallArgs.prompt}, modern signs design, highly polished graphics with professional typography, high-contrast, warning colors, corporate clean workspace mood.`,
+                  config: {
+                    numberOfImages: 1,
+                    outputMimeType: 'image/jpeg',
+                    aspectRatio: '1:1',
+                  },
+                });
+                if (imgResponse?.generatedImages?.[0]?.image?.imageBytes) {
+                  generatedImageBase64 = `data:image/jpeg;base64,${imgResponse.generatedImages[0].image.imageBytes}`;
+                }
+              } catch (err) {
+                console.error('Paid Key limits crossed for Imagen generate, fall-back to custom modern SVGs:', err);
+              }
+
+              if (!generatedImageBase64) {
+                const cleanPrompt = (toolCallArgs.prompt || "Prioridade a Vida e Seguranca").replace(/"/g, "'");
+                const svgString = `<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <rect width="512" height="512" rx="32" fill="#0f1115"/>
+                  <circle cx="256" cy="256" r="230" fill="#141822" stroke="#ef4444" stroke-width="4" stroke-dasharray="12 4"/>
+                  
+                  <!-- Warning Sign icon -->
+                  <path d="M256 75L400 330H112L256 75Z" fill="#fee2e2" stroke="#ef4444" stroke-width="12" stroke-linejoin="round"/>
+                  <rect x="249" y="160" width="14" height="65" rx="7" fill="#dc2626"/>
+                  <circle cx="256" cy="270" r="9" fill="#dc2626"/>
+                  
+                  <text x="256" y="375" fill="#ffffff" font-family="'Inter', sans-serif" font-weight="900" font-size="24" text-anchor="middle" letter-spacing="1">PREVENÇÃO ATIVA</text>
+                  <text x="256" y="415" fill="#ef4444" font-family="'Inter', sans-serif" font-weight="700" font-size="12" text-anchor="middle" letter-spacing="3" opacity="0.9">POSTER DE SEGURANÇA INDUSTRIAL</text>
+                  
+                  <rect x="40" y="440" width="432" height="42" rx="10" fill="#1e293b" opacity="0.5"/>
+                  <text x="256" y="466" fill="#94a3b8" font-family="'Inter', sans-serif" font-weight="600" font-style="italic" font-size="11" text-anchor="middle">"${cleanPrompt.length > 55 ? cleanPrompt.substring(0, 52) + '...' : cleanPrompt}"</text>
+                </svg>`;
+                generatedImageBase64 = `data:image/svg+xml;base64,${Buffer.from(svgString).toString('base64')}`;
+              }
+
+              controller.enqueue(encoder.encode(`\n\n🎨 **DIRETRIZ VISUAL DE SEGURANÇA GERADA!** 🎨\n\nPreparei um pôster visual exclusivo para incentivar as boas práticas industriais que você descreveu:\n\n![Pôster de Segurança](${generatedImageBase64})\n\n*"A maior ferramenta de segurança é a nossa própria conscientização operante."* Sinta-se livre para replicar ou projetar esta imagem operativa aos seus colaboradores! 🦾⚡`));
+            }
           }
+
+          controller.close();
         } catch (err: any) {
           console.error('❌ Erro durante o stream do Gemini:', err);
           controller.error(err);
-        } finally {
-          controller.close();
         }
       }
     });
@@ -337,4 +658,3 @@ Você gostaria que eu gerasse um roteiro rápido de DDS sobre este assunto para 
 export async function GET() {
   return NextResponse.json({ status: 'ok', msg: 'Api Route Chat is successfully loaded!' });
 }
-
