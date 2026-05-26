@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
 import { cookies } from 'next/headers';
 import { GoogleGenAI, Type } from '@google/genai';
+import OpenAI from 'openai';
 import { supabase } from '@/lib/supabase';
 import { triggerPusherUpdate } from '@/lib/pusher-server';
 
