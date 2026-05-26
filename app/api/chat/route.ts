@@ -181,13 +181,14 @@ Responda mantendo a sua personalidade motivadora, organizada e altamente prestat
 
     console.log(`⚙️ [API/CHAT] Estrutura "contents" enviada ao Gemini:`, JSON.stringify(contents.map(c => ({ role: c.role, partsCount: c.parts.length, hasInlineData: c.parts.some((p: any) => !!p.inlineData) })), null, 2));
 
-    const responseStream = await ai.models.generateContentStream({
-      model: 'gemini-3.5-flash',
-      contents,
-      config: {
-        systemInstruction,
-        temperature: 0.7,
-        tools: [
+    // Incluir na chamada:
+const stream = await openai.chat.completions.create({
+  model: 'gpt-4-turbo',
+  messages: openaiMessages,
+  temperature: 0.7,
+  tools: tools,
+  tool_choice: 'auto',
+  stream: true,
           {
             functionDeclarations: [
               {
@@ -293,7 +294,7 @@ Responda mantendo a sua personalidade motivadora, organizada e altamente prestat
               }
             ]
           }
-        ]
+        
       }
     });
 
