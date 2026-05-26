@@ -187,7 +187,7 @@ Responda mantendo a sua personalidade motivadora, organizada e altamente prestat
     console.log(`⚙️ [API/CHAT] Estrutura "contents" enviada ao Gemini:`, JSON.stringify(contents.map(c => ({ role: c.role, partsCount: c.parts.length, hasInlineData: c.parts.some((p: any) => !!p.inlineData) })), null, 2));
 
     const responseStream = await ai.models.generateContentStream({
-      model: 'gemini-3.1-pro-preview',
+      model: 'gemini-3.5-flash',
       contents,
       config: {
         systemInstruction,
