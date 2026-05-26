@@ -472,3 +472,42 @@ model UserSession {
   
   @@index([telegram_user_id])
 }
+
+
+
+
+
+//novo
+
+
+
+
+
+model ChatHistory {
+  id             String   @id @default(cuid())
+  telegramUserId String
+  role           ChatRole
+  content        String   @db.Text
+  createdAt      DateTime @default(now())
+  
+  @@index([telegramUserId])
+  @@index([createdAt])
+}
+
+model UserAchievement {
+  id              String   @id @default(cuid())
+  userId          String
+  achievementType String
+  points          Int
+  metadata        Json?
+  createdAt       DateTime @default(now())
+  
+  user User @relation(fields: [userId], references: [id])
+  
+  @@index([userId])
+}
+
+enum ChatRole {
+  USER
+  MODEL
+}
