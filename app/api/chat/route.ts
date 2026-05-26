@@ -675,7 +675,6 @@ Você gostaria que eu gerasse um roteiro rápido de DDS sobre este assunto para 
 
               controller.enqueue(encoder.encode(`\n\n🎨 **DIRETRIZ VISUAL DE SEGURANÇA GERADA!** 🎨\n\nPreparei um pôster visual exclusivo para incentivar as boas práticas industriais que você descreveu:\n\n![Pôster de Segurança](${generatedImageBase64})\n\n*"A maior ferramenta de segurança é a nossa própria conscientização operante."* Sinta-se livre para replicar ou projetar esta imagem operativa aos seus colaboradores! 🦾⚡`));
             }
-          }
 
          }         // fecha if (hasToolCall)
 
