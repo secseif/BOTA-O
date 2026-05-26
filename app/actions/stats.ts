@@ -346,7 +346,7 @@ export async function getGamificationLeaderboard(area?: string) {
     })
 
     plans.forEach(plan => {
-      const eventBonus = plan.eventId ? 50 : 0
+      const eventBonus = plan.eventId ? 15 : 0
 
       // Metric 1: Opened Plans (Leader)
       if (plan.leaderId && userStats[plan.leaderId]) {
@@ -365,34 +365,34 @@ export async function getGamificationLeaderboard(area?: string) {
         // Leader gets points for closing
         if (plan.leaderId && userStats[plan.leaderId]) {
           userStats[plan.leaderId].closed++
-          userStats[plan.leaderId].points += (100 + eventBonus)
+          userStats[plan.leaderId].points += (0 + eventBonus)
           
           const shift = plan.leader?.shift
           if (shift && shiftStats[shift]) {
             shiftStats[shift].closed++
-            shiftStats[shift].points += (100 + eventBonus)
+            shiftStats[shift].points += (25 + eventBonus)
           }
         }
         
         // Responsible gets points for closing
         if (plan.whoId && userStats[plan.whoId]) {
-          userStats[plan.whoId].points += (100 + eventBonus)
+          userStats[plan.whoId].points += (35 + eventBonus)
           
           const shift = plan.who?.shift
           if (shift && shiftStats[shift]) {
-            shiftStats[shift].points += (100 + eventBonus)
+            shiftStats[shift].points += (0 + eventBonus)
           }
         }
 
         // Participants get points
         plan.participants.forEach(pId => {
           if (userStats[pId]) {
-            userStats[pId].points += 25
+            userStats[pId].points += 20
             
             // Note: participants shift might be different but we use user's current shift
             const pShift = userStats[pId].shift
             if (pShift && shiftStats[pShift]) {
-              shiftStats[pShift].points += 25
+              shiftStats[pShift].points += 0
             }
           }
         })
