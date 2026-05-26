@@ -149,181 +149,201 @@ Informações reais de contexto do sistema para responder essa consulta:${contex
 
 Responda mantendo a sua personalidade motivadora, organizada e altamente prestativa.`;
 
-    // 5. Mapear o histórico de mensagens para a estrutura aceita pelo novo SDK
-    const contents = messages.map((m: any, idx: number) => {
-      const isLast = idx === messages.length - 1;
-      const role = m.role === 'assistant' ? 'model' : 'user';
+    // 5. Mapear o histórico de mensagens para o formato OpenAI
+const openaiMessages: OpenAI.Chat.ChatCompletionMessageParam[] = [
+  { role: 'system', content: systemInstruction },
+  ...messages.map((m: any, idx: number) => {
+    const isLast = idx === messages.length - 1;
+    const role = m.role === 'assistant' ? 'assistant' : 'user';
 
-      if (isLast && role === 'user' && images && Array.isArray(images) && images.length > 0) {
-        console.log(`📸 [API/CHAT] Mapeando ${images.length} imagem(ns) no último input do usuário.`);
-        // Mapeia imagens base64 reais
-        const parts = images.map((img: any) => {
+    if (isLast && role === 'user' && images?.length > 0) {
+      const contentParts: OpenAI.Chat.ChatCompletionContentPart[] = [
+        { type: 'text', text: m.text || m.content || '' },
+        ...images.map((img: any) => {
           let rawData = img.data || '';
-          if (rawData.includes('base64,')) {
-            rawData = rawData.split('base64,')[1];
+          if (!rawData.startsWith('data:')) {
+            rawData = `data:${img.mimeType || 'image/jpeg'};base64,${rawData}`;
           }
           return {
-            inlineData: {
-              mimeType: img.mimeType || 'image/jpeg',
-              data: rawData
-            }
+            type: 'image_url' as const,
+            image_url: { url: rawData }
           };
-        });
-        parts.push({ text: m.text || m.content || '' });
-        return { role, parts };
+        })
+      ];
+      return { role, content: contentParts };
+    }
+
+    return { role, content: m.text || m.content || '' };
+  })
+];
+
+// 6. Definir as tools no formato OpenAI
+const tools: OpenAI.Chat.ChatCompletionTool[] = [
+  {
+    type: 'function',
+    function: {
+      name: 'create_action_plan',
+      description: 'Registra oficialmente um novo Plano de Ação 5W2H no banco de dados após confirmação do usuário.',
+      parameters: {
+        type: 'object',
+        properties: {
+          what:     { type: 'string', description: 'O que será feito' },
+          why:      { type: 'string', description: 'Por que será feito' },
+          where:    { type: 'string', description: 'Onde será executado' },
+          when:     { type: 'string', description: 'Quando (ISO YYYY-MM-DD)' },
+          how:      { type: 'string', description: 'Como será realizado' },
+          priority: { type: 'string', enum: ['alta', 'media', 'baixa'] },
+          budget:   { type: 'string', description: 'Custo estimado' }
+        },
+        required: ['what', 'why', 'where', 'when', 'how', 'priority']
       }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'change_user_shift',
+      description: 'Altera o turno de trabalho de um colaborador.',
+      parameters: {
+        type: 'object',
+        properties: {
+          userName: { type: 'string' },
+          shift:    { type: 'string', description: 'Novo turno (A, B, C, D, ADM)' }
+        },
+        required: ['userName', 'shift']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'create_team',
+      description: 'Cria uma nova equipe operativa.',
+      parameters: {
+        type: 'object',
+        properties: {
+          teamName:    { type: 'string' },
+          setor:       { type: 'string' },
+          memberNames: { type: 'array', items: { type: 'string' } }
+        },
+        required: ['teamName', 'memberNames']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'assign_action_plan_to_team',
+      description: 'Atribui um plano de ação a uma equipe.',
+      parameters: {
+        type: 'object',
+        properties: {
+          actionPlanCode: { type: 'string' },
+          teamName:       { type: 'string' }
+        },
+        required: ['actionPlanCode', 'teamName']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'get_team_report',
+      description: 'Gera relatório de desempenho das equipes.',
+      parameters: { type: 'object', properties: {} }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'generate_download_file',
+      description: 'Cria link de download de relatório em Excel, PDF ou Word.',
+      parameters: {
+        type: 'object',
+        properties: {
+          format:     { type: 'string', enum: ['excel', 'word', 'pdf'] },
+          reportType: { type: 'string', enum: ['teams', 'actions', 'routines'] }
+        },
+        required: ['format', 'reportType']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'send_report_email',
+      description: 'Envia relatório PDF por e-mail.',
+      parameters: {
+        type: 'object',
+        properties: {
+          email:      { type: 'string' },
+          reportType: { type: 'string', enum: ['teams', 'actions', 'routines'] }
+        },
+        required: ['email', 'reportType']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'generate_safety_image',
+      description: 'Gera ilustração de segurança industrial.',
+      parameters: {
+        type: 'object',
+        properties: {
+          prompt: { type: 'string' }
+        },
+        required: ['prompt']
+      }
+    }
+  }
+];
 
-      return {
-        role,
-        parts: [{ text: m.text || m.content || '' }]
-      };
-    });
-
-    console.log(`⚙️ [API/CHAT] Estrutura "contents" enviada ao Gemini:`, JSON.stringify(contents.map(c => ({ role: c.role, partsCount: c.parts.length, hasInlineData: c.parts.some((p: any) => !!p.inlineData) })), null, 2));
-
-    // Incluir na chamada:
-const stream = await openai.chat.completions.create({
+// 7. Chamar a API OpenAI com stream
+const responseStream = await openai.chat.completions.create({
   model: 'gpt-4-turbo',
   messages: openaiMessages,
   temperature: 0.7,
-  tools: tools,
+  tools,
   tool_choice: 'auto',
   stream: true,
-          {
-            functionDeclarations: [
-              {
-                name: "create_action_plan",
-                description: "Registra oficialmente um novo Plano de Ação 5W2H no banco de dados do sistema após a confirmação final do usuário.",
-                parameters: {
-                  type: "OBJECT" as any,
-                  properties: {
-                    what: { type: "STRING", description: "O que será feito (título ou objetivo principal)" },
-                    why: { type: "STRING", description: "Por que será feito (motivo ou justificativa)" },
-                    where: { type: "STRING", description: "Onde será executado (setor, local ou área física)" },
-                    when: { type: "STRING", description: "Quando será concluído (data no formato ISO YYYY-MM-DD)" },
-                    how: { type: "STRING", description: "Como será realizado (fases e etapas operacionais detalhadas)" },
-                    priority: { type: "STRING", enum: ["alta", "media", "baixa"], description: "Prioridade do plano" },
-                    budget: { type: "STRING", description: "Custo ou orçamento estimado (ex: R$ 0,00 ou R$ 500,00)" }
-                  },
-                  required: ["what", "why", "where", "when", "how", "priority"]
-                }
-              },
-              {
-                name: "change_user_shift",
-                description: "Altera o turno de trabalho de um colaborador específico no sistema de controle.",
-                parameters: {
-                  type: "OBJECT" as any,
-                  properties: {
-                    userName: { type: "STRING", description: "Nome ou nome parcial do colaborador" },
-                    shift: { type: "STRING", description: "Novo turno desejado (ex: A, B, C, D, ADM)" }
-                  },
-                  required: ["userName", "shift"]
-                }
-              },
-              {
-                name: "create_team",
-                description: "Cria uma nova equipe operativa com integrantes especificados no banco de dados.",
-                parameters: {
-                  type: "OBJECT" as any,
-                  properties: {
-                    teamName: { type: "STRING", description: "Nome da nova equipe operativa" },
-                    setor: { type: "STRING", description: "Setor principal de atuação" },
-                    memberNames: {
-                      type: "ARRAY",
-                      items: { type: "STRING" },
-                      description: "Lista de nomes completos ou parciais dos colaboradores"
-                    }
-                  },
-                  required: ["teamName", "memberNames"]
-                }
-              },
-              {
-                name: "assign_action_plan_to_team",
-                description: "Atribui um plano de ação existente a uma equipe indicada no sistema.",
-                parameters: {
-                  type: "OBJECT" as any,
-                  properties: {
-                    actionPlanCode: { type: "STRING", description: "Código único do plano de ação (ex: 5W2H-001)" },
-                    teamName: { type: "STRING", description: "Nome da equipe para atribuição" }
-                  },
-                  required: ["actionPlanCode", "teamName"]
-                }
-              },
-              {
-                name: "get_team_report",
-                description: "Gera um relatório de desempenho das equipes, computando as taxas de conclusão.",
-                parameters: {
-                  type: "OBJECT" as any,
-                  properties: {}
-                }
-              },
-              {
-                name: "generate_download_file",
-                description: "Cria um link direto para o download de arquivos nos formatos Excel, PDF ou Word.",
-                parameters: {
-                  type: "OBJECT" as any,
-                  properties: {
-                    format: { type: "STRING", enum: ["excel", "word", "pdf"], description: "Formato de saída" },
-                    reportType: { type: "STRING", enum: ["teams", "actions", "routines"], description: "Tipo de relatório" }
-                  },
-                  required: ["format", "reportType"]
-                }
-              },
-              {
-                name: "send_report_email",
-                description: "Dispensa o relatório oficial consolidado em formato PDF para o e-mail solicitado.",
-                parameters: {
-                  type: "OBJECT" as any,
-                  properties: {
-                    email: { type: "STRING", description: "E-mail cadastrado de destino" },
-                    reportType: { type: "STRING", enum: ["teams", "actions", "routines"], description: "Tipo de relatório" }
-                  },
-                  required: ["email", "reportType"]
-                }
-              },
-              {
-                name: "generate_safety_image",
-                description: "Gera ilustrações e cartões visuais de segurança baseados em cenários ou avisos.",
-                parameters: {
-                  type: "OBJECT" as any,
-                  properties: {
-                    prompt: { type: "STRING", description: "Descrição visual da arte de segurança industrial" }
-                  },
-                  required: ["prompt"]
-                }
-              }
-            ]
+});
+
+// 8. Processar o stream
+const stream = new ReadableStream({
+  async start(controller) {
+    const encoder = new TextEncoder();
+    try {
+      let hasToolCall = false;
+      let toolName = '';
+      let toolArgsRaw = '';
+      let toolCallArgs: any = null;
+
+      for await (const chunk of responseStream) {
+        const delta = chunk.choices[0]?.delta;
+
+        // Texto normal
+        if (delta?.content) {
+          controller.enqueue(encoder.encode(delta.content));
+        }
+
+        // Tool call chegando em chunks
+        if (delta?.tool_calls) {
+          hasToolCall = true;
+          for (const tc of delta.tool_calls) {
+            if (tc.function?.name) toolName = tc.function.name;
+            if (tc.function?.arguments) toolArgsRaw += tc.function.arguments;
           }
-        
+        }
       }
-    });
 
-    const stream = new ReadableStream({
-      async start(controller) {
-        const encoder = new TextEncoder();
+      if (hasToolCall && toolArgsRaw) {
         try {
-          let hasToolCall = false;
-          let toolCallArgs: any = null;
-          let toolName = '';
-
-          for await (const chunk of responseStream) {
-            const functionCalls = chunk.functionCalls;
-            if (functionCalls && functionCalls.length > 0) {
-              const call = functionCalls[0];
-              hasToolCall = true;
-              toolCallArgs = call.args;
-              toolName = call.name;
-              break;
-            }
-
-            const text = chunk.text;
-            if (text) {
-              controller.enqueue(encoder.encode(text));
-            }
-          }
-
-          if (hasToolCall && toolCallArgs) {
-            console.log(`🤖 AI triggered tool [${toolName}]:`, toolCallArgs);
+          toolCallArgs = JSON.parse(toolArgsRaw);
+        } catch {
+          toolCallArgs = {};
+        }
+        console.log(`🤖 AI triggered tool [${toolName}]:`, toolCallArgs);
 
             if (toolName === 'create_action_plan') {
               // Gerar código único via Supabase ou diretamente pelo Postgres com Prisma (mesma função get_next_unique_code)
@@ -657,13 +677,15 @@ Você gostaria que eu gerasse um roteiro rápido de DDS sobre este assunto para 
             }
           }
 
-          controller.close();
-        } catch (err: any) {
-          console.error('❌ Erro durante o stream do Gemini:', err);
-          controller.error(err);
-        }
+         }         // fecha if (hasToolCall)
+
+        controller.close();
+      } catch (err: any) {
+        console.error('❌ Erro durante o stream:', err);
+        controller.error(err);
       }
-    });
+    }             // fecha start()
+  });
 
     return new Response(stream, {
       headers: {
