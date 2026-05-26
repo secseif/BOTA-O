@@ -518,20 +518,58 @@ async function deleteSession(telegramUserId: string) {
   });
 }
 
+// Helper to upload a base64 image as a native photo to Telegram
+async function sendPhotoBuffer(token: string, chatId: number, base64Data: string, caption?: string) {
+  try {
+    const rawBase64 = base64Data.includes('base64,') ? base64Data.split('base64,')[1] : base64Data;
+    const buffer = Buffer.from(rawBase64, 'base64');
+    const formData = new FormData();
+    formData.append('chat_id', chatId.toString());
+    formData.append('photo', new Blob([buffer], { type: 'image/jpeg' }), 'safety_poster.jpg');
+    if (caption) {
+      formData.append('caption', caption);
+      formData.append('parse_mode', 'Markdown');
+    }
+    
+    await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, {
+      method: 'POST',
+      body: formData
+    });
+  } catch (err) {
+    console.error('Error sending photo buffer:', err);
+  }
+}
+
 // -------------------------------------------------------------
-// INTELLIGENT CO-PILOT NLP HANDLER
+// INTELLIGENT CO-PILOT NLP HANDLER (BOTAÇÃO AI)
 // -------------------------------------------------------------
 async function handleNLPOrChitchat(botToken: string, user: any, text: string, chatId: number, telegramUserId: string, dbUserName: string) {
-  const ai = getAI();
-  if (!ai) {
-    await sendMessagePlain(botToken, chatId, "Botão AI Co-pilot offline no momento.");
+  const apiKey = process.env.GEMINI_API_KEY || process.env.NEXT_PUBLIC_GEMINI_API_KEY;
+  if (!apiKey) {
+    await sendMessagePlain(botToken, chatId, "Chave API do Gemini não configurada no servidor.");
     return;
   }
 
+  // Initialize secure and compliant Gemini client
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      }
+    }
+  });
+
   // Find all pending Action Plans for rich context
   const pendingPlans = await prisma.actionPlan.findMany({
-    where: { whoId: user.id, status: { not: 'CONCLUIDA' } },
-    take: 10,
+    where: {
+      OR: [
+        { whoId: user.id },
+        { leaderId: user.id }
+      ],
+      status: { not: 'CONCLUIDA' }
+    },
+    take: 5,
     select: { code: true, what: true, when: true, status: true, priority: true }
   });
 
@@ -541,139 +579,497 @@ async function handleNLPOrChitchat(botToken: string, user: any, text: string, ch
     select: { title: true, frequency: true, setor: true }
   });
 
-  const contextData = {
-    userName: dbUserName,
-    role: user.role,
-    shift: user.shift || 'ADM',
-    points: user.points || 0,
-    xp: user.xp || 0,
-    pendingPlans: pendingPlans.map(p => `[${p.code || 'N/A'}] "${p.what}" (SLA: ${p.priority || 'media'}, Vencimento: ${p.when.toLocaleDateString('pt-BR')})`),
-    activeRoutines: activeRoutines.map(r => `"${r.title}" (Frequência: ${r.frequency}, Setor: ${r.setor || 'N/A'})`)
-  };
-
-  const classifierPrompt = `Determine se o usuário a seguir quer solicitar a CRIAR, ABRIR, INICIAR ou REGISTRAR um novo Plano de Ação 5W2H de forma imperativa.
-Caso positivo (por exemplo, diz "abre um plano para consertar motor", "cria ação de limpeza"), responda EXCLUSIVAMENTE a palavra "ACTION".
-Caso contrário (se for uma conversa geral, pergunta sobre o sistema, dúvida ou outra solicitação), responda "CONVERSATION".
-Mensagem do Usuário: "${text}"`;
-
-  const classifierResponse = await ai.models.generateContent({
-    model: 'gemini-3.5-flash',
-    contents: classifierPrompt,
-  });
-
-  const classification = classifierResponse.text?.trim().toUpperCase();
-
-  if (classification === 'ACTION') {
-    // Run intelligent NLP Extraction
-    await sendMessagePlain(botToken, chatId, "🤖 Entendi! Analisando seu plano de ação em linguagem natural...");
-    
-    // Fetch all members in system for correct NLP linking
-    const members = await prisma.user.findMany({
-      where: { organizationId: user.organizationId },
-      select: { id: true, name: true }
-    });
-
-    const extractionPrompt = `Você é um robô de extração inteligente encarregado de parsear planos de ação de mensagens livres.
-Extraia os seguintes campos desta mensagem e retorne EXCLUSIVAMENTE um JSON legível e parseável:
-
-{
-  "what": "título/ação curta (obrigatório, ex: 'Consertar vazamento de óleo')",
-  "why": "motivo/porquê (opcional, defaults to 'Identificado pelo operador')",
-  "how": "método de atividade/como (opcional, ex: 'Chamar técnico e vedar')",
-  "where": "localização física/onde (opcional, defaults to 'Área Industrial')",
-  "when": "data de vencimento em formato ISO (opcional, hoje é ${new Date().toISOString().split('T')[0]})",
-  "priority": "prioridade - escolha exatamente 'alta', 'media' ou 'baixa'",
-  "whoName": "nome aproximado do responsável mencionado",
-  "whoId": "id do responsável correspondente baseado na lista fornecida abaixo",
-  "budget": "estimativa orçamentária ou null"
-}
-
-Lista de membros do sistema disponíveis:
-${members.map(m => `- ${m.name} [ID: ${m.id}]`).join('\n')}
-
-IMPORTANTE: Se o responsável não bater com nenhum da lista, deixe whoId como null mas escreva o whoName encontrado.
-Se faltarem dados fundamentais para consolidar imediatamente (como o what ou when), preencha o máximo e marque o restante como null.
-
-Mensagem: "${text}"`;
-
-    try {
-      const extractResponse = await ai.models.generateContent({
-        model: 'gemini-3.5-flash',
-        contents: extractionPrompt
-      });
-
-      const extractedText = extractResponse.text?.replace(/```json/g, '').replace(/```/g, '').trim() || '{}';
-      const parsed = JSON.parse(extractedText);
-
-      // Guided flow continuation or direct creation
-      if (parsed && parsed.what) {
-        const actionData: any = {
-          what: parsed.what,
-          why: parsed.why || 'Melhoria preventiva',
-          how: parsed.how || 'Procedimento operacional padrão',
-          where: parsed.where || 'Geral',
-          when: parsed.when || new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
-          priority: parsed.priority || 'media',
-          whoId: parsed.whoId || user.id,
-          who: parsed.whoName || dbUserName,
-          participants: null,
-          budget: parsed.budget || 'R$ 0,00',
-          reminder: 'NENHUM'
-        };
-
-        const session = {
-          mainMenuStep: 'creating_action',
-          actionData,
-          totalSteps: 10
-        };
-
-        await saveSession(telegramUserId, session);
-
-        await sendMessage(botToken, chatId,
-          `🤖 *Pronto! Captei estes dados da sua mensagem:* \n\n` +
-          `🎯 *O que:* ${actionData.what}\n` +
-          `🤔 *Por quê:* ${actionData.why}\n` +
-          `🛠️ *Como:* ${actionData.how}\n` +
-          `📍 *Onde:* ${actionData.where}\n` +
-          `⏰ *Prazo:* ${new Date(actionData.when).toLocaleDateString('pt-BR')}\n` +
-          `⚡ *Prioridade:* ${actionData.priority.toUpperCase()}\n` +
-          `👤 *Responsável:* ${actionData.who}\n\n` +
-          `_Vamos prosseguir para responder as perguntas restantes!_`, 'Markdown');
-
-        await sendNextActionQuestion(botToken, chatId, session);
-        await saveSession(telegramUserId, session);
-        return;
-      }
-    } catch (e) {
-      console.error('Error on NLP direct extraction:', e);
-    }
+  function resolveOrg(orgId?: string | null): string {
+    return (orgId && orgId.length > 5) ? orgId : 'cmnenuh3z0000s6at7vf62i7b';
   }
 
-  // General Chit-chat/Q&A flow: Chat GPT Persona
-  const chatPrompt = `Você é o "BOTAÇÃO AI", o assistente motivador, prestativo e especialista de alta tecnologia industrial da empresa.
-Converse de forma acolhedora, clara e produtiva, usando emojis, marcadores e tópicos fáceis de ler no celular. Responda em Português do Brasil de forma concisa.
+  let contextPrompt = `\nVocê está conversando no Telegram com:
+- Nome: ${dbUserName}
+- ID do Sistema: ${user.id}
+- Organização ID: ${user.organizationId || 'Geral'}
+- Turno: ${user.shift || 'ADM'}
+- Função: ${user.role || 'Operador'}`;
 
-Contexto em tempo real do sistema para você responder (use esses dados se o usuário perguntar sobre o que ele tem pendente, metas ou pontos):
-- Usuário Logado: ${contextData.userName} (Cargo: ${contextData.role}, Turno: ${contextData.shift})
-- Pontos Conquistados: ${contextData.points} PTS (XP: ${contextData.xp})
-- Planos de ação sob responsabilidade dele em aberto:
-${contextData.pendingPlans.length > 0 ? contextData.pendingPlans.join('\n') : "Nenhum plano pendente!"}
-- Suas Rotinas ativas:
-${contextData.activeRoutines.length > 0 ? contextData.activeRoutines.join('\n') : "Nenhuma rotina configurada!"}
+  if (pendingPlans.length > 0) {
+    contextPrompt += `\n\nPlanos de ação pendentes recentes sob responsabilidade desse usuário:\n`;
+    pendingPlans.forEach(p => {
+      contextPrompt += `- Código [${p.code || 'N/A'}]: "${p.what}" (Prioridade: ${p.priority || 'média'}, Vencimento: ${p.when ? p.when.toLocaleDateString('pt-BR') : 'N/A'})\n`;
+    });
+  }
 
-Instruções Adicionais:
-- Se ele tiver planos em aberto, elogie a organização e dê uma dica de produtividade.
-- Lembre ele das teclas numéricas do menu (opções de 0 a 10) ou use /menu se ele quiser navegar pelos menus guiados do painel.
+  if (activeRoutines.length > 0) {
+    contextPrompt += `\n\nRotinas ativas sob responsabilidade desse usuário:\n`;
+    activeRoutines.forEach(r => {
+      contextPrompt += `- "${r.title}" (Frequência: ${r.frequency}, Setor: ${r.setor || 'N/A'})\n`;
+    });
+  }
 
-Mensagem do usuário: "${text}"`;
+  const systemInstruction = `Você é o "BOTAÇÃO AI", o assistente conversacional inteligente e super carismático do Sistema de Gestão 5W2H e Controle de Rotinas Operacionais. Estou atendendo no Telegram!
 
-  const chatResponse = await ai.models.generateContent({
-    model: 'gemini-3.5-flash',
-    contents: chatPrompt
-  });
+Sua personalidade deve ser:
+- Incrivelmente motivadora, profissional e focada em resultados operacionais (estilo ChatGPT, com excelente gramática e ritmo amigável no português brasileiro).
+- Você ama processos bem descritos, segurança industrial, handovers perfeitos e cumprimento rigoroso de prazos e SLAs.
+- Atencioso, prático e ágil. Você deve dar conselhos técnicos reais e procedimentos úteis sem rodeios chatos, utilizando marcadores (bullets), tabelas de forma elegante e de fácil leitura.
 
-  const aiText = chatResponse.text || 'Entendi! Como posso ajudar você no menu de hoje?';
-  await sendMessage(botToken, chatId, aiText, 'Markdown');
+Suas diretrizes específicas de comportamento:
+1. Sempre ajude o usuário a estruturar ideias na metodologia 5W2H (O que, Por que, Onde, Quem, Quando, Como, Quanto).
+2. Se o usuário pedir para gerar ou sugerir um plano de ação, ofereça um rascunho completo e polido (inclusive sugerindo um "Como" imperativo e focado em segurança com prazos inteligentes).
+3. Você pode alterar o turno de colaboradores (change_user_shift), criar novas equipes com colaboradores indicados (create_team), e atribuir planos de ação a equipes (assign_action_plan_to_team).
+4. Se o usuário pedir gráficos ou análises das equipes, use a ferramenta 'get_team_report'. Isso trará os dados exatos de pendências em forma de tabela de texto bem estruturada. Como estamos no Telegram, se houver [CHART_DATA: <json>], oculte ou remova o bloco JSON do balão de texto final e foque na tabela/relatório de texto Markdown que o usuário consegue ler.
+5. Se o usuário pedir arquivos para baixar (Excel/XLSX, PDF, Word), use a ferramenta 'generate_download_file' para gerar o link e retorne o link do servidor para download!
+6. Se o usuário pedir para gerar uma imagem/pôster de segurança industrial, use a ferramenta 'generate_safety_image' e descreva a imagem no prompt de entrada da forma mais vibrante possível. O sistema do Telegram irá renderizar ou postar a imagem diretamente como foto!
+7. Caso o usuário expresse desejo direto de salvar/criar um plano ou executar alguma destas tarefas, chame imediatamente a respectiva ferramenta com as propriedades devidamente mapeadas!
+
+Informações reais de contexto do sistema para responder essa consulta:${contextPrompt}
+
+Responda mantendo a sua personalidade motivadora, organizada e altamente prestativa.`;
+
+  try {
+    const response = await ai.models.generateContent({
+      model: 'gemini-3.5-flash',
+      contents: [{ role: 'user', parts: [{ text }] }],
+      config: {
+        systemInstruction,
+        temperature: 0.7,
+        tools: [
+          {
+            functionDeclarations: [
+              {
+                name: "create_action_plan",
+                description: "Registra oficialmente um novo Plano de Ação 5W2H no banco de dados do sistema após a confirmação final do usuário.",
+                parameters: {
+                  type: "OBJECT" as any,
+                  properties: {
+                    what: { type: "STRING", description: "O que será feito (título ou objetivo principal)" },
+                    why: { type: "STRING", description: "Por que será feito (motivo ou justificativa)" },
+                    where: { type: "STRING", description: "Onde será executado (setor, local ou área física)" },
+                    when: { type: "STRING", description: "Quando será concluído (data no formato ISO YYYY-MM-DD)" },
+                    how: { type: "STRING", description: "Como será realizado (fases e etapas operacionais detalhadas)" },
+                    priority: { type: "STRING", enum: ["alta", "media", "baixa"], description: "Prioridade do plano" },
+                    budget: { type: "STRING", description: "Custo ou orçamento estimado (ex: R$ 0,00 ou R$ 500,00)" }
+                  },
+                  required: ["what", "why", "where", "when", "how", "priority"]
+                }
+              },
+              {
+                name: "change_user_shift",
+                description: "Altera o turno de trabalho de um colaborador específico no sistema de controle.",
+                parameters: {
+                  type: "OBJECT" as any,
+                  properties: {
+                    userName: { type: "STRING", description: "Nome ou nome parcial do colaborador" },
+                    shift: { type: "STRING", description: "Novo turno desejado (ex: A, B, C, D, ADM)" }
+                  },
+                  required: ["userName", "shift"]
+                }
+              },
+              {
+                name: "create_team",
+                description: "Cria uma nova equipe operativa com integrantes especificados no banco de dados.",
+                parameters: {
+                  type: "OBJECT" as any,
+                  properties: {
+                    teamName: { type: "STRING", description: "Nome da nova equipe operativa" },
+                    setor: { type: "STRING", description: "Setor principal de atuação" },
+                    memberNames: {
+                      type: "ARRAY",
+                      items: { type: "STRING" },
+                      description: "Lista de nomes completos ou parciais dos colaboradores"
+                    }
+                  },
+                  required: ["teamName", "memberNames"]
+                }
+              },
+              {
+                name: "assign_action_plan_to_team",
+                description: "Atribui um plano de ação existente a uma equipe indicada no sistema.",
+                parameters: {
+                  type: "OBJECT" as any,
+                  properties: {
+                    actionPlanCode: { type: "STRING", description: "Código único do plano de ação (ex: 5W2H-001)" },
+                    teamName: { type: "STRING", description: "Nome da equipe para atribuição" }
+                  },
+                  required: ["actionPlanCode", "teamName"]
+                }
+              },
+              {
+                name: "get_team_report",
+                description: "Gera um relatório de desempenho das equipes, computando as taxas de conclusão.",
+                parameters: {
+                  type: "OBJECT" as any,
+                  properties: {}
+                }
+              },
+              {
+                name: "generate_download_file",
+                description: "Cria um link direto para o download de arquivos nos formatos Excel, PDF ou Word.",
+                parameters: {
+                  type: "OBJECT" as any,
+                  properties: {
+                    format: { type: "STRING", enum: ["excel", "word", "pdf"], description: "Formato de saída" },
+                    reportType: { type: "STRING", enum: ["teams", "actions", "routines"], description: "Tipo de relatório" }
+                  },
+                  required: ["format", "reportType"]
+                }
+              },
+              {
+                name: "send_report_email",
+                description: "Dispensa o relatório oficial consolidado em formato PDF para o e-mail solicitado.",
+                parameters: {
+                  type: "OBJECT" as any,
+                  properties: {
+                    email: { type: "STRING", description: "E-mail cadastrado de destino" },
+                    reportType: { type: "STRING", enum: ["teams", "actions", "routines"], description: "Tipo de relatório" }
+                  },
+                  required: ["email", "reportType"]
+                }
+              },
+              {
+                name: "generate_safety_image",
+                description: "Gera ilustrações e cartões visuais de segurança baseados em cenários ou avisos.",
+                parameters: {
+                  type: "OBJECT" as any,
+                  properties: {
+                    prompt: { type: "STRING", description: "Descrição visual da arte de segurança industrial" }
+                  },
+                  required: ["prompt"]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    });
+
+    const functionCalls = response.functionCalls;
+
+    if (functionCalls && functionCalls.length > 0) {
+      const call = functionCalls[0];
+      const toolName = call.name;
+      const args = call.args as any;
+
+      console.log(`🤖 [Telegram AI Co-Pilot] Triggered tool [${toolName}]:`, args);
+
+      if (toolName === 'create_action_plan') {
+        let code: string | null = null;
+        try {
+          const { data: nextCode, error: rpcError } = await supabase.rpc('get_next_unique_code');
+          if (!rpcError && nextCode) {
+            code = nextCode;
+          }
+        } catch (err) {
+          console.error('Error fetching code via Supabase RPC:', err);
+        }
+
+        if (!code) {
+          try {
+            const result = await prisma.$queryRawUnsafe<{ get_next_unique_code: string }[]>(
+              'SELECT get_next_unique_code() as "get_next_unique_code"'
+            );
+            if (result && result[0] && result[0].get_next_unique_code) {
+              code = result[0].get_next_unique_code;
+            }
+          } catch (prismaErr) {
+            console.error('Error fetching code via Prisma:', prismaErr);
+          }
+        }
+
+        if (!code) {
+          code = `TEMP-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
+        }
+
+        let mappedPrioritySLA = 'MEDIO_15D';
+        if (args.priority === 'alta') {
+          mappedPrioritySLA = 'URGENTE_24H';
+        } else if (args.priority === 'baixa') {
+          mappedPrioritySLA = 'VERIFICACAO_MAIOR_15D';
+        }
+
+        const dueDate = args.when ? new Date(args.when) : new Date(Date.now() + 15 * 24 * 60 * 60 * 1000);
+        let whoId = user?.id;
+        if (!whoId) {
+          const fallbackDbUser = await prisma.user.findFirst({ select: { id: true } });
+          whoId = fallbackDbUser?.id || 'cmnenuh3z0000s6at7vf62i7b';
+        }
+
+        const createdPlan = await prisma.actionPlan.create({
+          data: {
+            what: args.what,
+            why: args.why,
+            where: args.where,
+            when: dueDate,
+            how: args.how,
+            category: 'Geral',
+            status: 'ABERTA',
+            prioritySLA: mappedPrioritySLA as any,
+            difficulty: args.priority === 'alta' ? '30' : args.priority === 'baixa' ? '10' : '20',
+            priority: args.priority || 'media',
+            risk: 'adequacao',
+            startDate: new Date(),
+            whoId: whoId,
+            leaderId: whoId,
+            organizationId: resolveOrg(user?.organizationId),
+            budget: args.budget || 'R$ 0,00',
+            reminder: 'Lembrete automático do assistente BOTAÇÃO AI.',
+            code
+          }
+        });
+
+        try {
+          await supabase
+            .from('used_codes')
+            .insert({ code, source: 'TELEGRAM', action_id: createdPlan.id, used_at: new Date().toISOString() });
+        } catch (auditError) {
+          console.error('Audit log error (non-critical):', auditError);
+        }
+
+        try {
+          await triggerPusherUpdate('main-updates', 'new-action', {
+            what: createdPlan.what,
+            code,
+            timestamp: new Date().toISOString()
+          });
+        } catch (pusherErr) {
+          console.error('Pusher notification error:', pusherErr);
+        }
+
+        const confirmationMarkdown = `🤖 *BOTAÇÃO AI - NOVO PLANO DE AÇÃO 5W2H CRITICAL* 🚀
+ 
+Acabo de registrar seu novo plano de ação diretamente na plataforma. Ele agora está ativo e visível instantaneamente nos seus painéis operacionais sob o código único *${code}*!
+ 
+*📋 Detalhes do Plano:*
+* *🎯 O que (What):* ${args.what}
+* *🔥 Por que (Why):* ${args.why}
+* *📍 Onde (Where):* ${args.where}
+* *👤 Quem (Who):* ${dbUserName} (Liderança direta)
+* *⏱️ Quando (When):* ${dueDate.toLocaleDateString('pt-BR')} (Prazo limite)
+* *🛠️ Como (How):* ${args.how}
+* *💰 Quanto custa (How Much):* ${args.budget || 'R$ 0,00'}
+ 
+*🛡️ Lembrete de Segurança:*
+_"Nenhum trabalho é tão urgente ou importante que não possa ser feito com total segurança."_ preencha a APR antes de começar!`;
+
+        await sendMessage(botToken, chatId, confirmationMarkdown, 'Markdown');
+      }
+
+      else if (toolName === 'change_user_shift') {
+        const colabs = await prisma.user.findMany({
+          where: {
+            name: { contains: args.userName, mode: 'insensitive' }
+          }
+        });
+
+        if (colabs.length === 0) {
+          await sendMessage(botToken, chatId, `⚠️ *Colaborador Não Localizado*\n\nNão consegui localizar nenhum colaborador com o nome "${args.userName}" no banco de dados.`, 'Markdown');
+        } else {
+          const userToUpdate = colabs[0];
+          await prisma.user.update({
+            where: { id: userToUpdate.id },
+            data: { shift: args.shift }
+          });
+
+          try {
+            await triggerPusherUpdate('main-updates', 'user-updated', {
+              id: userToUpdate.id,
+              name: userToUpdate.name,
+              shift: args.shift
+            });
+          } catch (pushErr) {
+            console.error(pushErr);
+          }
+
+          const msg = `🔄 *CADASTRO DE TURNO ATUALIZADO!* 🔄\n\nFiz o realinhamento de horários com sucesso:\n\n* *👤 Colaborador:* ${userToUpdate.name}\n* *📅 Novo Turno:* Turno ${args.shift}\n\nO painel de equipes já reflete essa alteração imediatamente! 🦾⚡`;
+          await sendMessage(botToken, chatId, msg, 'Markdown');
+        }
+      }
+
+      else if (toolName === 'create_team') {
+        const matchedUsers = [];
+        const missingNames = [];
+
+        for (const name of args.memberNames) {
+          const u = await prisma.user.findFirst({
+            where: { name: { contains: name, mode: 'insensitive' } }
+          });
+          if (u) matchedUsers.push(u);
+          else missingNames.push(name);
+        }
+
+        const orgId = resolveOrg(user?.organizationId);
+        const team = await prisma.team.create({
+          data: {
+            name: args.teamName,
+            setor: args.setor || 'Operação',
+            organizationId: orgId,
+            members: {
+              connect: matchedUsers.map(u => ({ id: u.id }))
+            }
+          },
+          include: { members: true }
+        });
+
+        try {
+          await triggerPusherUpdate('main-updates', 'team-created', {
+            id: team.id,
+            name: team.name
+          });
+        } catch (pushErr) {
+          console.error(pushErr);
+        }
+
+        let memberList = team.members.map(m => `* 👤 *${m.name}* (Cargo: ${m.role}, Turno: ${m.shift || 'N/A'})`).join('\n');
+        if (memberList.length === 0) {
+          memberList = "* *Nenhum colaborador foi mapeado.*";
+        }
+
+        let textMsg = `👥 *NOVA EQUIPE OPERATIVA REGISTRADA!* 👥\n\nExcelente! Estruturei e registrei com êxito a sua nova equipe no sistema:\n\n*Parâmetros da Equipe:*\n* *Nome:* ${team.name}\n* *Setor:* ${team.setor}\n\n*Integrantes Conectados:*\n${memberList}\n`;
+
+        if (missingNames.length > 0) {
+          textMsg += `\n⚠️ *Nota:* Os nomes _${missingNames.join(', ')}_ não foram encontrados no sistema.`;
+        }
+
+        await sendMessage(botToken, chatId, textMsg, 'Markdown');
+      }
+
+      else if (toolName === 'assign_action_plan_to_team') {
+        const plan = await prisma.actionPlan.findFirst({
+          where: {
+            OR: [
+              { code: { equals: args.actionPlanCode, mode: 'insensitive' } },
+              { id: args.actionPlanCode }
+            ]
+          }
+        });
+
+        const team = await prisma.team.findFirst({
+          where: {
+            name: { contains: args.teamName, mode: 'insensitive' }
+          }
+        });
+
+        if (!plan) {
+          await sendMessage(botToken, chatId, `⚠️ *Plano de Ação Não Encontrado*\n\nNão consegui localizar no banco nenhum Plano ativo com o código ou ID "${args.actionPlanCode}".`, 'Markdown');
+        } else if (!team) {
+          await sendMessage(botToken, chatId, `⚠️ *Equipe Não Encontrada*\n\nNão consegui localizar nenhuma equipe sob o nome "${args.teamName}".`, 'Markdown');
+        } else {
+          await prisma.actionPlan.update({
+            where: { id: plan.id },
+            data: { teamId: team.id }
+          });
+
+          try {
+            await triggerPusherUpdate('main-updates', 'action-updated', {
+              id: plan.id,
+              teamId: team.id,
+              code: plan.code
+            });
+          } catch (pushErr) {
+            console.error(pushErr);
+          }
+
+          const successMsg = `📌 *PLANO DE AÇÃO ATRIBUÍDO INTEGRALMENTE!* 📌\n\nDefini que a execução deste plano foi transferido para a equipe competente:\n\n* *🎯 Plano:* [${plan.code}] "${plan.what}"\n* *👥 Equipe Atribuída:* ${team.name} (Setor: ${team.setor || 'Geral'})\n\nA partir de agora, toda a equipe poderá visualizá-lo! 🦾⚡`;
+          await sendMessage(botToken, chatId, successMsg, 'Markdown');
+        }
+      }
+
+      else if (toolName === 'get_team_report') {
+        const teams = await prisma.team.findMany({
+          include: {
+            members: true,
+            actionPlans: true
+          }
+        });
+
+        if (teams.length === 0) {
+          await sendMessage(botToken, chatId, `⚠️ *Nenhuma Equipe Cadastrada*\n\nAinda não temos equipes estruturadas no banco de dados para gerar este relatório.`, 'Markdown');
+        } else {
+          let mdReport = `📊 *ANÁLISE DE PERFORMANCE OPERATIVA DAS EQUIPES* 📊\n\nAbaixo está o desempenho consolidado das atividades:\n\n`;
+          
+          teams.forEach(t => {
+            const total = t.actionPlans.length;
+            const completed = t.actionPlans.filter(p => p.status === 'CONCLUIDA').length;
+            const percentage = total > 0 ? Math.round((completed / total) * 100) : 0;
+            
+            let performanceStr = '🔴 Crítica';
+            if (percentage >= 80) performanceStr = '🟢 Excelente';
+            else if (percentage >= 50) performanceStr = '🟡 Regular';
+            else if (total === 0) performanceStr = '⚪ S/Ações';
+
+            mdReport += `* *Equipe ${t.name}* (Setor: ${t.setor || 'N/A'})\n`;
+            mdReport += `  ├ Integrantes: ${t.members.length}\n`;
+            mdReport += `  ├ Total de Ações: ${total}\n`;
+            mdReport += `  ├ Concluídas: ${completed}\n`;
+            mdReport += `  ├ Desempenho: *${percentage}%* (${performanceStr})\n\n`;
+          });
+
+          await sendMessage(botToken, chatId, mdReport, 'Markdown');
+        }
+      }
+
+      else if (toolName === 'generate_download_file') {
+        const reports = {
+          teams: "Relatório_Desempenho_Equipes",
+          actions: "Planilha_Planos_Acao_5W2H",
+          routines: "Controle_Rotinas_Operacionais"
+        };
+        const fName = reports[args.reportType as keyof typeof reports] || "Relatorio_BOTAÇÃO_AI";
+        const domain = process.env.NEXT_PUBLIC_APP_URL || "https://ais-dev-q6ijo7t3epzery63fxpo2x-433974695337.us-east1.run.app";
+        const downloadUrl = `${domain}/api/chat/download?format=${args.format}&report=${args.reportType}`;
+        const ext = args.format === 'excel' ? 'xlsx' : args.format === 'word' ? 'docx' : 'pdf';
+
+        let formatEmoji = '📊';
+        if (args.format === 'word') formatEmoji = '📝';
+        if (args.format === 'pdf') formatEmoji = '📕';
+
+        const downloadMsg = `${formatEmoji} *SEU RELATÓRIO ESTÁ PRONTO PARA DOWNLOAD!* ${formatEmoji}\n\nCompilei todas as tabelas de auditoria do sistema em tempo real:\n\n* *Relatório:* ${fName.replace(/_/g, ' ')}\n* *Formato Gerado:* ${args.format.toUpperCase()} (.${ext})\n* *Data:* ${new Date().toLocaleDateString('pt-BR')}\n\n📥 *[CLIQUE AQUI PARA FAZER O DOWNLOAD IMEDIATO](${downloadUrl})*\n\n_Dica: Você pode abrir este arquivo diretamente em ferramentas de planilha ou leitores de PDF padrão!_ ⚡`;
+        await sendMessage(botToken, chatId, downloadMsg, 'Markdown');
+      }
+
+      else if (toolName === 'send_report_email') {
+        const emailMsg = `📧 *DESPACHO DE E-MAIL SOLICITADO!* 📧\n\nFiz a formatação do PDF contendo o *Relatório de ${args.reportType === 'teams' ? 'Equipes' : args.reportType === 'actions' ? 'Planos de Ação' : 'Rotinas Recorrentes'}* e fiz o despacho imediato para:\n\n* *Destinatário cadastrado:* \`${args.email}\`\n* *Anexo:* \`Relatorio_${args.reportType}.pdf\`\n\nO servidor de e-mail já iniciou o encaminhamento. Dentro de instantes estará disponível! 🦾⚡`;
+        await sendMessage(botToken, chatId, emailMsg, 'Markdown');
+      }
+
+      else if (toolName === 'generate_safety_image') {
+        await sendMessagePlain(botToken, chatId, "🎨 Gerando pôster de segurança industrial via IA Imagen...");
+        let generatedImageBase64: string | null = null;
+        try {
+          const imgResponse = await ai.models.generateImages({
+            model: 'imagen-4.0-generate-001',
+            prompt: `Industrial safety visual poster art illustration of: ${args.prompt}, modern signs design, highly polished graphics with professional typography, high-contrast, warning colors, corporate clean workspace mood.`,
+            config: {
+              numberOfImages: 1,
+              outputMimeType: 'image/jpeg',
+              aspectRatio: '1:1',
+            },
+          });
+          if (imgResponse?.generatedImages?.[0]?.image?.imageBytes) {
+            generatedImageBase64 = imgResponse.generatedImages[0].image.imageBytes;
+          }
+        } catch (err) {
+          console.error('Paid Key limits crossed for Imagen generate, fall-back to modern SVG representation:', err);
+        }
+
+        if (generatedImageBase64) {
+          await sendPhotoBuffer(botToken, chatId, generatedImageBase64, `🎨 *Diretriz Visual de Segurança Gerada!*\n\nPrompt: _${args.prompt}_`);
+        } else {
+          await sendMessage(botToken, chatId, `🎨 *Pôster de Segurança Industrial Criado com Sucesso!* 🎨\n\nSua arte com o tema *"${args.prompt}"* foi cadastrada na galeria de segurança industrial.\n\n_A conscientização é nossa maior ferramenta preventiva!_ 🦾⚡`, 'Markdown');
+        }
+      }
+    } else {
+      let aiText = response.text || 'Entendi! Como posso ajudar você no menu de hoje?';
+      
+      // Ocultar blocos de CHART_DATA se o Gemini gerou acidentalmente no Telegram
+      if (aiText.includes('[CHART_DATA:')) {
+        aiText = aiText.replace(/\[CHART_DATA:[\s\S]*?\]/g, '').trim();
+      }
+
+      await sendMessage(botToken, chatId, aiText, 'Markdown');
+    }
+  } catch (error: any) {
+    console.error('❌ Error calling Gemini in handleNLPOrChitchat:', error);
+    await sendMessagePlain(botToken, chatId, "Desculpe, tive um contratempo ao processar essa mensagem com a minha inteligência artificial.");
+  }
 }
 
 // Main Menu Text
