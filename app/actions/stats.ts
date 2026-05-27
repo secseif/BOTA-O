@@ -447,8 +447,10 @@ export async function getGamificationLeaderboard(area?: string, eventId?: string
     plans.forEach(plan => {
       // ─── Pontuação operacional (dia a dia) — sem nenhum bônus de evento ────────
       const isSamePerson = plan.leaderId === plan.whoId
+      const isPlanFromEvent = !!plan.eventId
+      const matchesEventFilter = !isSpecificEvent || plan.eventId === eventId
 
-      // Ao ABRIR: líder ganha 15
+      // Ao ABRIR: líder ganha 15 (operacional) + conta abertos no eventStats
       if (plan.leaderId && userStats[plan.leaderId]) {
         userStats[plan.leaderId].opened++
         userStats[plan.leaderId].points += 15
@@ -458,6 +460,11 @@ export async function getGamificationLeaderboard(area?: string, eventId?: string
           shiftStats[shift].opened++
           shiftStats[shift].points += 15
         }
+      }
+
+      // Conta abertos no eventStats (sem pontos operacionais — só contador visual)
+      if (isPlanFromEvent && matchesEventFilter && plan.leaderId && eventStats[plan.leaderId]) {
+        eventStats[plan.leaderId].opened++
       }
 
       // Ao FECHAR
@@ -500,6 +507,22 @@ export async function getGamificationLeaderboard(area?: string, eventId?: string
             const shift = plan.who?.shift
             if (shift && shiftStats[shift]) {
               shiftStats[shift].points += 30
+            }
+          }
+        }
+
+        // Conta fechados no eventStats (sem pontos operacionais — só contador visual)
+        if (isPlanFromEvent && matchesEventFilter) {
+          if (isSamePerson) {
+            if (plan.leaderId && eventStats[plan.leaderId]) {
+              eventStats[plan.leaderId].closed++
+            }
+          } else {
+            if (plan.leaderId && eventStats[plan.leaderId]) {
+              eventStats[plan.leaderId].closed++
+            }
+            if (plan.whoId && plan.whoId !== plan.leaderId && eventStats[plan.whoId]) {
+              eventStats[plan.whoId].closed++
             }
           }
         }
