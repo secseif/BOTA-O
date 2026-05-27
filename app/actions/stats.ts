@@ -378,6 +378,28 @@ export async function getGamificationLeaderboard(area?: string, eventId?: string
       }
     })
 
+    // Coletar todos os eventos únicos com plano de ação concluído no mês atual
+    const completedEventPlans = plans.filter(p => p.status === 'CONCLUIDA' && p.completedAt && p.completedAt >= startOfCurrentMonth && p.eventId)
+    const completedEventIds = Array.from(new Set(completedEventPlans.map(p => p.eventId as string)))
+
+    // Buscar respostas do questionário para esses eventos concluídos
+    const allResponses = completedEventIds.length > 0
+      ? await prisma.eventResponse.findMany({
+          where: { eventId: { in: completedEventIds } }
+        })
+      : []
+
+    // Buscar steps de questionário associados a essas respostas
+    const responseStepIds = Array.from(new Set(allResponses.map(r => r.stepId)))
+    const allSteps = responseStepIds.length > 0
+      ? await prisma.eventStep.findMany({
+          where: { id: { in: responseStepIds } }
+        })
+      : []
+
+    const stepsMap = new Map(allSteps.map(s => [s.id, s]))
+    const creditedEventUsers = new Set<string>()
+
    plans.forEach(plan => {
   const eventBonus = plan.eventId ? 10 : 0
   const isSamePerson = plan.leaderId === plan.whoId
@@ -450,6 +472,43 @@ export async function getGamificationLeaderboard(area?: string, eventId?: string
         }
       }
     })
+
+    // Atribuir os pontos das respostas do questionário se o Plano de Ação deste evento foi concluído
+    if (plan.eventId) {
+      const matchesFilter = !eventId || eventId === 'Todos' || plan.eventId === eventId
+      if (matchesFilter) {
+        const eventResponses = allResponses.filter(r => r.eventId === plan.eventId)
+        eventResponses.forEach(r => {
+          const creditKey = `${plan.eventId}_${r.userId}_${r.stepId}`
+          if (!creditedEventUsers.has(creditKey)) {
+            const step = stepsMap.get(r.stepId)
+            if (step) {
+              let pts = 0
+              if (step.type === 'SELECT' && Array.isArray(step.options) && Array.isArray(step.optionPoints)) {
+                const idx = step.options.findIndex(opt => opt === r.value)
+                if (idx !== -1 && idx < step.optionPoints.length) {
+                  pts = step.optionPoints[idx]
+                } else {
+                  pts = step.points || 0
+                }
+              } else {
+                pts = step.points || 0
+              }
+
+              // Atribuir bônus ao usuário que respondeu ao questionário
+              if (userStats[r.userId]) {
+                userStats[r.userId].points += pts
+                const uShift = userStats[r.userId].shift
+                if (uShift && shiftStats[uShift]) {
+                  shiftStats[uShift].points += pts
+                }
+              }
+            }
+            creditedEventUsers.add(creditKey)
+          }
+        })
+      }
+    }
   }
 })
     // Individual Sorting
