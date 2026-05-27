@@ -15,39 +15,6 @@ async function getCurrentUser() {
   return null
 }
 
-// ─── Utilitário: calcula pontos de uma resposta de forma tipada e segura ────────
-// Suporta duas camadas:
-//   1. points      → ponto fixo por responder (qualquer tipo de pergunta)
-//   2. optionPoints → ponto extra pela opção escolhida (somente SELECT)
-// O resultado é sempre um número (Number.isFinite), nunca string.
-function calcularPontos(
-  step: {
-    type: string
-    points?: unknown
-    options?: unknown
-    optionPoints?: unknown
-  },
-  responseValue: unknown
-): number {
-  const pontoBase = Number(step.points) || 0
-
-  if (
-    step.type === 'SELECT' &&
-    Array.isArray(step.options) &&
-    Array.isArray(step.optionPoints)
-  ) {
-    const idx = step.options.findIndex((opt) => opt === responseValue)
-    const pontoOpcao =
-      idx !== -1 && idx < step.optionPoints.length
-        ? Number(step.optionPoints[idx]) || 0
-        : 0
-
-    return pontoBase + pontoOpcao // soma: base fixa + bônus da opção escolhida
-  }
-
-  return pontoBase
-}
-
 export async function getDashboardStats() {
   const userSession = await getCurrentUser()
   if (!userSession) return null
@@ -425,23 +392,7 @@ export async function getGamificationLeaderboard(area?: string, eventId?: string
       }
     })
 
-    const completedEventPlans = plans.filter(p => p.status === 'CONCLUIDA' && p.completedAt && p.completedAt >= startOfCurrentMonth && p.eventId)
-    const completedEventIds = Array.from(new Set(completedEventPlans.map(p => p.eventId as string)))
-
-    const allResponses = completedEventIds.length > 0
-      ? await prisma.eventResponse.findMany({
-          where: { eventId: { in: completedEventIds } }
-        })
-      : []
-
-    const responseStepIds = Array.from(new Set(allResponses.map(r => r.stepId)))
-    const allSteps = responseStepIds.length > 0
-      ? await prisma.eventStep.findMany({
-          where: { id: { in: responseStepIds } }
-        })
-      : []
-
-    const stepsMap = new Map(allSteps.map(s => [s.id, s]))
+    // ─── creditedEventUsers: evita duplo crédito por plano ───────────────────
     const creditedEventUsers = new Set<string>()
 
     plans.forEach(plan => {
@@ -539,49 +490,33 @@ export async function getGamificationLeaderboard(area?: string, eventId?: string
           }
         })
 
-        // ─── Pontuação de missões/questionários do evento ────────────────────────
-        // Regra: os pontos de cada resposta só são creditados quando o plano de ação
-        // gerado pelo evento for CONCLUÍDO. Além disso, só credita para o usuário
-        // que é dono do plano (leaderId ou whoId), evitando que respostas de outras
-        // pessoas sejam creditadas indevidamente.
+        // ─── Pontuação de missões: lê direto do checklistDetails do plano ────────
+        // Os pontos foram calculados e salvos em checklistDetails.missionPoints
+        // no momento da submissão (gamification.ts → submitMissionResponses).
+        // Aqui apenas lemos o valor — sem precisar reconsultar EventResponse nem EventStep.
         if (plan.eventId) {
           const matchesFilter = !isSpecificEvent || plan.eventId === eventId
           if (matchesFilter) {
-            // Identifica quem é o dono deste plano
-            const planOwnerIds = new Set<string>([
-              plan.leaderId,
-              plan.whoId,
-            ].filter(Boolean) as string[])
+            const details = plan.checklistDetails as any
+            const pts = Number(details?.missionPoints) || 0
 
-            // Filtra somente as respostas do evento cujo autor é dono deste plano
-            const eventResponses = allResponses.filter(r =>
-              r.eventId === plan.eventId && planOwnerIds.has(r.userId)
-            )
+            if (pts > 0) {
+              // O dono do plano é sempre leaderId (que é igual a whoId nesse fluxo,
+              // pois submitMissionResponses seta ambos para userSession.id)
+              const ownerId = plan.leaderId
+              const creditKey = `${plan.id}_mission_points`
 
-            eventResponses.forEach(r => {
-              // creditKey garante que cada resposta seja creditada uma única vez,
-              // mesmo que o usuário tenha múltiplos planos no mesmo evento
-              const creditKey = `${plan.eventId}_${r.userId}_${r.stepId}`
-              if (!creditedEventUsers.has(creditKey)) {
-                const step = stepsMap.get(r.stepId)
-                if (step) {
-                  // ✅ calcularPontos: converte strings → número e soma as 2 camadas
-                  //    SELECT  → pontoBase + optionPoints[idx]
-                  //    outros  → pontoBase apenas
-                  const pts = calcularPontos(step, r.value)
-
-                  // Acumula SOMENTE em eventStats, nunca em userStats
-                  if (eventStats[r.userId]) {
-                    eventStats[r.userId].points += pts
-                    const uShift = eventStats[r.userId].shift
-                    if (uShift && shiftStats[uShift]) {
-                      shiftStats[uShift].points += pts
-                    }
+              if (ownerId && !creditedEventUsers.has(creditKey)) {
+                if (eventStats[ownerId]) {
+                  eventStats[ownerId].points += pts
+                  const uShift = eventStats[ownerId].shift
+                  if (uShift && shiftStats[uShift]) {
+                    shiftStats[uShift].points += pts
                   }
                 }
                 creditedEventUsers.add(creditKey)
               }
-            })
+            }
           }
         }
       }
