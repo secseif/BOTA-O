@@ -377,8 +377,7 @@ export async function getGamificationLeaderboard(area?: string, eventId?: string
         event:  { select: { id: true } }
       }
     })
-
-    // Coletar todos os eventos únicos com plano de ação concluído no mês atual
+   // Coletar todos os eventos únicos com plano de ação concluído no mês atual
     const completedEventPlans = plans.filter(p => p.status === 'CONCLUIDA' && p.completedAt && p.completedAt >= startOfCurrentMonth && p.eventId)
     const completedEventIds = Array.from(new Set(completedEventPlans.map(p => p.eventId as string)))
 
