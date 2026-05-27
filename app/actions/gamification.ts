@@ -160,25 +160,35 @@ export async function submitMissionResponses(eventId: string, responses: { stepI
       const defaultWhen = new Date()
       defaultWhen.setDate(defaultWhen.getDate() + 7)
 
-      const plan = await prisma.actionPlan.create({
-        data: {
-          what: actionWhat,
-          why: `Gerado via Evento Estratégico: ${event.title}`,
-          where: event.location || 'Local do Evento',
-          when: event.endDate || defaultWhen, // ← campo obrigatório corrigido
-          whoId: userSession.id,
-          how: `Seguir diretrizes do evento de gamificação. ${event.description || ''}`,
-          risk: event.title,
-          status: 'ABERTA',
-          priority: 'media',
-          difficulty: 'media',
-          organizationId,
-          creatorId: userSession.id,
-          leaderId: userSession.id,
-          eventId: event.id,
-          code
-        }
-      })
+      // Após calcular totalPoints, passa para o create do plano:
+const plan = await prisma.actionPlan.create({
+  data: {
+    what: actionWhat,
+    why: `Gerado via Evento Estratégico: ${event.title}`,
+    where: event.location || 'Local do Evento',
+    when: event.endDate || defaultWhen,
+    whoId: userSession.id,
+    how: `Seguir diretrizes do evento de gamificação. ${event.description || ''}`,
+    risk: event.title,
+    status: 'ABERTA',
+    priority: 'media',
+    difficulty: 'media',
+    organizationId,
+    creatorId: userSession.id,
+    leaderId: userSession.id,
+    eventId: event.id,
+    code,
+    // ✅ NOVO: salva pontos da missão no plano
+    checklistDetails: {
+      missionPoints: totalPoints,
+      submittedAt: new Date().toISOString(),
+      selectedOption: remappedResponses.find(r => {
+        const step = freshSteps.find(s => s.id === r.stepId)
+        return step?.type === 'SELECT' && step.order === 0
+      })?.value || null
+    }
+  }
+})
 
       revalidatePath('/planos-5w1h')
       revalidatePath('/dashboard')
