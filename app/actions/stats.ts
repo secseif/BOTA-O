@@ -281,7 +281,7 @@ export async function getOperationalReporting() {
   }
 }
 
-export async function getGamificationLeaderboard(area?: string) {
+export async function getGamificationLeaderboard(area?: string, eventId?: string) {
   const userSession = await getCurrentUser()
   if (!userSession) return null
 
@@ -300,8 +300,41 @@ export async function getGamificationLeaderboard(area?: string) {
       ? { area: area as any }
       : {}
 
+    let userFilter = {}
+    if (eventId && eventId !== 'Todos') {
+      const eventObj = await prisma.event.findUnique({
+        where: { id: eventId },
+        include: {
+          participations: {
+            select: { userId: true }
+          }
+        }
+      })
+      if (eventObj) {
+        const participantIds = new Set<string>()
+        eventObj.participations.forEach(p => participantIds.add(p.userId))
+        if (eventObj.assignedUserIds) {
+          eventObj.assignedUserIds.forEach((id: string) => participantIds.add(id))
+        }
+        if (eventObj.assignedTeamIds && eventObj.assignedTeamIds.length > 0) {
+          const teamUsers = await prisma.user.findMany({
+            where: { teamId: { in: eventObj.assignedTeamIds } },
+            select: { id: true }
+          })
+          teamUsers.forEach((u: any) => participantIds.add(u.id))
+        }
+        userFilter = { id: { in: Array.from(participantIds) } }
+      } else {
+        userFilter = { id: 'non-existent-id' }
+      }
+    }
+
     const allAreaUsers = await prisma.user.findMany({
-      where: { organizationId: orgId, ...areaFilter },
+      where: { 
+        organizationId: orgId, 
+        ...areaFilter,
+        ...userFilter
+      },
       select: { id: true, name: true, firstName: true, lastName: true, area: true, setor: true, image: true, shift: true }
     })
 
