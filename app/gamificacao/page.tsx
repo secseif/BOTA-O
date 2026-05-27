@@ -22,13 +22,17 @@ export default function GamificationPage() {
   const [events, setEvents] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeSector, setActiveSector] = useState<string>('Todos');
+  const [activeEvent, setActiveEvent] = useState<string>('Todos');
   const [isEventModalOpen, setIsEventModalOpen] = useState(false);
 
   const loadLeaderboard = useCallback(async () => {
     setLoading(true);
     try {
       const [leaderboard, eventsData] = await Promise.all([
-        getGamificationLeaderboard(activeSector === 'Todos' ? undefined : activeSector),
+        getGamificationLeaderboard(
+          activeSector === 'Todos' ? undefined : activeSector,
+          activeEvent === 'Todos' ? undefined : activeEvent
+        ),
         getEvents()
       ]);
       setData(leaderboard);
@@ -38,11 +42,21 @@ export default function GamificationPage() {
     } finally {
       setLoading(false);
     }
-  }, [activeSector]);
+  }, [activeSector, activeEvent]);
 
   useEffect(() => {
     void loadLeaderboard();
   }, [loadLeaderboard]);
+
+  const filteredEventsForSelect = events.filter(event => {
+    if (activeSector === 'Todos') return true;
+    return event.area === activeSector;
+  });
+
+  // Reset selected event when sector changes
+  useEffect(() => {
+    setActiveEvent('Todos');
+  }, [activeSector]);
 
   const totalPoints = data?.globalPoints || 0;
 
@@ -73,6 +87,25 @@ export default function GamificationPage() {
               {COMPANY_AREAS.map(area => (
                 <option key={area.id} value={area.id} className="bg-[#0f1115]">
                   {area.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-center gap-2 bg-white/5 border border-white/10 p-1 rounded-2xl">
+            <div className="flex items-center gap-2 px-3 py-1 text-blue-500">
+              <Trophy className="w-3.5 h-3.5" />
+              <span className="text-[10px] font-black uppercase tracking-widest">Eventos:</span>
+            </div>
+            <select 
+              value={activeEvent}
+              onChange={(e) => setActiveEvent(e.target.value)}
+              className="bg-transparent text-white text-[10px] font-black uppercase tracking-wider px-3 py-1.5 outline-none cursor-pointer max-w-[150px] truncate"
+            >
+              <option value="Todos" className="bg-[#0f1115]">Todos</option>
+              {filteredEventsForSelect.map(evt => (
+                <option key={evt.id} value={evt.id} className="bg-[#0f1115]">
+                  {evt.title}
                 </option>
               ))}
             </select>
