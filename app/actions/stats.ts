@@ -295,7 +295,6 @@ export async function getGamificationLeaderboard(area?: string, eventId?: string
       ? userData.organizationId
       : 'cmnenuh3z0000s6at7vf62i7b';
 
-    // Flexible area filter - Enums do not support mode: insensitive in Prisma
     const areaFilter = area && area !== 'Todos'
       ? { area: area as any }
       : {}
@@ -342,8 +341,14 @@ export async function getGamificationLeaderboard(area?: string, eventId?: string
 
     const formatName = (user: any) => user.name || `${user.firstName || ''} ${user.lastName || ''}`.trim()
 
-    // Initialize data structures
+    const isSpecificEvent = eventId && eventId !== 'Todos'
+
+    // ─── Estruturas de pontuação ────────────────────────────────────────────────
+    // userStats  → pontuação do dia a dia operacional (nunca inclui pontos de missão)
+    // eventStats → pontuação exclusiva de missões/questionários de um evento específico
     const userStats: Record<string, any> = {}
+    const eventStats: Record<string, any> = {}
+
     const shiftStats: Record<string, any> = {
       'A':   { name: 'Turno A', opened: 0, closed: 0, points: 0 },
       'B':   { name: 'Turno B', opened: 0, closed: 0, points: 0 },
@@ -362,6 +367,15 @@ export async function getGamificationLeaderboard(area?: string, eventId?: string
         points: 0,
         shift: user.shift || 'N/A'
       }
+      eventStats[uId] = {
+        id: uId,
+        name: formatName(user),
+        image: user.image,
+        opened: 0,
+        closed: 0,
+        points: 0,
+        shift: user.shift || 'N/A'
+      }
     })
 
     const startOfCurrentMonth = startOfMonth(new Date())
@@ -377,18 +391,16 @@ export async function getGamificationLeaderboard(area?: string, eventId?: string
         event:  { select: { id: true } }
       }
     })
-   // Coletar todos os eventos únicos com plano de ação concluído no mês atual
+
     const completedEventPlans = plans.filter(p => p.status === 'CONCLUIDA' && p.completedAt && p.completedAt >= startOfCurrentMonth && p.eventId)
     const completedEventIds = Array.from(new Set(completedEventPlans.map(p => p.eventId as string)))
 
-    // Buscar respostas do questionário para esses eventos concluídos
     const allResponses = completedEventIds.length > 0
       ? await prisma.eventResponse.findMany({
           where: { eventId: { in: completedEventIds } }
         })
       : []
 
-    // Buscar steps de questionário associados a essas respostas
     const responseStepIds = Array.from(new Set(allResponses.map(r => r.stepId)))
     const allSteps = responseStepIds.length > 0
       ? await prisma.eventStep.findMany({
@@ -399,119 +411,126 @@ export async function getGamificationLeaderboard(area?: string, eventId?: string
     const stepsMap = new Map(allSteps.map(s => [s.id, s]))
     const creditedEventUsers = new Set<string>()
 
-   plans.forEach(plan => {
-  const eventBonus = plan.eventId ? 10 : 0
-  const isSamePerson = plan.leaderId === plan.whoId
+    plans.forEach(plan => {
+      // ─── Pontuação operacional (dia a dia) — sem nenhum bônus de evento ────────
+      const isSamePerson = plan.leaderId === plan.whoId
 
-  // Ao ABRIR: líder ganha 15
-  if (plan.leaderId && userStats[plan.leaderId]) {
-    userStats[plan.leaderId].opened++
-    userStats[plan.leaderId].points += 15
-
-    const shift = plan.leader?.shift
-    if (shift && shiftStats[shift]) {
-      shiftStats[shift].opened++
-      shiftStats[shift].points += 15
-    }
-  }
-
-  // Ao FECHAR
-  if (plan.status === 'CONCLUIDA' && plan.completedAt && plan.completedAt >= startOfCurrentMonth) {
-
-    if (isSamePerson) {
-      // Mesma pessoa: ganha 50 (ignora os 15 do abrir e substitui tudo por 50)
-      // Remove os 15 que já foram dados ao abrir e coloca 50 no total
+      // Ao ABRIR: líder ganha 15
       if (plan.leaderId && userStats[plan.leaderId]) {
-        userStats[plan.leaderId].closed++
-        userStats[plan.leaderId].points -= 15  // remove o bônus de abrir
-        userStats[plan.leaderId].points += (50 + eventBonus)
+        userStats[plan.leaderId].opened++
+        userStats[plan.leaderId].points += 15
 
         const shift = plan.leader?.shift
         if (shift && shiftStats[shift]) {
-          shiftStats[shift].closed++
-          shiftStats[shift].points -= 15
-          shiftStats[shift].points += (50 + eventBonus)
+          shiftStats[shift].opened++
+          shiftStats[shift].points += 15
         }
       }
 
-    } else {
-      // Pessoas diferentes
+      // Ao FECHAR
+      if (plan.status === 'CONCLUIDA' && plan.completedAt && plan.completedAt >= startOfCurrentMonth) {
 
-      // Líder ganha +5 por fechar
-      if (plan.leaderId && userStats[plan.leaderId]) {
-        userStats[plan.leaderId].closed++
-        userStats[plan.leaderId].points += (5 + eventBonus)
+        if (isSamePerson) {
+          // Mesma pessoa: substitui os 15 de abertura por 50
+          if (plan.leaderId && userStats[plan.leaderId]) {
+            userStats[plan.leaderId].closed++
+            userStats[plan.leaderId].points -= 15
+            userStats[plan.leaderId].points += 50
 
-        const shift = plan.leader?.shift
-        if (shift && shiftStats[shift]) {
-          shiftStats[shift].closed++
-          shiftStats[shift].points += (5 + eventBonus)
+            const shift = plan.leader?.shift
+            if (shift && shiftStats[shift]) {
+              shiftStats[shift].closed++
+              shiftStats[shift].points -= 15
+              shiftStats[shift].points += 50
+            }
+          }
+
+        } else {
+          // Pessoas diferentes
+
+          // Líder ganha +5 por fechar
+          if (plan.leaderId && userStats[plan.leaderId]) {
+            userStats[plan.leaderId].closed++
+            userStats[plan.leaderId].points += 5
+
+            const shift = plan.leader?.shift
+            if (shift && shiftStats[shift]) {
+              shiftStats[shift].closed++
+              shiftStats[shift].points += 5
+            }
+          }
+
+          // Responsável ganha 30 por executar
+          if (plan.whoId && userStats[plan.whoId]) {
+            userStats[plan.whoId].points += 30
+
+            const shift = plan.who?.shift
+            if (shift && shiftStats[shift]) {
+              shiftStats[shift].points += 30
+            }
+          }
         }
-      }
 
-      // Responsável ganha 30 por executar
-      if (plan.whoId && userStats[plan.whoId]) {
-        userStats[plan.whoId].points += (30 + eventBonus)
+        // Participantes ganham 20 cada
+        plan.participants.forEach(pId => {
+          if (userStats[pId]) {
+            userStats[pId].points += 20
 
-        const shift = plan.who?.shift
-        if (shift && shiftStats[shift]) {
-          shiftStats[shift].points += (30 + eventBonus)
-        }
-      }
-    }
+            const pShift = userStats[pId].shift
+            if (pShift && shiftStats[pShift]) {
+              shiftStats[pShift].points += 20
+            }
+          }
+        })
 
-    // Participantes ganham 20 cada
-    plan.participants.forEach(pId => {
-      if (userStats[pId]) {
-        userStats[pId].points += (20 + eventBonus)
+        // ─── Pontuação de missões/questionários do evento ────────────────────────
+        // Acumulada em eventStats (separada do dia a dia).
+        // O filtro de evento específico já restringe allResponses ao eventId correto.
+        if (plan.eventId) {
+          const matchesFilter = !isSpecificEvent || plan.eventId === eventId
+          if (matchesFilter) {
+            const eventResponses = allResponses.filter(r => r.eventId === plan.eventId)
+            eventResponses.forEach(r => {
+              const creditKey = `${plan.eventId}_${r.userId}_${r.stepId}`
+              if (!creditedEventUsers.has(creditKey)) {
+                const step = stepsMap.get(r.stepId)
+                if (step) {
+                  let pts = 0
+                  if (step.type === 'SELECT' && Array.isArray(step.options) && Array.isArray(step.optionPoints)) {
+                    const idx = step.options.findIndex((opt: any) => opt === r.value)
+                    if (idx !== -1 && idx < step.optionPoints.length) {
+                      pts = step.optionPoints[idx]
+                    } else {
+                      pts = step.points || 0
+                    }
+                  } else {
+                    pts = step.points || 0
+                  }
 
-        const pShift = userStats[pId].shift
-        if (pShift && shiftStats[pShift]) {
-          shiftStats[pShift].points += (20 + eventBonus)
+                  // Acumula SOMENTE em eventStats, nunca em userStats
+                  if (eventStats[r.userId]) {
+                    eventStats[r.userId].points += pts
+                    const uShift = eventStats[r.userId].shift
+                    if (uShift && shiftStats[uShift]) {
+                      shiftStats[uShift].points += pts
+                    }
+                  }
+                }
+                creditedEventUsers.add(creditKey)
+              }
+            })
+          }
         }
       }
     })
 
-    // Atribuir os pontos das respostas do questionário se o Plano de Ação deste evento foi concluído
-    if (plan.eventId) {
-      const matchesFilter = !eventId || eventId === 'Todos' || plan.eventId === eventId
-      if (matchesFilter) {
-        const eventResponses = allResponses.filter(r => r.eventId === plan.eventId)
-        eventResponses.forEach(r => {
-          const creditKey = `${plan.eventId}_${r.userId}_${r.stepId}`
-          if (!creditedEventUsers.has(creditKey)) {
-            const step = stepsMap.get(r.stepId)
-            if (step) {
-              let pts = 0
-              if (step.type === 'SELECT' && Array.isArray(step.options) && Array.isArray(step.optionPoints)) {
-                const idx = step.options.findIndex(opt => opt === r.value)
-                if (idx !== -1 && idx < step.optionPoints.length) {
-                  pts = step.optionPoints[idx]
-                } else {
-                  pts = step.points || 0
-                }
-              } else {
-                pts = step.points || 0
-              }
+    // ─── Escolhe qual ranking usar conforme o filtro ──────────────────────────
+    // Evento específico → ranking puramente de missões (eventStats)
+    // "Todos"           → ranking do dia a dia operacional (userStats)
+    const activeStats = isSpecificEvent ? eventStats : userStats
 
-              // Atribuir bônus ao usuário que respondeu ao questionário
-              if (userStats[r.userId]) {
-                userStats[r.userId].points += pts
-                const uShift = userStats[r.userId].shift
-                if (uShift && shiftStats[uShift]) {
-                  shiftStats[uShift].points += pts
-                }
-              }
-            }
-            creditedEventUsers.add(creditKey)
-          }
-        })
-      }
-    }
-  }
-})
     // Individual Sorting
-    const individualRanking = Object.values(userStats)
+    const individualRanking = Object.values(activeStats)
       .sort((a: any, b: any) => b.points - a.points || b.closed - a.closed || a.name.localeCompare(b.name))
       .map((item: any, index: number) => ({ ...item, rank: index + 1 }))
 
