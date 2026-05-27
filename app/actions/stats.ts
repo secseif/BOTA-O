@@ -15,6 +15,39 @@ async function getCurrentUser() {
   return null
 }
 
+// ─── Utilitário: calcula pontos de uma resposta de forma tipada e segura ────────
+// Suporta duas camadas:
+//   1. points      → ponto fixo por responder (qualquer tipo de pergunta)
+//   2. optionPoints → ponto extra pela opção escolhida (somente SELECT)
+// O resultado é sempre um número (Number.isFinite), nunca string.
+function calcularPontos(
+  step: {
+    type: string
+    points?: unknown
+    options?: unknown
+    optionPoints?: unknown
+  },
+  responseValue: unknown
+): number {
+  const pontoBase = Number(step.points) || 0
+
+  if (
+    step.type === 'SELECT' &&
+    Array.isArray(step.options) &&
+    Array.isArray(step.optionPoints)
+  ) {
+    const idx = step.options.findIndex((opt) => opt === responseValue)
+    const pontoOpcao =
+      idx !== -1 && idx < step.optionPoints.length
+        ? Number(step.optionPoints[idx]) || 0
+        : 0
+
+    return pontoBase + pontoOpcao // soma: base fixa + bônus da opção escolhida
+  }
+
+  return pontoBase
+}
+
 export async function getDashboardStats() {
   const userSession = await getCurrentUser()
   if (!userSession) return null
@@ -495,17 +528,10 @@ export async function getGamificationLeaderboard(area?: string, eventId?: string
               if (!creditedEventUsers.has(creditKey)) {
                 const step = stepsMap.get(r.stepId)
                 if (step) {
-                  let pts = 0
-                  if (step.type === 'SELECT' && Array.isArray(step.options) && Array.isArray(step.optionPoints)) {
-                    const idx = step.options.findIndex((opt: any) => opt === r.value)
-                    if (idx !== -1 && idx < step.optionPoints.length) {
-                      pts = step.optionPoints[idx]
-                    } else {
-                      pts = step.points || 0
-                    }
-                  } else {
-                    pts = step.points || 0
-                  }
+                  // ✅ calcularPontos: converte strings → número e soma as 2 camadas
+                  //    SELECT  → pontoBase + optionPoints[idx]
+                  //    outros  → pontoBase apenas
+                  const pts = calcularPontos(step, r.value)
 
                   // Acumula SOMENTE em eventStats, nunca em userStats
                   if (eventStats[r.userId]) {
