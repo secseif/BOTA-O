@@ -517,13 +517,27 @@ export async function getGamificationLeaderboard(area?: string, eventId?: string
         })
 
         // ─── Pontuação de missões/questionários do evento ────────────────────────
-        // Acumulada em eventStats (separada do dia a dia).
-        // O filtro de evento específico já restringe allResponses ao eventId correto.
+        // Regra: os pontos de cada resposta só são creditados quando o plano de ação
+        // gerado pelo evento for CONCLUÍDO. Além disso, só credita para o usuário
+        // que é dono do plano (leaderId ou whoId), evitando que respostas de outras
+        // pessoas sejam creditadas indevidamente.
         if (plan.eventId) {
           const matchesFilter = !isSpecificEvent || plan.eventId === eventId
           if (matchesFilter) {
-            const eventResponses = allResponses.filter(r => r.eventId === plan.eventId)
+            // Identifica quem é o dono deste plano
+            const planOwnerIds = new Set<string>([
+              plan.leaderId,
+              plan.whoId,
+            ].filter(Boolean) as string[])
+
+            // Filtra somente as respostas do evento cujo autor é dono deste plano
+            const eventResponses = allResponses.filter(r =>
+              r.eventId === plan.eventId && planOwnerIds.has(r.userId)
+            )
+
             eventResponses.forEach(r => {
+              // creditKey garante que cada resposta seja creditada uma única vez,
+              // mesmo que o usuário tenha múltiplos planos no mesmo evento
               const creditKey = `${plan.eventId}_${r.userId}_${r.stepId}`
               if (!creditedEventUsers.has(creditKey)) {
                 const step = stepsMap.get(r.stepId)
