@@ -22,13 +22,14 @@ export async function submitMissionResponses(eventId: string, responses: { stepI
   if (!userSession) throw new Error('Não autorizado')
 
   try {
-    // 1. Get the event and the template steps to know the points
+    // 1. Busca o evento com o template e os steps atuais do banco
+    //    (nunca confiar nos IDs vindos do frontend — podem estar desatualizados)
     const event = await prisma.event.findUnique({
       where: { id: eventId },
       include: {
         template: {
           include: {
-            steps: true
+            steps: { orderBy: { order: 'asc' } }
           }
         }
       }
@@ -37,59 +38,74 @@ export async function submitMissionResponses(eventId: string, responses: { stepI
     if (!event) throw new Error('Evento não encontrado')
     if (!event.template) throw new Error('Este evento não possui missões')
 
-    // 2. Save the responses
-    const responsePromises = responses.map(res => 
-      prisma.eventResponse.create({
-        data: {
-          eventId,
-          stepId: res.stepId,
-          value: res.value,
-          userId: userSession.id
-        }
-      })
-    )
-    await Promise.all(responsePromises)
+    // 2. Valida e remapeia os stepIds recebidos para os IDs reais do banco
+    //    Estratégia: casa por índice de ordem, pois o frontend pode ter IDs velhos
+    const freshSteps = event.template.steps
+    const validStepIds = new Set(freshSteps.map(s => s.id))
 
-    // 3. Calculate total points earned in this submission
-    let totalPoints = 0
-    responses.forEach(userRes => {
-      const step = event.template?.steps.find(s => s.id === userRes.stepId)
-      if (step) {
-        // If it's a "SELECT" and the user answered, or if it's "TEXT" and not empty
-        if (userRes.value && userRes.value.trim() !== '') {
-          if (step.type === 'SELECT' && step.optionPoints && (step.optionPoints as number[]).length > 0) {
-            const stepOptions = step.options as string[];
-            const stepOptionPoints = step.optionPoints as number[];
-            const optionIndex = stepOptions.indexOf(userRes.value);
-            
-            if (optionIndex !== -1 && stepOptionPoints[optionIndex] !== undefined) {
-              totalPoints += stepOptionPoints[optionIndex];
-            } else {
-              totalPoints += (step.points || 0);
-            }
-          } else {
-            totalPoints += (step.points || 0);
+    // Tenta usar os stepIds diretamente primeiro; se inválidos, remapeia por ordem
+    const remappedResponses = responses.map((res, idx) => {
+      if (validStepIds.has(res.stepId)) {
+        // stepId ainda é válido — usa direto
+        return { stepId: res.stepId, value: res.value }
+      }
+      // stepId inválido (template foi editado) — remapeia pelo índice de ordem
+      const fallbackStep = freshSteps[idx]
+      if (fallbackStep) {
+        console.warn(`[MISSION] stepId ${res.stepId} inválido, remapeando para ${fallbackStep.id} (ordem ${fallbackStep.order})`)
+        return { stepId: fallbackStep.id, value: res.value }
+      }
+      return null
+    }).filter(Boolean) as { stepId: string, value: string }[]
+
+    if (remappedResponses.length === 0) {
+      return { error: 'Nenhuma resposta válida para salvar.' }
+    }
+
+    // 3. Salva as respostas uma a uma (não em Promise.all) para identificar qual falha
+    for (const res of remappedResponses) {
+      try {
+        await prisma.eventResponse.create({
+          data: {
+            eventId,
+            stepId: res.stepId,
+            value: res.value,
+            userId: userSession.id
           }
+        })
+      } catch (err) {
+        console.error(`[MISSION] Erro ao salvar resposta stepId=${res.stepId}:`, err)
+        // Continua salvando as demais mesmo se uma falhar
+      }
+    }
+
+    // 4. Calcula pontos ganhos nesta submissão (preview para o usuário)
+    //    A pontuação real do ranking é calculada em stats.ts quando o plano for concluído
+    let totalPoints = 0
+    remappedResponses.forEach(userRes => {
+      const step = freshSteps.find(s => s.id === userRes.stepId)
+      if (step && userRes.value && userRes.value.trim() !== '') {
+        if (step.type === 'SELECT' && Array.isArray(step.optionPoints) && step.optionPoints.length > 0) {
+          const idx = (step.options as string[]).indexOf(userRes.value)
+          if (idx !== -1 && step.optionPoints[idx] !== undefined) {
+            totalPoints += Number(step.optionPoints[idx]) || 0
+          } else {
+            totalPoints += Number(step.points) || 0
+          }
+        } else {
+          totalPoints += Number(step.points) || 0
         }
       }
     })
 
-    // 4. Record the contribution (Participation stays active until event date ends)
+    // 5. Registra participação
     await prisma.eventParticipation.upsert({
       where: { eventId_userId: { eventId, userId: userSession.id } },
-      update: { 
-        completedAt: new Date(),
-        status: 'IN_PROGRESS' // Keep it in progress so it doesn't look "finished" in the list
-      },
-      create: { 
-        eventId, 
-        userId: userSession.id, 
-        completedAt: new Date(),
-        status: 'IN_PROGRESS'
-      }
+      update: { completedAt: new Date(), status: 'IN_PROGRESS' },
+      create: { eventId, userId: userSession.id, completedAt: new Date(), status: 'IN_PROGRESS' }
     })
 
-    // 5. AUTOMATICALLY CREATE AN ACTION PLAN (5W1H)
+    // 6. Cria o plano de ação 5W1H automaticamente
     try {
       const user = await prisma.user.findUnique({
         where: { id: userSession.id },
@@ -98,41 +114,39 @@ export async function submitMissionResponses(eventId: string, responses: { stepI
 
       const organizationId = user?.organizationId || 'cmnenuh3z0000s6at7vf62i7b'
 
-      // Construct a highly descriptive 'what' for the action plan based on user choices
-      const responsesInOrder = event.template.steps
-        .sort((a, b) => (a.order || 0) - (b.order || 0))
-        .filter(s => responses.find(r => r.stepId === s.id))
+      // Monta o 'what' descritivo com base nas respostas
+      const responsesInOrder = freshSteps
+        .filter(s => remappedResponses.find(r => r.stepId === s.id))
         .map(s => {
-          const userVal = responses.find(r => r.stepId === s.id)?.value || ''
-          return { 
-            question: (s.question || '').toLowerCase(), 
+          const userVal = remappedResponses.find(r => r.stepId === s.id)?.value || ''
+          return {
+            question: (s.question || '').toLowerCase(),
             value: userVal,
             isChoice: s.type === 'SELECT'
           }
         })
 
-      // If the first response is a choice, use it as the main verb/action
       let actionWhat = (responsesInOrder[0]?.value || 'Nova Contribuição').toUpperCase()
-      
+
       if (responsesInOrder.length > 1) {
         const extraDetails = responsesInOrder.slice(1).map(r => {
-          const q = r.question;
-          const v = r.value;
-          if (q.includes('desenho')) return `no desenho ${v}`;
-          if (q.includes('linha')) return `na linha ${v}`;
-          if (q.includes('setor') || q.includes('onde')) return `em ${v}`;
-          if (q.includes('máquina') || q.includes('maquina')) return `na máquina ${v}`;
-          if (q.includes('equipamento')) return `no equipamento ${v}`;
-          if (q.includes('peça') || q.includes('peca')) return `na peça ${v}`;
-          if (q.includes('porque') || q.includes('motivo')) return `devido a ${v}`;
-          if (r.isChoice) return `(${v})`;
-          return v;
-        }).join(' ');
-        
-        actionWhat = `${actionWhat} ${extraDetails}`.replace(/\s+/g, ' ').trim();
+          const q = r.question
+          const v = r.value
+          if (q.includes('desenho')) return `no desenho ${v}`
+          if (q.includes('linha')) return `na linha ${v}`
+          if (q.includes('setor') || q.includes('onde')) return `em ${v}`
+          if (q.includes('máquina') || q.includes('maquina')) return `na máquina ${v}`
+          if (q.includes('equipamento')) return `no equipamento ${v}`
+          if (q.includes('peça') || q.includes('peca')) return `na peça ${v}`
+          if (q.includes('porque') || q.includes('motivo')) return `devido a ${v}`
+          if (r.isChoice) return `(${v})`
+          return v
+        }).join(' ')
+
+        actionWhat = `${actionWhat} ${extraDetails}`.replace(/\s+/g, ' ').trim()
       }
 
-      // Generate a unique code
+      // Gera código único
       let code: string | null = null
       try {
         const { data: nextCode, error: rpcError } = await supabase.rpc('get_next_unique_code')
@@ -142,14 +156,19 @@ export async function submitMissionResponses(eventId: string, responses: { stepI
       }
       if (!code) code = `EVT-${Date.now().toString(36).toUpperCase()}`
 
+      // Data limite padrão: 7 dias a partir de hoje
+      const defaultWhen = new Date()
+      defaultWhen.setDate(defaultWhen.getDate() + 7)
+
       const plan = await prisma.actionPlan.create({
         data: {
           what: actionWhat,
           why: `Gerado via Evento Estratégico: ${event.title}`,
           where: event.location || 'Local do Evento',
+          when: event.endDate || defaultWhen, // ← campo obrigatório corrigido
           whoId: userSession.id,
           how: `Seguir diretrizes do evento de gamificação. ${event.description || ''}`,
-          risk: event.title, // Requested: Event name appears under the action's risk
+          risk: event.title,
           status: 'ABERTA',
           priority: 'media',
           difficulty: 'media',
@@ -161,7 +180,6 @@ export async function submitMissionResponses(eventId: string, responses: { stepI
         }
       })
 
-      // Notify and revalidate
       revalidatePath('/planos-5w1h')
       revalidatePath('/dashboard')
       await triggerPusherUpdate('main-updates', 'new-action', {
@@ -171,9 +189,8 @@ export async function submitMissionResponses(eventId: string, responses: { stepI
       })
 
     } catch (actionError) {
-      console.error('Failed to auto-create action plan:', actionError)
-      // We don't fail the mission submission if action plan creation fails, 
-      // but it's recorded in logs.
+      // Plano falhou mas respostas já foram salvas — não bloqueia o fluxo
+      console.error('[MISSION] Falha ao criar plano de ação:', actionError)
     }
 
     return { success: true, earnedPoints: totalPoints }
