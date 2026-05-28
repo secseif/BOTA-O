@@ -56,6 +56,43 @@ export default function ActionPlansPage() {
   const [filterDate, setFilterDate] = useState<string>('');
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const [isAIHowLoading, setIsAIHowLoading] = useState(false);
+  const [isUrlLoaded, setIsUrlLoaded] = useState(false);
+
+  // Load initial search queries from URL on mount
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const search_q = params.get('q');
+      const status_q = params.get('status');
+      const priority_q = params.get('priority');
+      const responsible_q = params.get('responsible');
+      const date_q = params.get('date');
+
+      if (search_q !== null) setSearchTerm(search_q);
+      if (status_q !== null) setFilterStatus(status_q);
+      if (priority_q !== null) setFilterPriority(priority_q);
+      if (responsible_q !== null) setFilterResponsible(responsible_q);
+      if (date_q !== null) setFilterDate(date_q);
+    }
+    setIsUrlLoaded(true);
+  }, []);
+
+  // Update URL search parameters when filters change
+  useEffect(() => {
+    if (!isUrlLoaded) return;
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams();
+      if (searchTerm) params.set('q', searchTerm);
+      if (filterStatus && filterStatus !== 'TODOS') params.set('status', filterStatus);
+      if (filterPriority && filterPriority !== 'TODOS') params.set('priority', filterPriority);
+      if (filterResponsible && filterResponsible !== 'TODOS') params.set('responsible', filterResponsible);
+      if (filterDate) params.set('date', filterDate);
+
+      const qs = params.toString();
+      const newUrl = window.location.pathname + (qs ? `?${qs}` : '');
+      window.history.replaceState({ ...window.history.state, as: newUrl, url: newUrl }, '', newUrl);
+    }
+  }, [searchTerm, filterStatus, filterPriority, filterResponsible, filterDate, isUrlLoaded]);
 
   const STATUS_CONFIG: Record<string, { label: string, color: string }> = {
     ABERTA: { label: 'Aberta', color: 'bg-yellow-500 animate-pulse' },
