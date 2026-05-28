@@ -24,6 +24,34 @@ export default function GamificationPage() {
   const [activeSector, setActiveSector] = useState<string>('Todos');
   const [activeEvent, setActiveEvent] = useState<string>('Todos');
   const [isEventModalOpen, setIsEventModalOpen] = useState(false);
+  const [isUrlLoaded, setIsUrlLoaded] = useState(false);
+
+  // Load initial filters from URL on mount
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const sector_q = params.get('sector');
+      const event_q = params.get('event');
+
+      if (sector_q !== null) setActiveSector(sector_q);
+      if (event_q !== null) setActiveEvent(event_q);
+    }
+    setIsUrlLoaded(true);
+  }, []);
+
+  // Update URL query parameters when activeSector or activeEvent changes
+  useEffect(() => {
+    if (!isUrlLoaded) return;
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams();
+      if (activeSector && activeSector !== 'Todos') params.set('sector', activeSector);
+      if (activeEvent && activeEvent !== 'Todos') params.set('event', activeEvent);
+
+      const qs = params.toString();
+      const newUrl = window.location.pathname + (qs ? `?${qs}` : '');
+      window.history.replaceState({ ...window.history.state, as: newUrl, url: newUrl }, '', newUrl);
+    }
+  }, [activeSector, activeEvent, isUrlLoaded]);
 
   const loadLeaderboard = useCallback(async () => {
     setLoading(true);
