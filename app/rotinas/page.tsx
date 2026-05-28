@@ -47,7 +47,6 @@ export default function RoutinesPage() {
     }
     setIsUrlLoaded(true);
   }, []);
-
   // Update URL search parameter when searchQuery changes
   useEffect(() => {
     if (!isUrlLoaded) return;
