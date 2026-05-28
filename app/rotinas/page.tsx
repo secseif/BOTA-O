@@ -36,6 +36,30 @@ export default function RoutinesPage() {
   const [isChecklistOpen, setIsChecklistOpen] = useState(false);
   const [selectedRoutine, setSelectedRoutine] = useState<any>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [isUrlLoaded, setIsUrlLoaded] = useState(false);
+
+  // Load initial search query from URL on mount
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const q = params.get('q');
+      if (q !== null) setSearchQuery(q);
+    }
+    setIsUrlLoaded(true);
+  }, []);
+
+  // Update URL search parameter when searchQuery changes
+  useEffect(() => {
+    if (!isUrlLoaded) return;
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams();
+      if (searchQuery) params.set('q', searchQuery);
+
+      const qs = params.toString();
+      const newUrl = window.location.pathname + (qs ? `?${qs}` : '');
+      window.history.replaceState({ ...window.history.state, as: newUrl, url: newUrl }, '', newUrl);
+    }
+  }, [searchQuery, isUrlLoaded]);
 
   const loadData = async () => {
     setLoading(true);
