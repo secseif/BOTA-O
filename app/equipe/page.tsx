@@ -54,6 +54,40 @@ export default function TeamPage() {
   const [activeShift, setActiveShift] = useState<string>('A');
   const [activeSector, setActiveSector] = useState<string>('Todos');
   const [view, setView] = useState<'shifts' | 'directory'>('shifts');
+  const [isUrlLoaded, setIsUrlLoaded] = useState(false);
+
+  // Load initial search and filters from URL on mount
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const search_q = params.get('q');
+      const shift_q = params.get('shift');
+      const sector_q = params.get('sector');
+      const view_q = params.get('view');
+
+      if (search_q !== null) setSearchTerm(search_q);
+      if (shift_q !== null) setActiveShift(shift_q);
+      if (sector_q !== null) setActiveSector(sector_q);
+      if (view_q === 'shifts' || view_q === 'directory') setView(view_q);
+    }
+    setIsUrlLoaded(true);
+  }, []);
+
+  // Update URL search parameters when filters or view changes
+  useEffect(() => {
+    if (!isUrlLoaded) return;
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams();
+      if (searchTerm) params.set('q', searchTerm);
+      if (activeShift && activeShift !== 'A') params.set('shift', activeShift);
+      if (activeSector && activeSector !== 'Todos') params.set('sector', activeSector);
+      if (view && view !== 'shifts') params.set('view', view);
+
+      const qs = params.toString();
+      const newUrl = window.location.pathname + (qs ? `?${qs}` : '');
+      window.history.replaceState({ ...window.history.state, as: newUrl, url: newUrl }, '', newUrl);
+    }
+  }, [searchTerm, activeShift, activeSector, view, isUrlLoaded]);
   const [selectedUser, setSelectedUser] = useState<any | null>(null);
   const [currentUser, setCurrentUser] = useState<any | null>(null);
   const [badgeUser, setBadgeUser] = useState<any | null>(null);
