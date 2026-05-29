@@ -40,6 +40,7 @@ import { getLoggedBadgeUser, logoutBadge } from '@/app/actions/auth';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 
+
 export default function TeamPage() {
   const router = useRouter();
   const [team, setTeam] = useState<any[]>([]);
