@@ -205,15 +205,20 @@ export async function getAvailableActions() {
 
     if (!user || !user.organizationId) return []
 
-    // ✅ CORRIGIDO: Remove o filtro 'eventId: null'
-    // Agora inclui ações vinculadas a eventos (criadas via Telegram ou web)
+    // ✅ CORRIGIDO: Permite ações com teamId nulo, vazio, ou vinculadas a um evento (eventId não nulo)
+    // Isso garante que ações criadas via Telegram/bot vinculadas a eventos fiquem disponíveis
+    // para atribuição de equipe, mesmo que tenham herdado o teamId do criador originalmente.
     return await prisma.actionPlan.findMany({
       where: {
         organizationId: user.organizationId,
-        teamId: null,  // Apenas ações sem equipe atribuída
         status: {
           in: ['ABERTA', 'EM_ANDAMENTO']  // Apenas ações ativas
-        }
+        },
+        OR: [
+          { teamId: null },
+          { teamId: "" },
+          { eventId: { not: null } }
+        ]
       },
       select: {
         id: true,
