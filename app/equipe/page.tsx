@@ -56,7 +56,6 @@ export default function TeamPage() {
   const [view, setView] = useState<'shifts' | 'directory'>('shifts');
   const [isUrlLoaded, setIsUrlLoaded] = useState(false);
 
-  // Load initial search and filters from URL on mount
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
@@ -73,7 +72,6 @@ export default function TeamPage() {
     setIsUrlLoaded(true);
   }, []);
 
-  // Update URL search parameters when filters or view changes
   useEffect(() => {
     if (!isUrlLoaded) return;
     if (typeof window !== 'undefined') {
@@ -88,6 +86,7 @@ export default function TeamPage() {
       window.history.replaceState({ ...window.history.state, as: newUrl, url: newUrl }, '', newUrl);
     }
   }, [searchTerm, activeShift, activeSector, view, isUrlLoaded]);
+
   const [selectedUser, setSelectedUser] = useState<any | null>(null);
   const [currentUser, setCurrentUser] = useState<any | null>(null);
   const [badgeUser, setBadgeUser] = useState<any | null>(null);
@@ -127,12 +126,10 @@ export default function TeamPage() {
   const loadData = async () => {
     setIsLoading(true);
     try {
-      // 1. Try to get badge user
       const loggedBadgeUser = await getLoggedBadgeUser();
       console.log('Logged Badge User:', loggedBadgeUser);
       setBadgeUser(loggedBadgeUser);
 
-      // 2. Load essential data
       const [members, orgTeams, allShifts] = await Promise.all([
         getOrganizationUsers().catch(err => { console.error('Users error:', err); return []; }),
         getTeamsWithMembers().catch(err => { console.error('Teams error:', err); return []; }),
@@ -143,8 +140,6 @@ export default function TeamPage() {
       setTeams(orgTeams);
       setShifts(allShifts);
 
-      // 3. Identify current user (either from badge or traditional session)
-      // If we don't have a badge user, we try to find the traditional user in the members list
       if (!loggedBadgeUser) {
         try {
           const res = await fetch('/api/auth/session');
@@ -160,9 +155,8 @@ export default function TeamPage() {
         }
       } else {
         setCurrentUser(loggedBadgeUser);
-        setBadgeUser(loggedBadgeUser); // Ensure it's set here too
+        setBadgeUser(loggedBadgeUser);
         
-        // 4. Auto-select shift for restricted users (like LIDER)
         if (!isGlobalManagement(loggedBadgeUser) && loggedBadgeUser.shift) {
           const userShift = allShifts.find(s => s.name.replace('Turno ', '').trim().toUpperCase() === loggedBadgeUser.shift.trim().toUpperCase());
           if (userShift) {
@@ -171,7 +165,6 @@ export default function TeamPage() {
         }
       }
 
-      // Load non-essential stats separately
       getTeamStats()
         .then(stats => setTeamStats(stats))
         .catch(err => console.warn('Could not load stats:', err));
@@ -348,12 +341,8 @@ export default function TeamPage() {
     const matchesSearch = (m.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
       (m.role && m.role.toLowerCase().includes(searchTerm.toLowerCase())) ||
       (m.setor && m.setor.toLowerCase().includes(searchTerm.toLowerCase()));
-    
     const matchesSector = activeSector === 'Todos' || m.setor === activeSector;
-    
-    // Filter by shift if selected
     const matchesShift = selectedShift && m.shift === selectedShift.name.replace('Turno ', '');
-    
     return matchesSearch && matchesSector && matchesShift;
   });
 
@@ -363,44 +352,24 @@ export default function TeamPage() {
     return matchesSector && matchesShift;
   });
 
-
-
   const canAccessShift = (shiftName: string) => {
-    // 1. Se não houver usuário de crachá, permitimos (acesso via sessão tradicional/admin)
     if (!badgeUser) return true;
-    
-    // 2. Cargos de Gestão Global têm acesso total
     const globalRoles = ['GERENTE', 'DIRETOR', 'COORDENADOR', 'COORDENACAO', 'SUPERVISOR', 'ANALISTA'];
     const userRole = badgeUser.role?.toUpperCase();
-    
-    console.log(`Checking access for ${badgeUser.name} (${userRole}) to ${shiftName}. User shift: ${badgeUser.shift}`);
-
     if (globalRoles.includes(userRole)) return true;
-    
-    // 3. Para os demais (como LIDER), restringimos ao turno
     const userShift = badgeUser.shift;
-    
-    // Normalização para comparação (remove "Turno " e espaços, coloca em caixa alta)
-    // Se o nome for "Turno A", vira "A". Se for "ADM", continua "ADM".
     const targetShift = (shiftName || '').toString().toUpperCase().replace(/TURNO/g, '').replace(/\s+/g, '').trim();
     const currentUserShift = (userShift || '').toString().toUpperCase().replace(/TURNO/g, '').replace(/\s+/g, '').trim();
-    
-    if (!currentUserShift) return false; // Segurança: sem turno, sem acesso
-    
-    const hasAccess = currentUserShift === targetShift;
-    console.log(`Access result: ${hasAccess} (User: "${currentUserShift}" vs Target: "${targetShift}")`);
-    
-    return hasAccess;
+    if (!currentUserShift) return false;
+    return currentUserShift === targetShift;
   };
 
   const handleLogout = async () => {
     try {
       await logoutBadge();
-      // Force a full page reload to clear all states and caches
       window.location.href = '/login-cracha';
     } catch (error) {
       console.error('Logout error:', error);
-      // Fallback in case of error
       window.location.href = '/login-cracha';
     }
   };
@@ -488,7 +457,6 @@ export default function TeamPage() {
                       ) : (
                         shift.name.split(' ').pop()?.charAt(0)
                       )}
-                      
                       <label className="absolute inset-0 bg-black/60 flex items-center justify-center opacity-0 group-hover/img:opacity-100 transition-all cursor-pointer backdrop-blur-sm">
                         <Camera className="w-8 h-8 text-white" />
                         <input 
@@ -520,8 +488,6 @@ export default function TeamPage() {
                     </div>
                   )}
                 </div>
-
-                {/* Decorative background element */}
                 <div className="absolute -right-12 -bottom-12 w-48 h-48 bg-blue-600/5 rounded-full blur-3xl group-hover:bg-blue-600/10 transition-all duration-500"></div>
               </div>
             ))}
@@ -550,80 +516,71 @@ export default function TeamPage() {
                 const matchesSearch = (u.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
                   (u.email || '').toLowerCase().includes(searchTerm.toLowerCase());
                 const matchesSector = activeSector === 'Todos' || u.setor === activeSector;
-                
-                // Restriction: If user is not global management, they only see their own shift
                 const isGlobal = isGlobalManagement(badgeUser);
                 const matchesShift = isGlobal || !badgeUser?.shift || u.shift === badgeUser.shift;
-                
                 return matchesSearch && matchesSector && matchesShift;
               }).map((user) => (
-              <div 
-                key={user.id}
-                onClick={() => setSelectedUser(user)}
-                className="bg-[#0f1115] rounded-3xl border border-white/5 p-6 hover:border-blue-600/30 transition-all cursor-pointer group"
-              >
-                <div className="flex items-center gap-4 mb-4">
-                  <div className="relative w-14 h-14 rounded-2xl overflow-hidden bg-white/5 border border-white/10 flex items-center justify-center text-blue-500 font-bold text-xl">
-                    {user.image ? (
-                      <Image 
-                        src={user.image} 
-                        alt={user.name || ''} 
-                        width={56}
-                        height={56}
-                        className="w-full h-full object-cover"
-                        referrerPolicy="no-referrer"
-                      />
-                    ) : (
-                      (user.name || 'U').charAt(0)
-                    )}
-                    <div className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-green-500 border-2 border-[#0f1115] rounded-full shadow-lg"></div>
+                <div 
+                  key={user.id}
+                  onClick={() => setSelectedUser(user)}
+                  className="bg-[#0f1115] rounded-3xl border border-white/5 p-6 hover:border-blue-600/30 transition-all cursor-pointer group"
+                >
+                  <div className="flex items-center gap-4 mb-4">
+                    <div className="relative w-14 h-14 rounded-2xl overflow-hidden bg-white/5 border border-white/10 flex items-center justify-center text-blue-500 font-bold text-xl">
+                      {user.image ? (
+                        <Image 
+                          src={user.image} 
+                          alt={user.name || ''} 
+                          width={56}
+                          height={56}
+                          className="w-full h-full object-cover"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : (
+                        (user.name || 'U').charAt(0)
+                      )}
+                      <div className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-green-500 border-2 border-[#0f1115] rounded-full shadow-lg"></div>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h4 className="text-white font-black uppercase tracking-tighter truncate">{user.name}</h4>
+                      <p className="text-white/40 text-[10px] font-bold uppercase tracking-widest truncate">{user.role}</p>
+                    </div>
+                    <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <button 
+                        onClick={(e) => { e.stopPropagation(); openEditModal(user); }}
+                        className="p-2 hover:bg-blue-600/20 rounded-lg text-blue-500 transition-colors"
+                      >
+                        <Edit2 className="w-4 h-4" />
+                      </button>
+                      <button 
+                        onClick={(e) => { e.stopPropagation(); handleDeleteMember(user.id); }}
+                        className="p-2 hover:bg-error/20 rounded-lg text-error transition-colors"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <h4 className="text-white font-black uppercase tracking-tighter truncate">{user.name}</h4>
-                    <p className="text-white/40 text-[10px] font-bold uppercase tracking-widest truncate">{user.role}</p>
-                  </div>
-                  <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <button 
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openEditModal(user);
-                      }}
-                      className="p-2 hover:bg-blue-600/20 rounded-lg text-blue-500 transition-colors"
-                    >
-                      <Edit2 className="w-4 h-4" />
-                    </button>
-                    <button 
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleDeleteMember(user.id);
-                      }}
-                      className="p-2 hover:bg-error/20 rounded-lg text-error transition-colors"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2 text-[10px] text-white/30 font-bold uppercase">
-                    <LayoutGrid className="w-3 h-3" />
-                    Turno: <span className={cn(user.shift ? "text-blue-500" : "text-error")}>
-                      {user.shift ? `Turno ${user.shift}` : 'Não Atribuído'}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 text-[10px] text-white/30 font-bold uppercase">
-                    <ShieldCheck className="w-3 h-3" />
-                    Área: <span className="text-primary">{user.area || 'N/D'}</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-[10px] text-white/30 font-bold uppercase">
-                    <Briefcase className="w-3 h-3" />
-                    Setor: <span className="text-white/60">{user.setor || 'Não Definido'}</span>
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 text-[10px] text-white/30 font-bold uppercase">
+                      <LayoutGrid className="w-3 h-3" />
+                      Turno: <span className={cn(user.shift ? "text-blue-500" : "text-error")}>
+                        {user.shift ? `Turno ${user.shift}` : 'Não Atribuído'}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 text-[10px] text-white/30 font-bold uppercase">
+                      <ShieldCheck className="w-3 h-3" />
+                      Área: <span className="text-primary">{user.area || 'N/D'}</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-[10px] text-white/30 font-bold uppercase">
+                      <Briefcase className="w-3 h-3" />
+                      Setor: <span className="text-white/60">{user.setor || 'Não Definido'}</span>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
         {/* User Details Modal */}
         <Modal 
@@ -838,7 +795,6 @@ export default function TeamPage() {
                         <p className="text-[10px] text-white/40 font-bold uppercase tracking-tighter">{member.role} • {member.setor}</p>
                       </div>
                     </div>
-                    
                     <div className="mt-3 pt-3 border-t border-white/5 flex items-center justify-between">
                       <span className="text-[9px] font-bold text-white/20 uppercase">Mover para:</span>
                       <select 
@@ -895,7 +851,6 @@ export default function TeamPage() {
                   </div>
 
                   <div className="flex-1 space-y-3 mb-6">
-                    {/* Assigned Actions Section */}
                     <div className="mb-4">
                       <div className="flex items-center justify-between mb-2">
                         <span className="text-[10px] font-black text-white/20 uppercase tracking-widest">Ações Atribuídas</span>
@@ -1029,7 +984,7 @@ export default function TeamPage() {
         </div>
       </Modal>
 
-      {/* Member Creation Modal (Existing) */}
+      {/* Member Creation Modal */}
       <Modal 
         isOpen={isModalOpen} 
         onClose={() => setIsModalOpen(false)} 
@@ -1215,98 +1170,182 @@ export default function TeamPage() {
         </div>
       </Modal>
 
-   {/* Action Selection Modal */}
-<Modal 
-  isOpen={isActionModalOpen} 
-  onClose={() => { setIsActionModalOpen(false); setActionSearch(''); }} 
-  title={`Atribuir Ação — ${selectedTeamForAction?.name}`}
->
-  <div className="space-y-4">
-    <p className="text-xs font-bold text-white/40 uppercase tracking-widest">
-      Selecione uma ação disponível para esta equipe
-    </p>
-
-    {/* Barra de busca */}
-    <div className="relative">
-      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/20" />
-      <input
-        type="text"
-        placeholder="Buscar por título ou código..."
-        value={actionSearch}
-        onChange={(e) => setActionSearch(e.target.value)}
-        className="w-full bg-black/40 border border-white/10 rounded-xl py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-white/20 focus:ring-1 focus:ring-blue-600/30 outline-none"
-      />
-    </div>
-
-    <div className="space-y-3 max-h-[380px] overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-white/10">
-      {isAssigningAction ? (
-        <div className="flex flex-col items-center justify-center py-12 opacity-30">
-          <Loader2 className="w-8 h-8 animate-spin mb-2" />
-          <p className="text-[10px] font-black uppercase">Carregando ações...</p>
-        </div>
-      ) : (() => {
-        const filtered = availableActions.filter(a =>
-          (a.what || '').toLowerCase().includes(actionSearch.toLowerCase()) ||
-          (a.code || '').toLowerCase().includes(actionSearch.toLowerCase())
-        );
-        return filtered.length === 0 ? (
-          <div className="text-center py-12 border-2 border-dashed border-white/5 rounded-3xl opacity-20">
-            <Briefcase className="w-10 h-10 mx-auto mb-2" />
-            <p className="text-[10px] font-black uppercase">
-              {actionSearch ? 'Nenhuma ação encontrada' : 'Nenhuma ação disponível'}
-            </p>
-            {!actionSearch && <p className="text-[8px] mt-1">Crie novas ações no Plano 5W1H primeiro.</p>}
-          </div>
-        ) : filtered.map((action) => (
-          <button
-            key={action.id}
-            onClick={() => handleAssignAction(action.id)}
-            className="w-full text-left bg-white/5 p-4 rounded-2xl border border-white/5 hover:border-blue-600/30 hover:bg-blue-600/5 transition-all group"
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div className="min-w-0 flex-1">
-                <h4 className="text-sm font-bold text-white group-hover:text-blue-500 transition-colors truncate">
-                  {action.what}
-                </h4>
-                <div className="flex items-center gap-2 mt-2 flex-wrap">
-                  {action.code && (
-                    <span className="text-[9px] font-black text-white/30 uppercase tracking-widest bg-white/5 px-2 py-0.5 rounded-md">
-                      #{action.code}
-                    </span>
-                  )}
-                  <span className="text-[9px] font-black text-white/20 uppercase tracking-widest bg-white/5 px-2 py-0.5 rounded-md">
-                    {action.category}
-                  </span>
-                  <span className={cn(
-                    "text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md",
-                    action.status === 'ABERTA'
-                      ? "bg-green-500/10 text-green-400"
-                      : "bg-yellow-500/10 text-yellow-400"
-                  )}>
-                    {action.status === 'ABERTA' ? 'Aberta' : 'Em Andamento'}
-                  </span>
-                  <span className={cn(
-                    "text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md",
-                    action.prioritySLA === 'URGENTE_24H' ? "bg-error/10 text-error" : "bg-blue-500/10 text-blue-500"
-                  )}>
-                    {action.prioritySLA.replace('_', ' ')}
-                  </span>
-                </div>
-              </div>
-              <ArrowRight className="w-4 h-4 text-white/10 group-hover:text-blue-500 group-hover:translate-x-1 transition-all shrink-0 mt-1" />
-            </div>
-          </button>
-        ));
-      })()}
-    </div>
-
-    <div className="pt-4 flex justify-end">
-      <button 
-        onClick={() => { setIsActionModalOpen(false); setActionSearch(''); }}
-        className="px-8 py-3 text-sm font-bold text-white/60 hover:text-white bg-white/5 rounded-xl transition-all"
+      {/* Action Selection Modal */}
+      <Modal 
+        isOpen={isActionModalOpen} 
+        onClose={() => { setIsActionModalOpen(false); setActionSearchQuery(''); }} 
+        title={`Atribuir Ação — ${selectedTeamForAction?.name}`}
       >
-        Cancelar
-      </button>
+        <div className="space-y-4">
+          <p className="text-xs font-bold text-white/40 uppercase tracking-widest">
+            Selecione uma ação disponível para esta equipe
+          </p>
+
+          {/* Barra de busca */}
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/20" />
+            <input
+              type="text"
+              placeholder="Buscar por título ou código..."
+              value={actionSearchQuery}
+              onChange={(e) => setActionSearchQuery(e.target.value)}
+              className="w-full bg-black/40 border border-white/10 rounded-xl py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-white/20 focus:ring-1 focus:ring-blue-600/30 outline-none"
+            />
+          </div>
+
+          <div className="space-y-3 max-h-[380px] overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-white/10">
+            {isAssigningAction ? (
+              <div className="flex flex-col items-center justify-center py-12 opacity-30">
+                <Loader2 className="w-8 h-8 animate-spin mb-2" />
+                <p className="text-[10px] font-black uppercase">Carregando ações...</p>
+              </div>
+            ) : (() => {
+              const filtered = availableActions.filter(a =>
+                (a.what || '').toLowerCase().includes(actionSearchQuery.toLowerCase()) ||
+                (a.code || '').toLowerCase().includes(actionSearchQuery.toLowerCase())
+              );
+              return filtered.length === 0 ? (
+                <div className="text-center py-12 border-2 border-dashed border-white/5 rounded-3xl opacity-20">
+                  <Briefcase className="w-10 h-10 mx-auto mb-2" />
+                  <p className="text-[10px] font-black uppercase">
+                    {actionSearchQuery ? 'Nenhuma ação encontrada' : 'Nenhuma ação disponível'}
+                  </p>
+                  {!actionSearchQuery && (
+                    <p className="text-[8px] mt-1">Crie novas ações no Plano 5W1H primeiro.</p>
+                  )}
+                </div>
+              ) : (
+                filtered.map((action) => (
+                  <button
+                    key={action.id}
+                    onClick={() => handleAssignAction(action.id)}
+                    className="w-full text-left bg-white/5 p-4 rounded-2xl border border-white/5 hover:border-blue-600/30 hover:bg-blue-600/5 transition-all group"
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="min-w-0 flex-1">
+                        <h4 className="text-sm font-bold text-white group-hover:text-blue-500 transition-colors truncate">
+                          {action.what}
+                        </h4>
+                        <div className="flex items-center gap-2 mt-2 flex-wrap">
+                          {action.code && (
+                            <span className="text-[9px] font-black text-white/30 uppercase tracking-widest bg-white/5 px-2 py-0.5 rounded-md">
+                              #{action.code}
+                            </span>
+                          )}
+                          <span className="text-[9px] font-black text-white/20 uppercase tracking-widest bg-white/5 px-2 py-0.5 rounded-md">
+                            {action.category}
+                          </span>
+                          <span className={cn(
+                            "text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md",
+                            action.status === 'ABERTA'
+                              ? "bg-green-500/10 text-green-400"
+                              : "bg-yellow-500/10 text-yellow-400"
+                          )}>
+                            {action.status === 'ABERTA' ? 'Aberta' : 'Em Andamento'}
+                          </span>
+                          <span className={cn(
+                            "text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md",
+                            action.prioritySLA === 'URGENTE_24H'
+                              ? "bg-error/10 text-error"
+                              : "bg-blue-500/10 text-blue-500"
+                          )}>
+                            {action.prioritySLA.replace('_', ' ')}
+                          </span>
+                        </div>
+                      </div>
+                      <ArrowRight className="w-4 h-4 text-white/10 group-hover:text-blue-500 group-hover:translate-x-1 transition-all shrink-0 mt-1" />
+                    </div>
+                  </button>
+                ))
+              );
+            })()}
+          </div>
+
+          <div className="pt-4 flex justify-end">
+            <button 
+              onClick={() => { setIsActionModalOpen(false); setActionSearchQuery(''); }}
+              className="px-8 py-3 text-sm font-bold text-white/60 hover:text-white bg-white/5 rounded-xl transition-all"
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+    </MainLayout>
+  );
+}
+
+function MemberCard({ member, openEditModal, handleDeleteMember }: { 
+  member: TeamMember, 
+  openEditModal: (m: TeamMember) => void, 
+  handleDeleteMember: (id: string) => void 
+}) {
+  return (
+    <div className="bg-[#0f1115] p-5 rounded-2xl border border-white/5 hover:border-blue-600/30 transition-all group relative">
+      <div className="flex items-start justify-between mb-4">
+        <div className="relative w-16 h-16 rounded-2xl overflow-hidden bg-white/5 flex items-center justify-center text-blue-500 font-bold text-2xl border border-white/10 shrink-0">
+          {member.image ? (
+            <Image 
+              src={member.image} 
+              alt={member.name || 'Membro'} 
+              width={64}
+              height={64}
+              className="w-full h-full object-cover"
+              referrerPolicy="no-referrer"
+            />
+          ) : (
+            (member.name || 'U').charAt(0)
+          )}
+        </div>
+        <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+          <button 
+            onClick={() => openEditModal(member)}
+            className="p-1.5 hover:bg-white/5 rounded text-white/40 hover:text-blue-500"
+          >
+            <Edit2 className="w-4 h-4" />
+          </button>
+          <button 
+            onClick={() => handleDeleteMember(member.id)}
+            className="p-1.5 hover:bg-error/10 rounded text-white/40 hover:text-error"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+      <h3 className="font-bold text-white text-lg mb-1">{member.name}</h3>
+      <div className="space-y-2">
+        <div className="flex items-center gap-2 text-xs text-white/40">
+          <Briefcase className="w-3.5 h-3.5" />
+          <span className="font-semibold text-blue-500 uppercase tracking-wider">{member.role}</span>
+        </div>
+        <div className="flex items-center gap-2 text-xs text-white/40">
+          <ShieldCheck className="w-3.5 h-3.5" />
+          <span className="uppercase tracking-tighter text-primary font-black">{member.area || 'N/D'}</span>
+        </div>
+        <div className="flex items-center gap-2 text-xs text-white/40">
+          <Tag className="w-3.5 h-3.5" />
+          <span className="uppercase tracking-tighter text-white/60">{member.setor || 'Geral'}</span>
+        </div>
+        {member.whatsapp && (
+          <div className="flex items-center gap-2 text-xs text-white/40">
+            <Phone className="w-3.5 h-3.5" />
+            <span>{member.whatsapp}</span>
+          </div>
+        )}
+        {member.email && (
+          <div className="flex items-center gap-2 text-xs text-white/40">
+            <Mail className="w-3.5 h-3.5" />
+            <span className="truncate">{member.email}</span>
+          </div>
+        )}
+        {member.admissionDate && (
+          <div className="flex items-center gap-2 text-xs text-white/40">
+            <Calendar className="w-3.5 h-3.5" />
+            <span>Adm: <FormattedDate date={member.admissionDate} /></span>
+          </div>
+        )}
+      </div>
     </div>
-  </div>
-</Modal>
+  );
+}
