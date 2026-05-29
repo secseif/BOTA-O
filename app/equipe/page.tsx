@@ -98,6 +98,7 @@ export default function TeamPage() {
   const [isActionModalOpen, setIsActionModalOpen] = useState(false);
   const [selectedTeamForAction, setSelectedTeamForAction] = useState<any | null>(null);
   const [isAssigningAction, setIsAssigningAction] = useState(false);
+  const [actionSearchQuery, setActionSearchQuery] = useState('');
   const [formData, setFormData] = useState<Partial<TeamMember>>({
     firstName: '',
     lastName: '',
@@ -269,6 +270,7 @@ export default function TeamPage() {
 
   const handleOpenActionModal = async (team: any) => {
     setSelectedTeamForAction(team);
+    setActionSearchQuery('');
     setIsActionModalOpen(true);
     setIsAssigningAction(true);
     try {
