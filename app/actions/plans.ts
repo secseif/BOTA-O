@@ -1,4 +1,4 @@
-"use server"
+'use server';
 
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
@@ -104,7 +104,8 @@ export async function createActionPlan(data: any) {
         attachments: data.attachments || [],
         organizationId,
         completedAt: data.status === 'CONCLUIDA' ? new Date() : null,
-        code
+        code,
+        eventId: data.eventId || null  // ← Mantém o vínculo com evento se existir
       }
     })
 
@@ -138,9 +139,6 @@ export async function updateActionPlan(id: string, data: any) {
     const oldPlan = await prisma.actionPlan.findUnique({ where: { id } })
     if (!oldPlan) throw new Error('Plano não encontrado')
 
-    // TODO: habilitar após migration add-events
-    // if (data.status === 'EM_ANDAMENTO' && oldPlan.eventId) { ... }
-
     const updateData: any = {}
     if (data.what !== undefined) updateData.what = data.what
     if (data.why !== undefined) updateData.why = data.why
@@ -158,6 +156,7 @@ export async function updateActionPlan(id: string, data: any) {
     if (data.teamId !== undefined) updateData.teamId = data.teamId
     if (data.participants !== undefined) updateData.participants = data.participants
     if (data.attachments !== undefined) updateData.attachments = data.attachments
+    if (data.eventId !== undefined) updateData.eventId = data.eventId
 
     if (data.status !== undefined) {
       if (data.status === 'CONCLUIDA' && oldPlan.status !== 'CONCLUIDA') {
@@ -204,14 +203,30 @@ export async function getAvailableActions() {
       select: { organizationId: true }
     })
 
+    if (!user || !user.organizationId) return []
+
+    // ✅ CORRIGIDO: Remove o filtro 'eventId: null'
+    // Agora inclui ações vinculadas a eventos (criadas via Telegram ou web)
     return await prisma.actionPlan.findMany({
       where: {
-        organizationId: resolveOrg(user?.organizationId),
-        OR: [{ teamId: null }, { teamId: "" }],
-        status: { in: ['ABERTA', 'EM_ANDAMENTO'] }
+        organizationId: user.organizationId,
+        teamId: null,  // Apenas ações sem equipe atribuída
+        status: {
+          in: ['ABERTA', 'EM_ANDAMENTO']  // Apenas ações ativas
+        }
       },
-      select: { id: true, what: true, category: true, prioritySLA: true, status: true, code: true },
-      orderBy: { createdAt: 'desc' }
+      select: {
+        id: true,
+        what: true,
+        category: true,
+        prioritySLA: true,
+        status: true,
+        code: true,
+        eventId: true  // ← Inclui para referência (opcional)
+      },
+      orderBy: {
+        createdAt: 'desc'
+      }
     })
   } catch (error) {
     console.error('Error fetching available actions:', error)
@@ -224,9 +239,14 @@ export async function assignActionToTeam(actionId: string, teamId: string | null
   if (!userSession) throw new Error('Não autorizado')
 
   try {
-    await prisma.actionPlan.update({ where: { id: actionId }, data: { teamId } })
+    await prisma.actionPlan.update({
+      where: { id: actionId },
+      data: { teamId }
+    })
     revalidatePath('/equipe')
     revalidatePath('/planos-5w1h')
+    revalidatePath('/dashboard')
+    await triggerPusherUpdate('main-updates', 'action-assigned', { actionId, teamId })
     return { success: true }
   } catch (error) {
     console.error('Error assigning action to team:', error)
