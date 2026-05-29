@@ -208,9 +208,9 @@ export async function getAvailableActions() {
       where: {
         organizationId: resolveOrg(user?.organizationId),
         OR: [{ teamId: null }, { teamId: "" }],
-        status: { not: 'CONCLUIDA' }
+        status: { in: ['ABERTA', 'EM_ANDAMENTO'] }
       },
-      select: { id: true, what: true, category: true, prioritySLA: true },
+      select: { id: true, what: true, category: true, prioritySLA: true, status: true, code: true },
       orderBy: { createdAt: 'desc' }
     })
   } catch (error) {
