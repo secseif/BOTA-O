@@ -1246,11 +1246,11 @@ export default function TeamPage() {
                           </span>
                           <span className={cn(
                             "text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md",
-                            action.prioritySLA === 'URGENTE_24H'
+                            (action.prioritySLA || '') === 'URGENTE_24H'
                               ? "bg-error/10 text-error"
                               : "bg-blue-500/10 text-blue-500"
                           )}>
-                            {action.prioritySLA.replace('_', ' ')}
+                            {(action.prioritySLA || '').replace('_', ' ')}
                           </span>
                         </div>
                       </div>
