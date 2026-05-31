@@ -39,7 +39,7 @@ export async function getActionPlans() {
       include: {
         who: { select: { name: true, image: true } },
         team: { select: { name: true } },
-        leader: { select: { name: true } },
+        leader: { select: { name: true, image: true } },
         event: { select: { title: true } }
       }
     })
