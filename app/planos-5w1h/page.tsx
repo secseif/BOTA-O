@@ -35,6 +35,7 @@ import { usePusher } from '@/hooks/usePusher';
 import { useOfflineSync } from '@/hooks/useOfflineSync';
 import { getActionPlans, createActionPlan, updateActionPlan, deleteActionPlan } from '@/app/actions/plans';
 import { getResponsibles, getAllTeamMembers } from '@/app/actions/users';
+import { getEvents } from '@/app/actions/events';
 import { FormattedDate } from '@/components/FormattedDate';
 import { GoogleGenAI } from '@google/genai';
 
@@ -46,6 +47,7 @@ export default function ActionPlansPage() {
   const [editingPlan, setEditingPlan] = useState<any | null>(null);
   const [team, setTeam] = useState<any[]>([]);
   const [responsibles, setResponsibles] = useState<any[]>([]);
+  const [events, setEvents] = useState<any[]>([]);
   const [selectedParticipants, setSelectedParticipants] = useState<string[]>([]);
   const [attachments, setAttachments] = useState<File[]>([]);
   const [statusMenuOpen, setStatusMenuOpen] = useState<string | null>(null);
@@ -104,14 +106,16 @@ export default function ActionPlansPage() {
   const loadData = useCallback(async (silent = false) => {
     if (!silent) setIsLoading(true);
     try {
-      const [plansData, teamData, responsiblesData] = await Promise.all([
+      const [plansData, teamData, responsiblesData, eventsData] = await Promise.all([
         getActionPlans(),
         getAllTeamMembers(),
-        getResponsibles()
+        getResponsibles(),
+        getEvents()
       ]);
       setPlans(plansData);
       setTeam(teamData);
       setResponsibles(responsiblesData);
+      setEvents(Array.isArray(eventsData) ? eventsData : []);
     } catch (error) {
       console.error('Error loading data:', error);
     } finally {
@@ -168,7 +172,8 @@ export default function ActionPlansPage() {
   const [formData, setFormData] = useState<any>({
     what: '', why: '', where: '', when: '', who: '', how: '',
     category: 'Geral', priority: 'media', status: 'ABERTA', participants: [],
-    difficulty: 'media', risk: 'adequacao', startDate: new Date().toISOString().split('T')[0]
+    difficulty: 'media', risk: 'adequacao', startDate: new Date().toISOString().split('T')[0],
+    eventId: null
   });
 
   useEffect(() => {
@@ -246,7 +251,8 @@ export default function ActionPlansPage() {
     setFormData({
       what: '', why: '', where: '', when: '', who: '', how: '',
       category: 'Geral', priority: 'media', status: 'ABERTA', participants: [],
-      difficulty: 'media', risk: 'adequacao', startDate: new Date().toISOString().split('T')[0]
+      difficulty: 'media', risk: 'adequacao', startDate: new Date().toISOString().split('T')[0],
+      eventId: null
     });
     setSelectedParticipants([]);
     setAttachments([]);
@@ -258,7 +264,8 @@ export default function ActionPlansPage() {
     const updatedPlan = {
       ...plan,
       startDate: plan.startDate ? new Date(plan.startDate).toISOString().split('T')[0] : (plan.createdAt ? new Date(plan.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]),
-      when: plan.when ? new Date(plan.when).toISOString().split('T')[0] : ''
+      when: plan.when ? new Date(plan.when).toISOString().split('T')[0] : '',
+      eventId: plan.eventId || null
     };
     setFormData(updatedPlan);
     setSelectedParticipants(plan.participants || []);
@@ -526,7 +533,9 @@ export default function ActionPlansPage() {
             <thead>
               <tr className="bg-surface-container-high/50">
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">O que (What)</th>
+                <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">Criado por</th>
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">Responsável (Who)</th>
+                <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">Participantes</th>
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">Início</th>
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">Data Limite (When)</th>
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70 text-center">Prioridade</th>
@@ -538,7 +547,7 @@ export default function ActionPlansPage() {
             <tbody className="divide-y divide-outline-variant/5">
               {isLoading ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-20 text-center">
+                  <td colSpan={10} className="px-6 py-20 text-center">
                     <div className="flex flex-col items-center gap-3">
                       <Loader2 className="w-10 h-10 text-primary animate-spin" />
                       <p className="text-on-surface-variant font-medium">Carregando planos do banco de dados...</p>
@@ -547,7 +556,7 @@ export default function ActionPlansPage() {
                 </tr>
               ) : filteredPlans.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-20 text-center">
+                  <td colSpan={10} className="px-6 py-20 text-center">
                     <p className="text-on-surface-variant font-medium">Nenhum plano de ação encontrado.</p>
                   </td>
                 </tr>
@@ -593,13 +602,30 @@ export default function ActionPlansPage() {
                       <td className="px-6 py-5">
                         <div className="flex items-center gap-2">
                           <div className="relative w-7 h-7 rounded-full bg-surface-container-highest flex items-center justify-center text-[10px] font-bold text-primary overflow-hidden shrink-0">
+                            {plan.leader?.image ? (
+                              <Image 
+                                src={plan.leader.image} 
+                                alt="" 
+                                fill
+                                className="object-cover" 
+                                referrerPolicy="no-referrer" 
+                              />
+                            ) : (
+                              plan.leader?.name?.charAt(0) || 'S'
+                            )}
+                          </div>
+                          <span className="text-sm text-on-surface-variant font-medium">{plan.leader?.name || 'Sistema'}</span>
+                        </div>
+                      </td>
+                      <td className="px-6 py-5">
+                        <div className="flex items-center gap-2">
+                          <div className="relative w-7 h-7 rounded-full bg-surface-container-highest flex items-center justify-center text-[10px] font-bold text-primary overflow-hidden shrink-0">
                             {plan.who?.image ? (
                               <Image 
                                 src={plan.who.image} 
                                 alt="" 
-                                width={28}
-                                height={28}
-                                className="w-full h-full object-cover" 
+                                fill
+                                className="object-cover" 
                                 referrerPolicy="no-referrer" 
                               />
                             ) : (
@@ -607,6 +633,41 @@ export default function ActionPlansPage() {
                             )}
                           </div>
                           <span className="text-sm text-on-surface-variant">{plan.who?.name || 'Não atribuído'}</span>
+                        </div>
+                      </td>
+                      <td className="px-6 py-5">
+                        <div className="flex -space-x-1.5 overflow-hidden">
+                          {((plan.participants || []) as string[])
+                            .map((pId: string) => team.find((m) => m.id === pId))
+                            .filter((m): m is any => !!m)
+                            .slice(0, 4)
+                            .map((m: any) => (
+                              <div 
+                                key={m.id} 
+                                title={m.name}
+                                className="relative w-7 h-7 rounded-full bg-[#1a1c20] border-2 border-surface-container-low flex items-center justify-center text-[9px] font-black text-primary overflow-hidden shrink-0 hover:scale-110 hover:z-10 transition-transform"
+                              >
+                                {m.image ? (
+                                  <Image 
+                                    src={m.image} 
+                                    alt={m.name} 
+                                    fill 
+                                    className="object-cover" 
+                                    referrerPolicy="no-referrer" 
+                                  />
+                                ) : (
+                                  m.name?.charAt(0) || '?'
+                                )}
+                              </div>
+                            ))}
+                          {((plan.participants || []) as string[]).length > 4 && (
+                            <div className="w-7 h-7 rounded-full bg-surface-container-highest border-2 border-surface-container-low flex items-center justify-center text-[9px] font-bold text-on-surface shrink-0 z-10">
+                              +{(plan.participants || []).length - 4}
+                            </div>
+                          )}
+                          {((plan.participants || []) as string[]).length === 0 && (
+                            <span className="text-xs text-on-surface-variant/40 italic">Nenhum</span>
+                          )}
                         </div>
                       </td>
                       <td className="px-6 py-5">
@@ -775,6 +836,21 @@ export default function ActionPlansPage() {
                 <option value="CANCELADA" className="bg-[#0f1115]">CANCELADA</option>
               </select>
             </div>
+            <div>
+              <label className="block text-sm font-semibold text-white/70 mb-2 font-sans">Evento Estratégico (Opcional)</label>
+              <select 
+                className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none appearance-none cursor-pointer font-sans"
+                value={formData.eventId || ''}
+                onChange={(e) => setFormData({...formData, eventId: e.target.value || null})}
+              >
+                <option value="" className="bg-[#0f1115] text-white/60">Nenhum evento / Avulso</option>
+                {events.map((ev: any) => (
+                  <option key={ev.id} value={ev.id} className="bg-[#0f1115]">
+                    {ev.title}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -798,12 +874,11 @@ export default function ActionPlansPage() {
                 </select>
                 <div className="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none">
                   {formData.whoId && responsibles.find(m => m.id === formData.whoId)?.image && (
-                    <div className="w-6 h-6 rounded-full overflow-hidden border border-white/10">
+                    <div className="w-6 h-6 rounded-full overflow-hidden border border-white/10 relative">
                       <Image 
                         src={responsibles.find(m => m.id === formData.whoId)!.image!} 
                         alt="" 
-                        width={24} 
-                        height={24} 
+                        fill
                         className="object-cover"
                         referrerPolicy="no-referrer"
                       />
