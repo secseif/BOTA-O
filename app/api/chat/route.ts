@@ -155,6 +155,7 @@ Suas diretrizes específicas de comportamento:
 8. Ao invés de mandar tudo pronto de uma vez, pergunte caso não tenha a certeza de algum campo. Caso o usuário expresse aval positivo direto ('sim', 'pode criar', 'pode salvar', etc.), chame imediatamente a respectiva ferramenta com as propriedades devidamente mapeadas!
 9. Use emoji para tornar a interação mais suavizada
 10. A DATA DE HOJE É: ${formattedWeekDay}, ${formattedDateString} (${formattedToday}). Quando o usuário referenciar datas relativas como "hoje", "amanhã", "semana que vem", "daqui a x dias", calcule com precisão matemática em relação a ${formattedToday}. Exemplo: se hoje for terça-feira 26/05/2026, "semana que vem" será terça-feira que vem 02/06/2026 (2026-06-02). NUNCA forneça anos passados como 2024. Use sempre o ano corrente de 2026.
+11. Quando o usuário for contribuir para um evento estratégico (por exemplo, ao registrar uma nova contribuição de evento ou responder a metas), você deve obrigatoriamente fazer as seguintes perguntas de forma explícita: "Quem será o executor responsável?" e em seguida "Quem mais participará dessa atividade?". Para o criador do plano de ação (líder), você deve entender automaticamente que é o próprio usuário abrindo o plano (setando leaderId para o ID do usuário e whoId para o executor responsável escolhido). Mapeie esses valores para "whoId" e "participants" (array de IDs) na ferramenta "create_action_plan".
 
 Informações reais de contexto do sistema para responder essa consulta:${contextPrompt}
 
@@ -205,7 +206,10 @@ const tools: OpenAI.Chat.ChatCompletionTool[] = [
           how:      { type: 'string', description: 'Como será realizado' },
           priority: { type: 'string', enum: ['alta', 'media', 'baixa'] },
           budget:   { type: 'string', description: 'Custo estimado' },
-          who:      { type: 'string', description: 'Nome ou nome parcial do colaborador responsável pela atividade (Who/Quem) se for mencionado pelo usuário (ex: "fulano de tal").' }
+          who:      { type: 'string', description: 'Nome ou nome parcial do colaborador responsável pela atividade (Who/Quem).' },
+          whoId:    { type: 'string', description: 'ID do executor / colaborador responsável pela atividade se conhecido.' },
+          eventId:  { type: 'string', description: 'ID do evento estratégico opcional associado de gamificação.' },
+          participants: { type: 'array', items: { type: 'string' }, description: 'Array contendo IDs de usuários participantes secundários.' }
         },
         required: ['what', 'why', 'where', 'when', 'how', 'priority']
       }
@@ -400,11 +404,26 @@ const stream = new ReadableStream({
 
               const dueDate = toolCallArgs.when ? new Date(toolCallArgs.when) : new Date(Date.now() + 15 * 24 * 60 * 60 * 1000);
               
-              let whoId = user?.id;
+              let whoId = toolCallArgs.whoId;
+              if (!whoId && toolCallArgs.who) {
+                const foundUser = await prisma.user.findFirst({
+                  where: { name: { contains: toolCallArgs.who, mode: 'insensitive' } },
+                  select: { id: true }
+                });
+                if (foundUser) {
+                  whoId = foundUser.id;
+                }
+              }
+              if (!whoId) {
+                whoId = user?.id;
+              }
               if (!whoId) {
                 const fallbackDbUser = await prisma.user.findFirst({ select: { id: true } });
                 whoId = fallbackDbUser?.id || 'cmnenuh3z0000s6at7vf62i7b';
               }
+
+              // O criador do plano (líder) deve ser sempre o próprio usuário autenticado abrindo o plano
+              const leaderId = user?.id || whoId;
 
               const createdPlan = await prisma.actionPlan.create({
                 data: {
@@ -421,7 +440,9 @@ const stream = new ReadableStream({
                   risk: 'adequacao',
                   startDate: new Date(),
                   whoId: whoId,
-                  leaderId: whoId,
+                  leaderId: leaderId,
+                  participants: Array.isArray(toolCallArgs.participants) ? toolCallArgs.participants : [],
+                  eventId: toolCallArgs.eventId || null,
                   organizationId: resolveOrg(user?.organizationId),
                   budget: toolCallArgs.budget || 'R$ 0,00',
                   reminder: 'Lembrete automático do assistente BOTAÇÃO AI.',
