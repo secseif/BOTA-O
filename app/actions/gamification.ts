@@ -17,7 +17,12 @@ async function getCurrentUser() {
   return null
 }
 
-export async function submitMissionResponses(eventId: string, responses: { stepId: string, value: string }[]) {
+export async function submitMissionResponses(
+  eventId: string, 
+  responses: { stepId: string, value: string }[],
+  whoId?: string,
+  participants?: string[]
+) {
   const userSession = await getCurrentUser()
   if (!userSession) throw new Error('Não autorizado')
 
@@ -167,7 +172,7 @@ const plan = await prisma.actionPlan.create({
     why: `Gerado via Evento Estratégico: ${event.title}`,
     where: event.location || 'Local do Evento',
     when: event.endDate || defaultWhen,
-    whoId: userSession.id,
+    whoId: whoId || userSession.id,
     how: `Seguir diretrizes do evento de gamificação. ${event.description || ''}`,
     risk: event.title,
     status: 'ABERTA',
@@ -176,6 +181,7 @@ const plan = await prisma.actionPlan.create({
     organizationId,
     creatorId: userSession.id,
     leaderId: userSession.id,
+    participants: participants || [],
     eventId: event.id,
     code,
     // ✅ NOVO: salva pontos da missão no plano
