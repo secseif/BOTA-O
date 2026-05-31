@@ -1,11 +1,13 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useState, useTransition, useEffect } from 'react';
 import { Modal } from '@/components/Modal';
-import { Trophy, Star, CheckCircle2, Loader2, AlertCircle, Send, Target, ChevronRight, ChevronLeft, X } from 'lucide-react';
+import { Trophy, Star, CheckCircle2, Loader2, AlertCircle, Send, Target, ChevronRight, ChevronLeft, X, Users, UserCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { submitMissionResponses } from '@/app/actions/gamification';
+import { getAllTeamMembers } from '@/app/actions/users';
 import { motion, AnimatePresence } from 'motion/react';
+import Image from 'next/image';
 
 interface MissionSubmissionModalProps {
   isOpen: boolean;
@@ -13,11 +15,26 @@ interface MissionSubmissionModalProps {
   event: any;
   onSuccess: () => void;
 }
+
 export function MissionSubmissionModal({ isOpen, onClose, event, onSuccess }: MissionSubmissionModalProps) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [successPoints, setSuccessPoints] = useState<number | null>(null);
-  const [currentStepIdx, setCurrentStepIdx] = useState(0);
+  
+  // Custom Flow: Start at step -2 (Responsible selection) and -1 (Participants selection)
+  const [currentStepIdx, setCurrentStepIdx] = useState(-2);
+  const [members, setMembers] = useState<any[]>([]);
+  const [selectedWhoId, setSelectedWhoId] = useState<string>('');
+  const [selectedParticipants, setSelectedParticipants] = useState<string[]>([]);
+
+  // Load team members
+  useEffect(() => {
+    if (isOpen) {
+      void getAllTeamMembers().then((res) => {
+        setMembers(res || []);
+      });
+    }
+  }, [isOpen]);
 
   // Initialize responses state based on event template steps
   const [responses, setResponses] = useState<{ [stepId: string]: string }>(() => {
@@ -40,8 +57,9 @@ export function MissionSubmissionModal({ isOpen, onClose, event, onSuccess }: Mi
   };
 
   const visibleSteps = getVisibleSteps();
-  const currentStep = visibleSteps[currentStepIdx] || visibleSteps[0];
+  const currentStep = visibleSteps[currentStepIdx] || null;
   const totalSteps = visibleSteps.length;
+  const totalStepsWithIntro = totalSteps + 2;
 
   const handleNext = () => {
     if (currentStepIdx < totalSteps - 1) {
@@ -52,7 +70,7 @@ export function MissionSubmissionModal({ isOpen, onClose, event, onSuccess }: Mi
   };
 
   const handlePrev = () => {
-    if (currentStepIdx > 0) {
+    if (currentStepIdx > -2) {
       setCurrentStepIdx(currentStepIdx - 1);
     }
   };
@@ -68,7 +86,7 @@ export function MissionSubmissionModal({ isOpen, onClose, event, onSuccess }: Mi
 
     startTransition(async () => {
       try {
-        const result = await submitMissionResponses(event.id, formattedResponses);
+        const result = await submitMissionResponses(event.id, formattedResponses, selectedWhoId, selectedParticipants);
         if (result.success) {
           setSuccessPoints(result.earnedPoints || 0);
           onSuccess();
@@ -76,7 +94,7 @@ export function MissionSubmissionModal({ isOpen, onClose, event, onSuccess }: Mi
             onClose();
             setSuccessPoints(null);
             setResponses({});
-            setCurrentStepIdx(0);
+            setCurrentStepIdx(-2);
           }, 3000);
         } else {
           setError(result.error || 'Erro ao enviar missões.');
@@ -114,6 +132,9 @@ export function MissionSubmissionModal({ isOpen, onClose, event, onSuccess }: Mi
     );
   }
 
+  // Offset computation for progress bar
+  const currentStepNum = currentStepIdx === -2 ? 1 : (currentStepIdx === -1 ? 2 : currentStepIdx + 3);
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <motion.div 
@@ -137,7 +158,7 @@ export function MissionSubmissionModal({ isOpen, onClose, event, onSuccess }: Mi
                 {event.title}
               </h2>
               <p className="text-[10px] font-black uppercase tracking-[0.2em] text-white/20 mt-1">
-                Etapa {currentStepIdx + 1} de {totalSteps}
+                Etapa {currentStepNum} de {totalStepsWithIntro}
               </p>
             </div>
             <button onClick={onClose} className="p-2 hover:bg-white/5 rounded-full transition-colors">
@@ -149,7 +170,7 @@ export function MissionSubmissionModal({ isOpen, onClose, event, onSuccess }: Mi
             <motion.div 
               className="h-full bg-blue-500"
               initial={{ width: 0 }}
-              animate={{ width: `${((currentStepIdx + 1) / totalSteps) * 100}%` }}
+              animate={{ width: `${(currentStepNum / totalStepsWithIntro) * 100}%` }}
             />
           </div>
         </div>
@@ -163,7 +184,136 @@ export function MissionSubmissionModal({ isOpen, onClose, event, onSuccess }: Mi
           )}
 
           <AnimatePresence mode="wait">
-            {currentStep && (
+            {currentStepIdx === -2 && (
+              <motion.div
+                key="step-intro-responsible"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                className="space-y-6"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center gap-3">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-blue-500 bg-blue-500/10 px-2 py-0.5 rounded flex items-center gap-1">
+                      <UserCheck className="w-3 h-3" /> Responsável
+                    </span>
+                    <span className="text-[10px] font-black uppercase tracking-widest text-white/20">
+                      Identificação do Executor
+                    </span>
+                  </div>
+                  <h3 className="text-xl font-bold text-white leading-tight">
+                    Quem será o executor responsável?
+                  </h3>
+                  <p className="text-xs text-white/40 leading-relaxed">
+                    Sinalize qual colaborador será o responsável principal pela execução das ações deste chamado na planta.
+                  </p>
+                </div>
+
+                <div className="space-y-2 max-h-[300px] overflow-y-auto pr-1">
+                  {members.map((member) => {
+                    const isSelected = selectedWhoId === member.id;
+                    return (
+                      <button
+                        key={member.id}
+                        type="button"
+                        onClick={() => setSelectedWhoId(member.id)}
+                        className={cn(
+                          "w-full relative p-4 rounded-2xl border text-left flex items-center gap-3 transition-all",
+                          isSelected
+                            ? "bg-blue-500/15 border-blue-500 text-white shadow-lg shadow-blue-500/5"
+                            : "bg-white/[0.02] border-white/5 text-white/60 hover:bg-white/5"
+                        )}
+                      >
+                        <div className="w-8 h-8 rounded-full border border-white/10 bg-white/5 relative overflow-hidden flex-shrink-0 flex items-center justify-center text-xs font-bold text-white uppercase">
+                          {member.image ? (
+                            <Image src={member.image} alt={member.name} fill className="object-cover" referrerPolicy="no-referrer" />
+                          ) : (
+                            member.name?.charAt(0) || '?'
+                          )}
+                        </div>
+                        <div>
+                          <div className="text-xs font-bold text-white uppercase">{member.name}</div>
+                          <div className="text-[10px] text-white/40 uppercase font-mono">{member.role || 'Operador'} • Turno {member.shift || 'ADM'}</div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </motion.div>
+            )}
+
+            {currentStepIdx === -1 && (
+              <motion.div
+                key="step-intro-participants"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                className="space-y-6"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center gap-3">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-blue-500 bg-blue-500/10 px-2 py-0.5 rounded flex items-center gap-1">
+                      <Users className="w-3 h-3" /> Participantes
+                    </span>
+                    <span className="text-[10px] font-black uppercase tracking-widest text-white/20">
+                      Metas da Equipe
+                    </span>
+                  </div>
+                  <h3 className="text-xl font-bold text-white leading-tight">
+                    Quem mais participará dessa atividade?
+                  </h3>
+                  <p className="text-xs text-white/40 leading-relaxed">
+                    Selecione outros integrantes da equipe para participar do chamado (opcional). Os pontos serão divididos adequadamente.
+                  </p>
+                </div>
+
+                <div className="space-y-2 max-h-[300px] overflow-y-auto pr-1">
+                  {members.map((member) => {
+                    if (member.id === selectedWhoId) return null;
+                    const isSelected = selectedParticipants.includes(member.id);
+                    const toggleParticipant = () => {
+                      if (isSelected) {
+                        setSelectedParticipants(prev => prev.filter(id => id !== member.id));
+                      } else {
+                        setSelectedParticipants(prev => [...prev, member.id]);
+                      }
+                    };
+                    return (
+                      <button
+                        key={member.id}
+                        type="button"
+                        onClick={toggleParticipant}
+                        className={cn(
+                          "w-full relative p-4 rounded-2xl border text-left flex items-center justify-between gap-3 transition-all",
+                          isSelected
+                            ? "bg-blue-500/15 border-blue-500 text-white shadow-lg shadow-blue-500/5"
+                            : "bg-white/[0.02] border-white/5 text-white/60 hover:bg-white/5"
+                        )}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="w-8 h-8 rounded-full border border-white/10 bg-white/5 relative overflow-hidden flex-shrink-0 flex items-center justify-center text-xs font-bold text-white uppercase">
+                            {member.image ? (
+                              <Image src={member.image} alt={member.name} fill className="object-cover" referrerPolicy="no-referrer" />
+                            ) : (
+                              member.name?.charAt(0) || '?'
+                            )}
+                          </div>
+                          <div>
+                            <div className="text-xs font-bold text-white uppercase">{member.name}</div>
+                            <div className="text-[10px] text-white/40 uppercase font-mono">{member.role || 'Operador'} • Turno {member.shift || 'ADM'}</div>
+                          </div>
+                        </div>
+                        <div className="w-4 h-4 rounded border border-white/20 flex items-center justify-center text-white text-[10px] bg-black/20">
+                          {isSelected && "✓"}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </motion.div>
+            )}
+
+            {currentStepIdx >= 0 && currentStep && (
               <motion.div
                 key={currentStep.id}
                 initial={{ opacity: 0, x: 20 }}
@@ -188,7 +338,7 @@ export function MissionSubmissionModal({ isOpen, onClose, event, onSuccess }: Mi
                 <div className="space-y-4">
                   {currentStep.type === 'SELECT' ? (
                     <div className="grid grid-cols-1 gap-2">
-                      {currentStep.options.map((opt: string, optIdx: number) => {
+                       {currentStep.options.map((opt: string, optIdx: number) => {
                         const optionPoints = currentStep.optionPoints?.[optIdx];
                         const isSelected = responses[currentStep.id] === opt;
                         return (
@@ -238,16 +388,20 @@ export function MissionSubmissionModal({ isOpen, onClose, event, onSuccess }: Mi
         <div className="p-8 pt-4 border-t border-white/5 bg-white/[0.01] flex justify-between gap-4">
           <button
             type="button"
-            onClick={currentStepIdx === 0 ? onClose : handlePrev}
+            onClick={currentStepIdx === -2 ? onClose : handlePrev}
             className="flex-1 px-6 py-4 text-[10px] font-black uppercase tracking-widest text-white/40 hover:text-white transition-all flex items-center justify-center gap-2"
           >
-            {currentStepIdx === 0 ? <X className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
-            {currentStepIdx === 0 ? 'Cancelar' : 'Voltar'}
+            {currentStepIdx === -2 ? <X className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+            {currentStepIdx === -2 ? 'Cancelar' : 'Voltar'}
           </button>
           
           <button
             type="button"
-            disabled={!responses[currentStep.id] || isPending}
+            disabled={
+              (currentStepIdx === -2 && !selectedWhoId) || 
+              (currentStepIdx >= 0 && currentStep && !responses[currentStep.id]) || 
+              isPending
+            }
             onClick={handleNext}
             className="flex-[2] bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white px-10 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-xl shadow-blue-600/20 transition-all active:scale-95 flex items-center justify-center gap-2"
           >
