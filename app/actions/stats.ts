@@ -388,7 +388,8 @@ export async function getGamificationLeaderboard(area?: string, eventId?: string
       include: {
         leader: { select: { id: true, area: true, shift: true } },
         who:    { select: { id: true, area: true, shift: true } },
-        event:  { select: { id: true } }
+        event:  { select: { id: true } },
+        team:   { include: { members: { select: { id: true, shift: true } } } }
       }
     })
 
@@ -478,17 +479,30 @@ export async function getGamificationLeaderboard(area?: string, eventId?: string
           }
         }
 
-        // Participantes ganham 20 cada
-        plan.participants.forEach(pId => {
-          if (userStats[pId]) {
-            userStats[pId].points += 20
+        // Participantes ganham 25 cada, e membros da equipe atribuída ganham 20 cada.
+        // Se forem os mesmos, mantém apenas 20 pontos.
+        const ptsMap = new Map<string, number>();
 
-            const pShift = userStats[pId].shift
+        plan.participants.forEach(pId => {
+          ptsMap.set(pId, 25);
+        });
+
+        if (plan.team && plan.team.members) {
+          plan.team.members.forEach((m: any) => {
+            ptsMap.set(m.id, 20);
+          });
+        }
+
+        ptsMap.forEach((pts, pId) => {
+          if (userStats[pId]) {
+            userStats[pId].points += pts;
+
+            const pShift = userStats[pId].shift;
             if (pShift && shiftStats[pShift]) {
-              shiftStats[pShift].points += 20
+              shiftStats[pShift].points += pts;
             }
           }
-        })
+        });
 
         // ─── Pontuação de missões: lê direto do checklistDetails do plano ────────
         // Os pontos foram calculados e salvos em checklistDetails.missionPoints
