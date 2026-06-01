@@ -433,9 +433,7 @@ export async function getGamificationLeaderboard(area?: string, eventId?: string
         }
       }
 
-      // Conta abertos no eventStats (sem pontos operacionais — só contador visual)
-      if (isPlanFromEvent && matchesEventFilter && plan.leaderId && eventStats[plan.leaderId]) {
-        eventStats[plan.leaderId].opened++
+      // Conta abertos no eventStats (sem pontos operacionais — só contador visual
         
         let questionPoints = 0
         if (plan.difficulty) {
