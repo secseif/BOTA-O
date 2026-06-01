@@ -433,21 +433,7 @@ export async function getGamificationLeaderboard(area?: string, eventId?: string
         }
       }
 
-      // Conta abertos no eventStats (sem pontos operacionais — só contador visual
-        
-        let questionPoints = 0
-        if (plan.difficulty) {
-          const parsed = Number(plan.difficulty)
-          if (!isNaN(parsed) && parsed > 0) {
-            questionPoints = parsed
-          }
-        }
-        if (questionPoints === 0 && plan.checklistDetails) {
-          const details = plan.checklistDetails as any
-          questionPoints = Number(details?.missionPoints) || 0
-        }
-        eventStats[plan.leaderId].points += questionPoints
-      }
+    
 
       // Ao FECHAR
       if (plan.status === 'CONCLUIDA' && plan.completedAt && plan.completedAt >= startOfCurrentMonth) {
