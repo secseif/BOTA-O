@@ -18,7 +18,6 @@ async function getCurrentUser() {
 
   return null
 }
-
 function resolveOrg(orgId?: string | null): string {
   return (orgId && orgId.length > 5) ? orgId : 'cmnenuh3z0000s6at7vf62i7b'
 }
