@@ -533,8 +533,9 @@ export default function ActionPlansPage() {
             <thead>
               <tr className="bg-surface-container-high/50">
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">O que (What)</th>
-                <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">Criado por</th>
+                <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">Solicitado por</th>
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">Responsável (Who)</th>
+                <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">Participantes</th>
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">Início</th>
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">Data Limite (When)</th>
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70 text-center">Prioridade</th>
@@ -632,6 +633,41 @@ export default function ActionPlansPage() {
                             )}
                           </div>
                           <span className="text-sm text-on-surface-variant">{plan.who?.name || 'Não atribuído'}</span>
+                        </div>
+                      </td>
+                      <td className="px-6 py-5">
+                        <div className="flex -space-x-1.5 overflow-hidden">
+                          {((plan.participants || []) as string[])
+                            .map((pId: string) => team.find((m) => m.id === pId))
+                            .filter((m): m is any => !!m)
+                            .slice(0, 4)
+                            .map((m: any) => (
+                              <div 
+                                key={m.id} 
+                                title={m.name}
+                                className="relative w-7 h-7 rounded-full bg-[#1a1c20] border-2 border-surface-container-low flex items-center justify-center text-[9px] font-black text-primary overflow-hidden shrink-0 hover:scale-110 hover:z-10 transition-transform"
+                              >
+                                {m.image ? (
+                                  <Image 
+                                    src={m.image} 
+                                    alt={m.name} 
+                                    fill 
+                                    className="object-cover" 
+                                    referrerPolicy="no-referrer" 
+                                  />
+                                ) : (
+                                  m.name?.charAt(0) || '?'
+                                )}
+                              </div>
+                            ))}
+                          {((plan.participants || []) as string[]).length > 4 && (
+                            <div className="w-7 h-7 rounded-full bg-surface-container-highest border-2 border-surface-container-low flex items-center justify-center text-[9px] font-bold text-on-surface shrink-0 z-10">
+                              +{(plan.participants || []).length - 4}
+                            </div>
+                          )}
+                          {((plan.participants || []) as string[]).length === 0 && (
+                            <span className="text-xs text-on-surface-variant/40 italic">Nenhum</span>
+                          )}
                         </div>
                       </td>
                       <td className="px-6 py-5">
@@ -745,7 +781,7 @@ export default function ActionPlansPage() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-xs text-on-surface-variant">
                   <UserCircle className="w-3.5 h-3.5" />
-                  <span>Aberto por: <span className="text-on-surface font-semibold">{(editingPlan as any).leader?.name || 'Sistema'}</span></span>
+                  <span>Solicitado por: <span className="text-on-surface font-semibold">{(editingPlan as any).leader?.name || 'Sistema'}</span></span>
                 </div>
                 <span className="text-[10px] bg-primary/20 text-primary px-2 py-0.5 rounded font-black">CÓDIGO: {editingPlan.code}</span>
               </div>
