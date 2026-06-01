@@ -6,6 +6,8 @@ import { revalidatePath } from 'next/cache'
 import { getLoggedBadgeUser } from './auth'
 import { triggerPusherUpdate } from '@/lib/pusher-server'
 import { supabase } from '@/lib/supabase'
+import { sendEmail } from '@/lib/email'
+
 
 async function getCurrentUser() {
   const session = await auth()
@@ -16,6 +18,7 @@ async function getCurrentUser() {
 
   return null
 }
+
 function resolveOrg(orgId?: string | null): string {
   return (orgId && orgId.length > 5) ? orgId : 'cmnenuh3z0000s6at7vf62i7b'
 }
@@ -123,6 +126,101 @@ export async function createActionPlan(data: any) {
       code,
       timestamp: new Date().toISOString()
     })
+
+    // Enviar e-mail de notificação para o responsável
+    try {
+      const executor = await prisma.user.findUnique({
+        where: { id: plan.whoId },
+        select: { name: true, email: true }
+      })
+
+      if (executor?.email) {
+        let leaderName = 'Sistema'
+        const leader = await prisma.user.findUnique({
+          where: { id: plan.leaderId },
+          select: { name: true }
+        })
+        if (leader?.name) {
+          leaderName = leader.name
+        }
+
+        const formattedDate = plan.when ? new Date(plan.when).toLocaleDateString('pt-BR') : 'Sem prazo'
+        console.log(`[EMAIL] Preparando e-mail para ${executor.name} (${executor.email})`)
+
+        await sendEmail({
+          to: executor.email,
+          subject: `🚨 Novo Plano de Ação Atribuído: ${plan.what}`,
+          html: `
+<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #0f1115; color: #f3f4f6; padding: 40px 20px; text-align: left; max-width: 600px; margin: 0 auto; border-radius: 12px; border: 1px solid #1f2937;">
+  <div style="border-bottom: 1px solid #1f2937; padding-bottom: 20px; margin-bottom: 30px; text-align: center;">
+    <h1 style="color: #6366f1; font-size: 24px; font-weight: 800; letter-spacing: -0.025em; margin: 0;">PLANO DE AÇÃO 5W2H</h1>
+    <p style="color: #9ca3af; font-size: 13px; font-family: monospace; margin: 5px 0 0 0;">CÓDIGO: ${plan.code || 'N/A'}</p>
+  </div>
+  
+  <div style="padding: 0 10px;">
+    <h2 style="color: #ffffff; font-size: 18px; font-weight: 700; margin-top: 0; margin-bottom: 12px;">Olá, ${executor.name || 'Colaborador'}!</h2>
+    <p style="color: #9ca3af; font-size: 14px; line-height: 1.6; margin-bottom: 24px;">
+      Um novo plano de ação foi registrado sob sua responsabilidade na nossa plataforma de melhoria contínua.
+    </p>
+
+    <div style="background-color: #161a22; border-radius: 8px; padding: 20px; margin-bottom: 24px; border: 1px solid #1e2430;">
+      <h3 style="color: #818cf8; font-size: 14px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; margin-top: 0; margin-bottom: 15px;">Detalhes do Plano de Ação</h3>
+      
+      <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+        <tr style="border-bottom: 1px solid #242c3d;">
+          <td style="padding: 10px 0; color: #9ca3af; font-weight: 600; width: 30%;">O que? (What)</td>
+          <td style="padding: 10px 0; color: #ffffff; font-weight: 600;">${plan.what}</td>
+        </tr>
+        <tr style="border-bottom: 1px solid #242c3d;">
+          <td style="padding: 10px 0; color: #9ca3af; font-weight: 600;">Por que? (Why)</td>
+          <td style="padding: 10px 0; color: #ffffff;">${plan.why || 'Não informado'}</td>
+        </tr>
+        <tr style="border-bottom: 1px solid #242c3d;">
+          <td style="padding: 10px 0; color: #9ca3af; font-weight: 600;">Onde? (Where)</td>
+          <td style="padding: 10px 0; color: #ffffff;">${plan.where || 'Não especificado'}</td>
+        </tr>
+        <tr style="border-bottom: 1px solid #242c3d;">
+          <td style="padding: 10px 0; color: #9ca3af; font-weight: 600;">Quando? (When)</td>
+          <td style="padding: 10px 0; color: #ffffff; font-family: monospace; font-weight: bold;">${formattedDate}</td>
+        </tr>
+        <tr style="border-bottom: 1px solid #242c3d;">
+          <td style="padding: 10px 0; color: #9ca3af; font-weight: 600;">Como? (How)</td>
+          <td style="padding: 10px 0; color: #ffffff;">${plan.how || 'Não informado'}</td>
+        </tr>
+        <tr style="border-bottom: 1px solid #242c3d;">
+          <td style="padding: 10px 0; color: #9ca3af; font-weight: 600;">Prioridade</td>
+          <td style="padding: 10px 0; color: #ffffff;">
+            <span style="background-color: ${plan.priority === 'alta' || plan.priority === 'URGENTE' ? '#451a1a' : plan.priority === 'media' ? '#3b2f15' : '#143121'}; color: ${plan.priority === 'alta' || plan.priority === 'URGENTE' ? '#fca5a5' : plan.priority === 'media' ? '#fde047' : '#86efac'}; padding: 2px 8px; border-radius: 4px; font-weight: bold; text-transform: uppercase; font-size: 11px;">
+              ${plan.priority}
+            </span>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding: 10px 0; color: #9ca3af; font-weight: 600;">Solicitado por</td>
+          <td style="padding: 10px 0; color: #ffffff;">${leaderName}</td>
+        </tr>
+      </table>
+    </div>
+
+    <div style="text-align: center; margin-top: 30px; margin-bottom: 30px;">
+      <a href="https://ais-dev-q6ijo7t3epzery63fxpo2x-433974695337.us-east1.run.app/planos-5w1h" style="background-color: #6366f1; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: 700; font-size: 14px; display: inline-block;">
+        Acessar Plano de Ação
+      </a>
+    </div>
+
+    <div style="border-top: 1px solid #1f2937; padding-top: 20px; font-size: 11px; color: #6b7280; text-align: center; line-height: 1.5;">
+      Este é um e-mail automático enviado pela plataforma de Plano de Ação 5W2H.<br />
+      Favor não responder a este e-mail.
+    </div>
+  </div>
+</div>
+          `
+        })
+      }
+    } catch (emailErr) {
+      console.error('❌ Erro não crítico no disparo de e-mail de alerta:', emailErr)
+    }
+
     return { success: true, plan }
   } catch (error) {
     console.error('Error creating plan:', error)
