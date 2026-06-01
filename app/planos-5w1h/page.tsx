@@ -535,7 +535,6 @@ export default function ActionPlansPage() {
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">O que (What)</th>
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">Solicitado por</th>
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">Responsável (Who)</th>
-                <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">Participantes</th>
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">Início</th>
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">Data Limite (When)</th>
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70 text-center">Prioridade</th>
