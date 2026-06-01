@@ -418,21 +418,37 @@ export async function getGamificationLeaderboard(area?: string, eventId?: string
       const isPlanFromEvent = !!plan.eventId
       const matchesEventFilter = !isSpecificEvent || plan.eventId === eventId
 
-      // Ao ABRIR: líder ganha 15 (operacional) + conta abertos no eventStats
+      // Ao ABRIR: líder ganha 15 se for normal, ou os pontos da questão se for de evento
       if (plan.leaderId && userStats[plan.leaderId]) {
         userStats[plan.leaderId].opened++
-        userStats[plan.leaderId].points += 15
 
-        const shift = plan.leader?.shift
-        if (shift && shiftStats[shift]) {
-          shiftStats[shift].opened++
-          shiftStats[shift].points += 15
+        if (!isPlanFromEvent) {
+          userStats[plan.leaderId].points += 15
+
+          const shift = plan.leader?.shift
+          if (shift && shiftStats[shift]) {
+            shiftStats[shift].opened++
+            shiftStats[shift].points += 15
+          }
         }
       }
 
       // Conta abertos no eventStats (sem pontos operacionais — só contador visual)
       if (isPlanFromEvent && matchesEventFilter && plan.leaderId && eventStats[plan.leaderId]) {
         eventStats[plan.leaderId].opened++
+        
+        let questionPoints = 0
+        if (plan.difficulty) {
+          const parsed = Number(plan.difficulty)
+          if (!isNaN(parsed) && parsed > 0) {
+            questionPoints = parsed
+          }
+        }
+        if (questionPoints === 0 && plan.checklistDetails) {
+          const details = plan.checklistDetails as any
+          questionPoints = Number(details?.missionPoints) || 0
+        }
+        eventStats[plan.leaderId].points += questionPoints
       }
 
       // Ao FECHAR
