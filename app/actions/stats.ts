@@ -322,6 +322,22 @@ export async function getGamificationLeaderboard(area?: string, eventId?: string
           })
           teamUsers.forEach((u: any) => participantIds.add(u.id))
         }
+
+        // Também inclui quem é criador (leaderId), executor (whoId) ou participantes de planos de ação vinculados a este evento
+        const eventPlans = await prisma.actionPlan.findMany({
+          where: { eventId },
+          select: { leaderId: true, whoId: true, participants: true }
+        })
+        eventPlans.forEach(plan => {
+          if (plan.leaderId) participantIds.add(plan.leaderId)
+          if (plan.whoId) participantIds.add(plan.whoId)
+          if (plan.participants && Array.isArray(plan.participants)) {
+            plan.participants.forEach((pId: string) => {
+              if (pId) participantIds.add(pId)
+            })
+          }
+        })
+
         userFilter = { id: { in: Array.from(participantIds) } }
       } else {
         userFilter = { id: 'non-existent-id' }
@@ -480,6 +496,7 @@ export async function getGamificationLeaderboard(area?: string, eventId?: string
         }
 
         // Participantes ganham 25 cada, e membros da equipe atribuída ganham 20 cada.
+        // Se for uma ação de evento, os membros da equipe atribuída não ganham pontos operacionais.
         // Se forem os mesmos, mantém apenas 20 pontos.
         const ptsMap = new Map<string, number>();
 
@@ -487,7 +504,8 @@ export async function getGamificationLeaderboard(area?: string, eventId?: string
           ptsMap.set(pId, 25);
         });
 
-        if (plan.team && plan.team.members) {
+        // Bypassa a distribuição para membros da equipe se for uma ação vinda de evento
+        if (!plan.eventId && plan.team && plan.team.members) {
           plan.team.members.forEach((m: any) => {
             ptsMap.set(m.id, 20);
           });
@@ -515,21 +533,29 @@ export async function getGamificationLeaderboard(area?: string, eventId?: string
             const pts = Number(details?.missionPoints) || 0
 
             if (pts > 0) {
-              // O dono do plano é sempre leaderId (que é igual a whoId nesse fluxo,
-              // pois submitMissionResponses seta ambos para userSession.id)
-              const ownerId = plan.leaderId
-              const creditKey = `${plan.id}_mission_points`
-
-              if (ownerId && !creditedEventUsers.has(creditKey)) {
-                if (eventStats[ownerId]) {
-                  eventStats[ownerId].points += pts
-                  const uShift = eventStats[ownerId].shift
-                  if (uShift && shiftStats[uShift]) {
-                    shiftStats[uShift].points += pts
-                  }
-                }
-                creditedEventUsers.add(creditKey)
+              // Somente o criador (leaderId), o responsável (whoId) e os participantes (participants) ganham pontos no evento.
+              const usersToCredit = new Set<string>();
+              if (plan.leaderId) usersToCredit.add(plan.leaderId);
+              if (plan.whoId) usersToCredit.add(plan.whoId);
+              if (plan.participants && Array.isArray(plan.participants)) {
+                plan.participants.forEach((pId: string) => {
+                  if (pId) usersToCredit.add(pId);
+                });
               }
+
+              usersToCredit.forEach((uId) => {
+                const creditKey = `${plan.id}_mission_points_${uId}`;
+                if (uId && !creditedEventUsers.has(creditKey)) {
+                  if (eventStats[uId]) {
+                    eventStats[uId].points += pts;
+                    const uShift = eventStats[uId].shift;
+                    if (uShift && shiftStats[uShift]) {
+                      shiftStats[uShift].points += pts;
+                    }
+                  }
+                  creditedEventUsers.add(creditKey);
+                }
+              });
             }
           }
         }
