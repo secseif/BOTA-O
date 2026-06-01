@@ -495,13 +495,13 @@ export async function getGamificationLeaderboard(area?: string, eventId?: string
           }
         }
 
-        // Participantes ganham 25 cada, e membros da equipe atribuída ganham 20 cada.
+        // Participantes ganham 20 cada, e membros da equipe atribuída ganham 20 cada.
         // Se for uma ação de evento, os membros da equipe atribuída não ganham pontos operacionais.
         // Se forem os mesmos, mantém apenas 20 pontos.
         const ptsMap = new Map<string, number>();
 
         plan.participants.forEach(pId => {
-          ptsMap.set(pId, 25);
+          ptsMap.set(pId, 20);
         });
 
         // Bypassa a distribuição para membros da equipe se for uma ação vinda de evento
