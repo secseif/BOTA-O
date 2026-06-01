@@ -173,7 +173,7 @@ export default function ActionPlansPage() {
     what: '', why: '', where: '', when: '', who: '', how: '',
     category: 'Geral', priority: 'media', status: 'ABERTA', participants: [],
     difficulty: 'media', risk: 'adequacao', startDate: new Date().toISOString().split('T')[0],
-    eventId: null
+    eventId: null, leaderId: ''
   });
 
   useEffect(() => {
@@ -252,7 +252,7 @@ export default function ActionPlansPage() {
       what: '', why: '', where: '', when: '', who: '', how: '',
       category: 'Geral', priority: 'media', status: 'ABERTA', participants: [],
       difficulty: 'media', risk: 'adequacao', startDate: new Date().toISOString().split('T')[0],
-      eventId: null
+      eventId: null, leaderId: ''
     });
     setSelectedParticipants([]);
     setAttachments([]);
@@ -535,6 +535,7 @@ export default function ActionPlansPage() {
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">O que (What)</th>
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">Solicitado por</th>
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">Responsável (Who)</th>
+                <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">Participantes</th>
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">Início</th>
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70">Data Limite (When)</th>
                 <th className="px-6 py-4 text-[0.75rem] font-bold uppercase tracking-widest text-on-surface-variant opacity-70 text-center">Prioridade</th>
@@ -634,7 +635,6 @@ export default function ActionPlansPage() {
                           <span className="text-sm text-on-surface-variant">{plan.who?.name || 'Não atribuído'}</span>
                         </div>
                       </td>
-                
                       <td className="px-6 py-5">
                         <span className="text-sm font-mono text-on-surface-variant">
                           {plan.startDate ? <FormattedDate date={plan.startDate} /> : <FormattedDate date={plan.createdAt} />}
@@ -856,15 +856,51 @@ export default function ActionPlansPage() {
               </div>
             </div>
             <div>
-              <label className="block text-sm font-semibold text-white/70 mb-2">Onde? (Where)</label>
-              <input 
-                type="text" 
-                className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none" 
-                placeholder="Setor / Máquina" 
-                value={formData.where}
-                onChange={(e) => setFormData({...formData, where: e.target.value})}
-              />
+              <label className="block text-sm font-semibold text-white/70 mb-2">Solicitante (Requester)</label>
+              <div className="relative">
+                <select 
+                  className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 pl-12 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none appearance-none cursor-pointer"
+                  value={formData.leaderId || ''}
+                  onChange={(e) => {
+                    setFormData({...formData, leaderId: e.target.value});
+                  }}
+                >
+                  <option value="" className="bg-[#0f1115]">Selecione o Solicitante</option>
+                  {responsibles.map(member => (
+                    <option key={member.id} value={member.id} className="bg-[#0f1115]">
+                      {member.name} ({member.role}{member.setor ? ` de ${member.setor}` : ''})
+                    </option>
+                  ))}
+                </select>
+                <div className="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none">
+                  {formData.leaderId && responsibles.find(m => m.id === formData.leaderId)?.image && (
+                    <div className="w-6 h-6 rounded-full overflow-hidden border border-white/10 relative">
+                      <Image 
+                        src={responsibles.find(m => m.id === formData.leaderId)!.image!} 
+                        alt="" 
+                        fill
+                        className="object-cover"
+                        referrerPolicy="no-referrer"
+                      />
+                    </div>
+                  )}
+                </div>
+                <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-white/40">
+                  <Plus className="w-4 h-4 rotate-45" />
+                </div>
+              </div>
             </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold text-white/70 mb-2">Onde? (Where)</label>
+            <input 
+              type="text" 
+              className="w-full bg-black/40 border border-white/10 rounded-xl text-white text-sm p-4 focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-all outline-none" 
+              placeholder="Setor / Máquina" 
+              value={formData.where}
+              onChange={(e) => setFormData({...formData, where: e.target.value})}
+            />
           </div>
 
           <div>
