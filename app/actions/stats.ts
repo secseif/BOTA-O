@@ -459,12 +459,12 @@ export async function getGamificationLeaderboard(area?: string, eventId?: string
           // Líder ganha +5 por fechar
           if (plan.leaderId && userStats[plan.leaderId]) {
             userStats[plan.leaderId].closed++
-            userStats[plan.leaderId].points += 10
+            userStats[plan.leaderId].points += 15
 
             const shift = plan.leader?.shift
             if (shift && shiftStats[shift]) {
               shiftStats[shift].closed++
-              shiftStats[shift].points += 11
+              shiftStats[shift].points += 15
             }
           }
 
