@@ -12,7 +12,6 @@ export async function POST(req: Request) {
     if (!email) {
       return NextResponse.json({ message: 'E-mail é obrigatório' }, { status: 400 })
     }
-
     const emailTrimmed = email.trim().toLowerCase()
 
     const user = await prisma.user.findFirst({
