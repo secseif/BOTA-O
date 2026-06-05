@@ -21,7 +21,6 @@ export async function POST(req: Request) {
         { status: 400 }
       )
     }
-
     if (new Date(verificationToken.expires) < new Date()) {
       return NextResponse.json(
         { message: 'O link de recuperação expirou. Por favor, solicite a redefinição novamente.' },
