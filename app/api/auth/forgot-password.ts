@@ -9,10 +9,7 @@ const resend = new Resend(process.env.RESEND_API_KEY)
 export async function POST(req: Request) {
   try {
     const body = await req.json()
-    console.log('=== BODY RECEBIDO ===', body) // <-- adicione isso
     const { email } = body
-    console.log('=== EMAIL ===', email) // <-- e isso
-    const body = await req.json()
 
     if (!email) {
       return NextResponse.json({ message: 'E-mail é obrigatório' }, { status: 400 })
@@ -20,21 +17,17 @@ export async function POST(req: Request) {
 
     const emailTrimmed = email.trim().toLowerCase()
 
-    // 1. Verificar se o usuário existe
     const user = await prisma.user.findFirst({
       where: { email: emailTrimmed },
     })
 
-    // Por segurança, retorna sucesso mesmo se o e-mail não existir
     if (!user) {
       return NextResponse.json({ success: true })
     }
 
-    // 2. Gerar token único
     const token = crypto.randomBytes(32).toString('hex')
-    const expires = new Date(Date.now() + 3600000) // 1 hora
+    const expires = new Date(Date.now() + 3600000)
 
-    // 3. Apagar tokens antigos e criar novo
     await prisma.verificationToken.deleteMany({
       where: { identifier: emailTrimmed },
     })
@@ -47,11 +40,9 @@ export async function POST(req: Request) {
       },
     })
 
-    // 4. Montar o link de redefinição (com email + token)
     const baseUrl = process.env.NEXTAUTH_URL || 'https://bota-o-two.vercel.app'
     const resetLink = `${baseUrl}/redefinir-senha?email=${encodeURIComponent(emailTrimmed)}&token=${token}`
 
-    // 5. Enviar e-mail
     await resend.emails.send({
       from: 'onboarding@resend.dev',
       to: emailTrimmed,
