@@ -76,7 +76,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
             {/* Fundo decorativo para destaque */}
             <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-24 bg-gradient-to-b from-primary/10 to-transparent rounded-t-3xl -z-10" />
             
-            <div className="relative group/avatar mt-4">
+            <div className="relative group/avatar mt-4 pb-3 pr-3">
               <input 
                 type="file" 
                 ref={fileInputRef}
