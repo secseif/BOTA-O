@@ -12,7 +12,6 @@ export async function POST(req: Request) {
         { status: 400 }
       )
     }
-
     if (password.length < 6) {
       return NextResponse.json(
         { message: 'A senha deve conter pelo menos 6 caracteres.' },
