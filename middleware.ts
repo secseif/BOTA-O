@@ -9,7 +9,9 @@ export default auth((req) => {
 
   const isAuthRoute =
     nextUrl.pathname.startsWith('/login') ||
-    nextUrl.pathname.startsWith('/register')
+    nextUrl.pathname.startsWith('/register') ||
+    nextUrl.pathname.startsWith('/esqueci-senha') ||
+    nextUrl.pathname.startsWith('/redefinir-senha')
 
   const isApiRoute = nextUrl.pathname.startsWith('/api')
 
