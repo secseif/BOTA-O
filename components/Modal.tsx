@@ -28,7 +28,7 @@ export function Modal({ isOpen, onClose, title, children }: ModalProps) {
         className="absolute inset-0 bg-black/80 backdrop-blur-sm" 
         onClick={onClose}
       />
-      <div className="relative w-full max-w-2xl bg-[#0f1115] rounded-2xl shadow-2xl overflow-hidden border border-white/5 animate-in fade-in zoom-in duration-300">
+      <div className="relative w-full max-w-2xl bg-[#0f1115] rounded-2xl shadow-2xl border border-white/5 animate-in fade-in zoom-in duration-300">
         <div className="px-8 py-6 flex items-center justify-between">
           <h3 className="text-2xl font-bold text-white">{title}</h3>
           <button 
