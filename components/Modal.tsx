@@ -23,11 +23,11 @@ export function Modal({ isOpen, onClose, title, children }: ModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex justify-center items-start overflow-y-auto p-4 md:p-10 bg-black/80 backdrop-blur-sm"
-      onClick={onClose}
-    >
+  className="fixed inset-0 z-[9999] flex justify-center items-start overflow-y-auto p-4 md:p-10 bg-black/80 backdrop-blur-sm"
+  onClick={onClose}
+>
       <div
-        className="relative w-full max-w-2xl bg-[#0f1115] rounded-2xl shadow-2xl border border-white/5 animate-in fade-in zoom-in duration-300 my-auto"
+        className="relative w-full max-w-2xl bg-[#0f1115] rounded-2xl shadow-2xl border border-white/5 animate-in fade-in zoom-in duration-300 my-auto z-[9999]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-8 py-6 flex items-center justify-between">
