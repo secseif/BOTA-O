@@ -51,7 +51,7 @@ await prisma.verificationToken.create({
 
     // 5. Enviar o e-mail físico usando o Resend (ou Nodemailer/SMTP)
     await resend.emails.send({
-      from: 'Sistema de Votacao <suporte@seu-dominio.com>', // Registre seu domínio no Resend ou use o sandbox deles
+     from: 'onboarding@resend.dev', // Registre seu domínio no Resend ou use o sandbox deles
       to: email,
       subject: 'Recuperação de Senha',
       html: `
