@@ -1,13 +1,12 @@
 'use client'
 import { useState, useEffect, Suspense } from 'react'
-import { useSearchParams, useRouter } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { motion, AnimatePresence } from 'motion/react'
-import { Lock, Loader2, CheckCircle2, AlertCircle, KeyRound, ArrowRight } from 'lucide-react'
+import { Lock, Loader2, CheckCircle2, AlertCircle, ArrowRight } from 'lucide-react'
 import Link from 'next/link'
 
 function ResetPasswordFormContent() {
   const searchParams = useSearchParams()
-  const router = useRouter()
   const email = searchParams.get('email') || ''
   const token = searchParams.get('token') || ''
 
@@ -19,7 +18,6 @@ function ResetPasswordFormContent() {
   const [success, setSuccess] = useState(false)
   const [error, setError] = useState('')
 
-  // Verify the token on load
   useEffect(() => {
     async function verifyToken() {
       if (!email || !token) {
@@ -29,7 +27,7 @@ function ResetPasswordFormContent() {
       }
 
       try {
-        const response = await fetch('/api/auth/reset-password/verify', {
+        const response = await fetch('/api/password/verify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email, token }),
@@ -41,7 +39,7 @@ function ResetPasswordFormContent() {
           const data = await response.json()
           setError(data.message || 'Link inválido ou expirado. Por favor, solicite a redefinição novamente.')
         }
-      } catch (err) {
+      } catch {
         setError('Erro ao verificar validade do link.')
       } finally {
         setVerifying(false)
@@ -69,7 +67,7 @@ function ResetPasswordFormContent() {
     }
 
     try {
-      const response = await fetch('/api/auth/reset-password', {
+      const response = await fetch('/api/password/reset', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, token, password }),
@@ -112,12 +110,8 @@ function ResetPasswordFormContent() {
               <AlertCircle className="text-red-600 w-8 h-8" />
             </div>
           </div>
-
           <h1 className="text-2xl font-bold text-stone-900 mb-2">Link Inválido</h1>
-          <p className="text-stone-600 mb-8 font-medium">
-            {error}
-          </p>
-
+          <p className="text-stone-600 mb-8 font-medium">{error}</p>
           <Link
             href="/esqueci-senha"
             className="inline-block w-full bg-stone-900 text-white py-4 rounded-xl font-semibold hover:bg-stone-800 transition-colors"
@@ -137,12 +131,10 @@ function ResetPasswordFormContent() {
               <Lock className="text-white w-8 h-8" />
             </div>
           </div>
-
           <h1 className="text-3xl font-bold text-center text-stone-900 mb-2">Nova Senha</h1>
           <p className="text-center text-stone-500 mb-8 font-medium">
             Crie sua nova senha de acesso abaixo.
           </p>
-
           <form onSubmit={handleSubmit} className="space-y-6">
             <div>
               <label className="block text-sm font-medium text-stone-700 mb-2">Nova Senha</label>
@@ -159,7 +151,6 @@ function ResetPasswordFormContent() {
                 />
               </div>
             </div>
-
             <div>
               <label className="block text-sm font-medium text-stone-700 mb-2">Confirmar Nova Senha</label>
               <div className="relative">
@@ -174,7 +165,6 @@ function ResetPasswordFormContent() {
                 />
               </div>
             </div>
-
             {error && (
               <motion.p
                 initial={{ opacity: 0 }}
@@ -184,17 +174,12 @@ function ResetPasswordFormContent() {
                 {error}
               </motion.p>
             )}
-
             <button
               type="submit"
               disabled={loading}
               className="w-full bg-stone-900 text-white py-4 rounded-xl font-semibold hover:bg-stone-800 transition-colors flex items-center justify-center gap-2 disabled:opacity-70 cursor-pointer"
             >
-              {loading ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
-              ) : (
-                'Salvar Nova Senha'
-              )}
+              {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Salvar Nova Senha'}
             </button>
           </form>
         </motion.div>
@@ -210,12 +195,10 @@ function ResetPasswordFormContent() {
               <CheckCircle2 className="text-emerald-600 w-8 h-8" />
             </div>
           </div>
-
           <h1 className="text-2xl font-bold text-stone-900 mb-2">Senha Alterada!</h1>
           <p className="text-stone-600 mb-8 font-medium">
-            Sua senha foi redefinida com sucesso. Agora você já pode acessar sua conta utilizando a nova credencial.
+            Sua senha foi redefinida com sucesso. Agora você já pode acessar sua conta com a nova senha.
           </p>
-
           <Link
             href="/login"
             className="inline-flex w-full bg-stone-900 text-white py-4 rounded-xl font-semibold hover:bg-stone-800 transition-colors items-center justify-center gap-2"
