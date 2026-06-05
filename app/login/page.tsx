@@ -51,7 +51,15 @@ export default function LoginPage() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-stone-700 mb-2">Senha</label>
+              <div className="flex justify-between items-center mb-2">
+                <label className="block text-sm font-medium text-stone-700">Senha</label>
+                <Link
+                  href="/esqueci-senha"
+                  className="text-xs font-semibold text-stone-600 hover:text-stone-900 hover:underline transition-colors animate-fade-in"
+                >
+                  Esqueceu sua senha?
+                </Link>
+              </div>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 w-5 h-5" />
                 <input
