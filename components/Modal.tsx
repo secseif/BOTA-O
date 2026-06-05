@@ -28,8 +28,8 @@ export function Modal({ isOpen, onClose, title, children }: ModalProps) {
         className="absolute inset-0 bg-black/80 backdrop-blur-sm" 
         onClick={onClose}
       />
-      <div className="relative w-full max-w-2xl bg-[#0f1115] rounded-2xl shadow-2xl overflow-hidden border border-white/5 animate-in fade-in zoom-in duration-300">
-        <div className="px-8 py-6 flex items-center justify-between">
+      <div className="relative w-full max-w-2xl bg-[#0f1115] rounded-2xl shadow-2xl overflow-hidden border border-white/5 animate-in fade-in zoom-in duration-300 flex flex-col max-h-[calc(100vh-2rem)]">
+        <div className="px-8 py-6 flex items-center justify-between shrink-0">
           <h3 className="text-2xl font-bold text-white">{title}</h3>
           <button 
             onClick={onClose}
@@ -38,7 +38,7 @@ export function Modal({ isOpen, onClose, title, children }: ModalProps) {
             <X className="w-6 h-6" />
           </button>
         </div>
-        <div className="px-8 pb-8 max-h-[85vh] overflow-y-auto custom-scrollbar">
+        <div className="px-8 pb-8 overflow-y-auto custom-scrollbar flex-1">
           {children}
         </div>
       </div>
