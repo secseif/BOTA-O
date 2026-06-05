@@ -31,20 +31,19 @@ export async function POST(req: Request) {
     // Define tempo de expiração do token (Ex: 1 hora a partir de agora)
     const expires = new Date(Date.now() + 3600000)
 
-    // 3. Salvar o token no banco de dados (tabela PasswordResetToken)
-    // Deleta tokens antigos daquele e-mail antes para manter o banco limpo
-    await prisma.passwordResetToken.deleteMany({
-      where: { email }
-    })
+    // Apagar tokens antigos
+await prisma.verificationToken.deleteMany({
+  where: { identifier: email }
+})
 
-    await prisma.passwordResetToken.create({
-      data: {
-        email,
-        token,
-        expires,
-      }
-    })
-
+// Criar novo token
+await prisma.verificationToken.create({
+  data: {
+    identifier: email,  // <-- era "email", precisa ser "identifier"
+    token,
+    expires,
+  }
+})
     // 4. Montar o Link de Redefinição
     // No ambiente local será http://localhost:3000, em produção sua URL da Vercel
     const baseUrl = process.env.NEXTAUTH_URL || 'https://bota-o-two.vercel.app'
