@@ -9,7 +9,10 @@ const resend = new Resend(process.env.RESEND_API_KEY)
 export async function POST(req: Request) {
   try {
     const body = await req.json()
+    console.log('=== BODY RECEBIDO ===', body) // <-- adicione isso
     const { email } = body
+    console.log('=== EMAIL ===', email) // <-- e isso
+    const body = await req.json()
 
     if (!email) {
       return NextResponse.json({ message: 'E-mail é obrigatório' }, { status: 400 })
