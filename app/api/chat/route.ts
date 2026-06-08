@@ -61,7 +61,8 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { messages, images } = body;
+    const { messages } = body;
+    const images = body.images || body.attachments;
 
     console.log(`📥 [API/CHAT] Recebida nova mensagem. Total de mensagens no histórico: ${messages?.length || 0}. Imagens anexadas: ${images?.length || 0}`);
     if (images && images.length > 0) {
@@ -156,6 +157,10 @@ Suas diretrizes específicas de comportamento:
 9. Use emoji para tornar a interação mais suavizada
 10. A DATA DE HOJE É: ${formattedWeekDay}, ${formattedDateString} (${formattedToday}). Quando o usuário referenciar datas relativas como "hoje", "amanhã", "semana que vem", "daqui a x dias", calcule com precisão matemática em relação a ${formattedToday}. Exemplo: se hoje for terça-feira 26/05/2026, "semana que vem" será terça-feira que vem 02/06/2026 (2026-06-02). NUNCA forneça anos passados como 2024. Use sempre o ano corrente de 2026.
 11. Quando o usuário for contribuir para um evento estratégico (por exemplo, ao registrar uma nova contribuição de evento ou responder a metas), você deve obrigatoriamente fazer as seguintes perguntas de forma explícita: "Quem será o executor responsável?" e em seguida "Quem mais participará dessa atividade?". Para o criador do plano de ação (líder), você deve entender automaticamente que é o próprio usuário abrindo o plano (setando leaderId para o ID do usuário e whoId para o executor responsável escolhido). Mapeie esses valores para "whoId" e "participants" (array de IDs) na ferramenta "create_action_plan".
+12. Se o usuário pedir relatórios filtrados por um tema, mês, área ou evento específico (como o evento "Caça Gato"), você deve:
+    - Chamar a ferramenta 'get_filtered_report_data' passando o termo no parâmetro 'filter' para recuperar o desempenho exato no banco (quem mais abriu, quem mais fechou, leaders de pontos, detalhado por status, etc.).
+    - Apresentar esse relatório de maneira belíssima e analítica no próprio chat, incluindo um gráfico de pizza dos status formatado em '[CHART_DATA: <json>]' (conforme regra 5).
+    - Oferecer e acionar a ferramenta 'generate_download_file' enviando o termo no parâmetro 'filter' no final da análise para que o usuário receba o link oficial de download nos formatos .PDF ou .EXCEL!
 
 Informações reais de contexto do sistema para responder essa consulta:${contextPrompt}
 
@@ -272,13 +277,28 @@ const tools: OpenAI.Chat.ChatCompletionTool[] = [
   {
     type: 'function',
     function: {
+      name: 'get_filtered_report_data',
+      description: 'Recupera e analisa os dados reais de planos de ação filtrados por evento (ex: "Caça Gato"), mês (ex: "Maio"), área ou colaborador para responder detalhadamente com estatísticas e gerar o gráfico correto.',
+      parameters: {
+        type: 'object',
+        properties: {
+          filter: { type: 'string', description: 'Termo de filtro opcional (ex: "Caça Gato", "Mecanânica", "Maio", "05", etc.)' }
+        },
+        required: ['filter']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
       name: 'generate_download_file',
-      description: 'Cria link de download de relatório em Excel, PDF ou Word.',
+      description: 'Cria link de download de relatório em Excel, PDF ou Word, com suporte opcional a busca de filtros.',
       parameters: {
         type: 'object',
         properties: {
           format:     { type: 'string', enum: ['excel', 'word', 'pdf'] },
-          reportType: { type: 'string', enum: ['teams', 'actions', 'routines'] }
+          reportType: { type: 'string', enum: ['teams', 'actions', 'routines'] },
+          filter:     { type: 'string', description: 'Termo de filtro opcional de busca para consolidar o arquivo (ex: "Caça Gato", "Maio", etc.)' }
         },
         required: ['format', 'reportType']
       }
@@ -646,6 +666,138 @@ Você gostaria que eu gerasse um roteiro rápido de DDS sobre este assunto para 
               }
             }
 
+            else if (toolName === 'get_filtered_report_data') {
+              try {
+                const plans = await prisma.actionPlan.findMany({
+                  include: {
+                    who: true,
+                    leader: true,
+                    team: true,
+                    event: true
+                  },
+                  orderBy: { createdAt: 'desc' }
+                });
+
+                let filtered = plans;
+                const filterTerm = (toolCallArgs.filter || '').toLowerCase().trim();
+                if (filterTerm) {
+                  filtered = plans.filter(p => {
+                    const whatMatch = p.what?.toLowerCase().includes(filterTerm);
+                    const whyMatch = p.why?.toLowerCase().includes(filterTerm);
+                    const whereMatch = p.where?.toLowerCase().includes(filterTerm);
+                    const howMatch = p.how?.toLowerCase().includes(filterTerm);
+                    const codeMatch = p.code?.toLowerCase().includes(filterTerm);
+                    const categoryMatch = p.category?.toLowerCase().includes(filterTerm);
+                    const whoMatch = p.who?.name?.toLowerCase().includes(filterTerm);
+                    const leaderMatch = p.leader?.name?.toLowerCase().includes(filterTerm);
+                    const teamMatch = p.team?.name?.toLowerCase().includes(filterTerm);
+                    const eventMatch = p.event?.title?.toLowerCase().includes(filterTerm);
+                    
+                    let dateMatch = false;
+                    if (p.when) {
+                      try {
+                        const d = new Date(p.when);
+                        const monthNames = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+                        const monthName = monthNames[d.getMonth()];
+                        const monthNum = String(d.getMonth() + 1);
+                        dateMatch = monthName.includes(filterTerm) || monthNum === filterTerm || d.getFullYear().toString() === filterTerm;
+                      } catch(e){}
+                    }
+                    return whatMatch || whyMatch || whereMatch || howMatch || codeMatch || categoryMatch || whoMatch || leaderMatch || teamMatch || eventMatch || dateMatch;
+                  });
+                }
+
+                const total = filtered.length;
+                if (total === 0) {
+                  controller.enqueue(encoder.encode(`\n\n⚠️ **Nenhum Plano de Ação Encontrado**\n\nNão consegui localizar nenhum plano de ação registrado que coincida com o termo de busca "${toolCallArgs.filter || ''}". Certifique-se de que os dados foram digitados corretamente ou se o evento/área possui planos vinculados.`));
+                } else {
+                  // Leaders / creators ("Quem mais abriu")
+                  const leaderCounts: { [key: string]: number } = {};
+                  // Executers ("Quem mais fechou")
+                  const executorClosedCounts: { [key: string]: number } = {};
+                  // Users in filtered set
+                  const associatedUsers = new Set<string>();
+
+                  let completedCount = 0;
+                  let openCount = 0;
+                  let inProgressCount = 0;
+                  let lateCount = 0;
+
+                  filtered.forEach(p => {
+                    if (p.leader?.name) {
+                      leaderCounts[p.leader.name] = (leaderCounts[p.leader.name] || 0) + 1;
+                      associatedUsers.add(p.leaderId);
+                    }
+                    if (p.whoId) {
+                      associatedUsers.add(p.whoId);
+                    }
+                    if (p.status === 'CONCLUIDA') {
+                      completedCount++;
+                      if (p.who?.name) {
+                        executorClosedCounts[p.who.name] = (executorClosedCounts[p.who.name] || 0) + 1;
+                      }
+                    } else if (p.status === 'EM_ANDAMENTO') {
+                      inProgressCount++;
+                    } else if (p.status === 'ATRASADA') {
+                      lateCount++;
+                    } else {
+                      openCount++;
+                    }
+                  });
+
+                  // Sort and find top
+                  const topCreator = Object.entries(leaderCounts).sort((a,b) => b[1] - a[1])[0]?.[0] || 'N/A';
+                  const topExecutor = Object.entries(executorClosedCounts).sort((a,b) => b[1] - a[1])[0]?.[0] || 'N/A';
+
+                  // Query associated users to get points
+                  let pointsText = 'Nenhum participante pontuado';
+                  try {
+                    const usersList = await prisma.user.findMany({
+                      where: {
+                        id: { in: Array.from(associatedUsers) }
+                      },
+                      orderBy: { points: 'desc' },
+                      take: 3,
+                      select: { name: true, points: true }
+                    });
+                    if (usersList.length > 0) {
+                      pointsText = usersList.map((u, i) => `${i+1}º **${u.name}** (${u.points} pontos)`).join(', ');
+                    }
+                  } catch (e) {
+                    console.error('Error fetching user points:', e);
+                  }
+
+                  const summaryMarkdown = `\n\n📈 **INDICADORES DETALHADOS - FILTRO: "${toolCallArgs.filter || ''}"** 📈\n\n` + 
+                    `Após fazer o levantamento minucioso no banco de dados, compilei as seguintes informações operacionais:\n\n` +
+                    `*   **📋 Total de Planos Relacionados:** ${total}\n` +
+                    `*   **🔑 Quem mais abriu planos (Líder):** **${topCreator}**\n` +
+                    `*   **🏆 Quem mais fechou planos (Responsável Técnico):** **${topExecutor}**\n` +
+                    `*   **⚡ Maiores pontuações entre os associados:** ${pointsText}\n\n` +
+                    `| Status do Plano | Quantidade |\n| :--- | :---: |\n` +
+                    `| **Concluídos (Fechados)** | ${completedCount} |\n` +
+                    `| **Em Andamento** | ${inProgressCount} |\n` +
+                    `| **Apenas em Aberto** | ${openCount} |\n` +
+                    `| **Atrasados** | ${lateCount} |\n\n` +
+                    `[CHART_DATA: ${JSON.stringify({ 
+                      type: 'pie', 
+                      title: `Aproveitamento - ${toolCallArgs.filter}`, 
+                      data: [
+                        { name: 'Fechadas', value: completedCount },
+                        { name: 'Em Andamento', value: inProgressCount },
+                        { name: 'Em Aberto', value: openCount },
+                        { name: 'Atrasadas', value: lateCount }
+                      ] 
+                    })}]\n\n` +
+                    `Se preferir, as estatísticas já estão compiladas acima! Você também pode fazer o download físico imediato deste relatório.`;
+
+                  controller.enqueue(encoder.encode(summaryMarkdown));
+                }
+              } catch (err: any) {
+                console.error('Error in get_filtered_report_data:', err);
+                controller.enqueue(encoder.encode(`\n\n⚠️ Ocorreu um erro ao calcular o relatório filtrado: ${err.message}`));
+              }
+            }
+
             else if (toolName === 'generate_download_file') {
               const reports = {
                 teams: "Relatório_Desempenho_Equipes",
@@ -653,14 +805,20 @@ Você gostaria que eu gerasse um roteiro rápido de DDS sobre este assunto para 
                 routines: "Controle_Rotinas_Operacionais"
               };
               const fName = reports[toolCallArgs.reportType as keyof typeof reports] || "Relatorio_BOTAÇÃO_AI";
-              const downloadUrl = `/api/chat/download?format=${toolCallArgs.format}&report=${toolCallArgs.reportType}`;
+              const filterQuery = toolCallArgs.filter ? `&filter=${encodeURIComponent(toolCallArgs.filter)}` : '';
+              const downloadUrl = `/api/chat/download?format=${toolCallArgs.format}&report=${toolCallArgs.reportType}${filterQuery}`;
               const ext = toolCallArgs.format === 'excel' ? 'xlsx' : toolCallArgs.format === 'word' ? 'docx' : 'pdf';
 
               let formatEmoji = '📊';
               if (toolCallArgs.format === 'word') formatEmoji = '📝';
               if (toolCallArgs.format === 'pdf') formatEmoji = '📕';
 
-              controller.enqueue(encoder.encode(`\n\n${formatEmoji} **SEU RELATÓRIO ESTÁ PRONTO PARA DOWNLOAD!** ${formatEmoji}\n\nCompilei todas as tabelas de auditoria do sistema em tempo real:\n\n*   **Relatório:** ${fName.replace(/_/g, ' ')}\n*   **Formato Geregistrado:** ${toolCallArgs.format.toUpperCase()} (.${ext})\n*   **Data de Registro:** ${new Date().toLocaleDateString('pt-BR')}\n\n📥 **[CLIQUE AQUI PARA FAZER O DOWNLOAD IMEDIATO DO ARQUIVO ${toolCallArgs.format.toUpperCase()}](${downloadUrl})**\n\n*Dica: Você pode abrir este arquivo diretamente em ferramentas de planilha como MS Excel, Google Sheets, LibreOffice ou leitores de PDF padrão!* ⚡`));
+              let filterInfo = '';
+              if (toolCallArgs.filter) {
+                filterInfo = `\n*   **Filtro Aplicado:** "${toolCallArgs.filter}"`;
+              }
+
+              controller.enqueue(encoder.encode(`\n\n${formatEmoji} **SEU RELATÓRIO ESTÁ PRONTO PARA DOWNLOAD!** ${formatEmoji}\n\nCompilei todas as tabelas de auditoria do sistema em tempo real:${filterInfo}\n\n*   **Relatório:** ${fName.replace(/_/g, ' ')}\n*   **Formato Geregistrado:** ${toolCallArgs.format.toUpperCase()} (.${ext})\n*   **Data de Registro:** ${new Date().toLocaleDateString('pt-BR')}\n\n📥 **[CLIQUE AQUI PARA FAZER O DOWNLOAD IMEDIATO DO ARQUIVO ${toolCallArgs.format.toUpperCase()}](${downloadUrl})**\n\n*Dica: Você pode abrir este arquivo diretamente em ferramentas de planilha como MS Excel, Google Sheets, LibreOffice ou leitores de PDF padrão!* ⚡`));
             }
 
             else if (toolName === 'send_report_email') {
