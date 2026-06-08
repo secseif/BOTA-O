@@ -16,6 +16,7 @@ import { toast } from 'sonner'
 export default function DashboardPage() {
   const { getCacheValue, setCacheValue } = useClientCache()
 
+  
   const cachedStats = getCacheValue<any>('dashboard_stats')
   const cachedTeamStats = getCacheValue<any[]>('dashboard_team_stats')
   const cachedActions = getCacheValue<any[]>('dashboard_actions')
