@@ -536,8 +536,8 @@ async function executeTool(
       try {
         // @ts-expect-error — event pode não existir dependendo do schema
         const event = await prisma.event.findFirst({
-          where: { name: { contains: args.eventName, mode: 'insensitive' } },
-          select: { id: true, name: true },
+          where: { title: { contains: args.eventName, mode: 'insensitive' } },
+select: { id: true, title: true },
         });
         if (event) {
           whereClause.eventId = event.id;
