@@ -5,6 +5,7 @@ import { cookies } from 'next/headers';
 import OpenAI from 'openai';
 import { supabase } from '@/lib/supabase';
 import { triggerPusherUpdate } from '@/lib/pusher-server';
+import { upsertTeamMember } from '@/app/actions/users';
 
 // ─── TIPOS ────────────────────────────────────────────────────────────────────
 
@@ -67,6 +68,14 @@ interface ToolCallArgs {
   email?: string;
   // generate_safety_image
   prompt?: string;
+  // register_new_member
+  name?: string;
+  role?: string;
+  whatsapp?: string;
+  badgeNumber?: string;
+  isManagement?: boolean;
+  admissionDate?: string;
+  birthDate?: string;
 }
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
@@ -306,6 +315,29 @@ const TOOLS: OpenAI.Chat.ChatCompletionTool[] = [
           prompt: { type: 'string' },
         },
         required: ['prompt'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'register_new_member',
+      description: 'Cadastra um novo colaborador/membro de equipe no sistema de forma oficial.',
+      parameters: {
+        type: 'object',
+        properties: {
+          name:         { type: 'string', description: 'Nome completo do novo colaborador.' },
+          role:         { type: 'string', description: 'Cargo ou função (Ex: Gerente, Supervisor, Analista, Operador I, Operador II, Operador III, Técnico Químico, Laboratorista I, Auxiliar de Operação).' },
+          setor:        { type: 'string', description: 'Setor de trabalho ("produção" ou "laboratório").' },
+          shift:        { type: 'string', description: 'Turno de trabalho (A, B, C, D ou ADM).' },
+          email:        { type: 'string', description: 'Endereço de e-mail (opcional).' },
+          whatsapp:     { type: 'string', description: 'Número do WhatsApp para contato (opcional).' },
+          badgeNumber:  { type: 'string', description: 'Número do crachá para login/identificação (opcional).' },
+          isManagement: { type: 'boolean', description: 'Define se é um cargo de gestão (opcional).' },
+          admissionDate:{ type: 'string', description: 'Data de admissão no formato ISO YYYY-MM-DD (opcional).' },
+          birthDate:    { type: 'string', description: 'Data de nascimento no formato ISO YYYY-MM-DD (opcional).' },
+        },
+        required: ['name', 'role'],
       },
     },
   },
@@ -649,7 +681,7 @@ select: { id: true, title: true },
       dueDate:     p.when ? new Date(p.when).toLocaleDateString('pt-BR') : 'N/A',
       status:      p.status ?? 'ABERTA',
     }));
-const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://bota-o-two.vercel.app';
+
     return JSON.stringify({
       success: true,
       reportTitle: args.reportTitle,
@@ -657,9 +689,8 @@ const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://bota-o-two.vercel.ap
       stats: { countAberta, countAndamento, countConcluida, countAtrasada, taxaConclusao },
       rankings: { topAbridores, topFechadores, topPontuadores },
       plansPreview,
-     
-downloadExcelUrl: `${baseUrl}/api/chat/download?${filterParams.toString()}`,
-downloadPdfUrl:   `${baseUrl}/api/chat/download?${filterParams.toString().replace('format=excel', 'format=pdf')}`,
+      downloadExcelUrl: `/api/chat/download?${filterParams.toString()}`,
+      downloadPdfUrl:   `/api/chat/download?${filterParams.toString().replace('format=excel', 'format=pdf')}`,
       chartData: {
         type: 'pie',
         title: `Status dos Planos — ${args.reportTitle}`,
@@ -725,6 +756,46 @@ downloadPdfUrl:   `${baseUrl}/api/chat/download?${filterParams.toString().replac
       prompt: args.prompt,
       fallback: true,
     });
+  }
+
+  // ── register_new_member ────────────────────────────────────────────────────
+  if (toolName === 'register_new_member') {
+    if (!args.name) {
+      return JSON.stringify({ success: false, error: 'O nome do colaborador é obrigatório.' });
+    }
+    if (!args.role) {
+      return JSON.stringify({ success: false, error: 'O cargo/função do colaborador é obrigatório.' });
+    }
+
+    try {
+      const response = await upsertTeamMember({
+        name: args.name,
+        role: args.role,
+        setor: args.setor ?? 'produção',
+        shift: args.shift ?? 'A',
+        email: args.email ?? null,
+        whatsapp: args.whatsapp ?? null,
+        badgeNumber: args.badgeNumber ?? null,
+        isManagement: args.isManagement ?? false,
+        admissionDate: args.admissionDate ?? null,
+        birthDate: args.birthDate ?? null,
+      });
+
+      return JSON.stringify({
+        success: true,
+        member: {
+          id: response.id,
+          name: response.name,
+          role: response.role,
+          setor: response.setor,
+          shift: response.shift,
+          email: response.email,
+        }
+      });
+    } catch (err: any) {
+      console.error('[register_new_member] Erro ao cadastrar:', err);
+      return JSON.stringify({ success: false, error: err.message || 'Erro desconhecido ao cadastrar membro.' });
+    }
   }
 
   return JSON.stringify({ success: false, error: `Tool desconhecida: ${toolName}` });
@@ -800,20 +871,15 @@ Suas diretrizes específicas de comportamento:
 1. Sempre ajude o usuário a estruturar ideias na metodologia 5W2H (O que, Por que, Onde, Quem, Quando, Como, Quanto).
 2. Se o usuário fornecer FOTOS/IMAGENS, quer dizer que ele tirou fotos de anotações ou cenários industriais. Analise atentamente a imagem enviada, extraia as informações e sugira a criação de um plano 5W2H estruturado. Peça confirmação antes de criar oficialmente.
 3. Se o usuário pedir para gerar ou sugerir um plano de ação, ofereça um rascunho completo e polido.
-4. Você pode alterar o turno de colaboradores (change_user_shift), criar novas equipes (create_team), e atribuir planos de ação a equipes (assign_action_plan_to_team).
+4. Você pode alterar o turno de colaboradores (change_user_shift), criar novas equipes (create_team), atribuir planos de ação a equipes (assign_action_plan_to_team) e cadastrar/registrar novos colaboradores no sistema (register_new_member).
 5. Se o usuário pedir gráficos ou análises das equipes, use a ferramenta 'get_team_report'. Retorne a resposta com o bloco '[CHART_DATA: <json>]' para que a tela renderize um gráfico interativo.
 6. Se o usuário pedir arquivos para baixar (Excel/XLSX, PDF, Word) DE FORMA GENÉRICA (sem filtros), use a ferramenta 'generate_download_file'.
 7. ⭐ Se o usuário pedir relatórios FILTRADOS (por evento/nome específico, por mês, por área, por status, por responsável, etc.), use OBRIGATORIAMENTE a ferramenta 'generate_filtered_report'. Nunca responda um relatório filtrado com dados genéricos.
-8. Quando receber o resultado da tool, use EXATAMENTE as URLs retornadas nos campos
-     'downloadExcelUrl' e 'downloadPdfUrl'. NUNCA invente ou modifique essas URLs.
-     Exiba os links assim:
-     [📥 Baixar Excel](URL_EXATA_DO_CAMPO_downloadExcelUrl)
-     [📄 Baixar PDF](URL_EXATA_DO_CAMPO_downloadPdfUrl)
-9. Se o usuário pedir para gerar uma imagem/pôster de segurança industrial, use a ferramenta 'generate_safety_image'. Quando receber os dados da tool, exiba a imagem como: ![Pôster de Segurança](<imageBase64 do resultado>)
-10. Ao invés de mandar tudo pronto de uma vez, pergunte caso não tenha certeza de algum campo. Caso o usuário expresse aval positivo direto ('sim', 'pode criar', 'pode salvar', etc.), chame imediatamente a respectiva ferramenta!
-11. Use emoji para tornar a interação mais suavizada.
-12. A DATA DE HOJE É: ${formattedWeekDay}, ${formattedDateString} (${formattedToday}). Calcule datas relativas com precisão matemática.
-13. Quando o usuário for contribuir para um evento estratégico, pergunte obrigatoriamente: "Quem será o executor responsável?" e "Quem mais participará dessa atividade?".
+8. Se o usuário pedir para gerar uma imagem/pôster de segurança industrial, use a ferramenta 'generate_safety_image'. Quando receber os dados da tool, exiba a imagem como: ![Pôster de Segurança](<imageBase64 do resultado>)
+9. Ao invés de mandar tudo pronto de uma vez, pergunte caso não tenha certeza de algum campo. Caso o usuário expresse aval positivo direto ('sim', 'pode criar', 'pode salvar', etc.), chame imediatamente a respectiva ferramenta!
+10. Use emoji para tornar a interação mais suavizada.
+11. A DATA DE HOJE É: ${formattedWeekDay}, ${formattedDateString} (${formattedToday}). Calcule datas relativas com precisão matemática.
+12. Quando o usuário for contribuir para um evento estratégico, pergunte obrigatoriamente: "Quem será o executor responsável?" e "Quem mais participará dessa atividade?".
 
 Informações reais de contexto do sistema para responder essa consulta:${contextPrompt}
 
