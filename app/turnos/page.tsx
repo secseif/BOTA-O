@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { MainLayout } from '@/components/MainLayout';
+import { usePusher } from '@/hooks/usePusher';
 import { TeamMember } from '@/lib/data';
 import { getAllTeamMembers, upsertTeamMember } from '@/app/actions/users';
 import { motion, AnimatePresence } from 'motion/react';
@@ -189,6 +190,15 @@ export default function TurnosPage() {
     init();
     return () => { mounted = false; };
   }, []);
+
+  const refreshTeamData = useCallback(async () => {
+    const members = await getAllTeamMembers();
+    setTeam(members as any);
+  }, []);
+
+  usePusher('main-updates', 'user-updated', () => {
+    void refreshTeamData();
+  });
 
   // Função getShiftHierarchy CORRIGIDA
   const getShiftHierarchy = useCallback((shift: string | null, sectorFilter: string) => {
