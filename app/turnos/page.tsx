@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { MainLayout } from '@/components/MainLayout';
 import { usePusher } from '@/hooks/usePusher';
+import { useClientCache } from '@/lib/client-cache';
 import { TeamMember } from '@/lib/data';
 import { getAllTeamMembers, upsertTeamMember } from '@/app/actions/users';
 import { motion, AnimatePresence } from 'motion/react';
@@ -172,32 +173,35 @@ const parseAdmissionDate = (dateStr: any) => {
 };
 
 export default function TurnosPage() {
-  const [team, setTeam] = useState<TeamMember[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { getCacheValue, setCacheValue } = useClientCache();
+
+  const cachedTurnos = getCacheValue<TeamMember[]>('turnos_data');
+
+  const [team, setTeam] = useState<TeamMember[]>(cachedTurnos || []);
+  const [loading, setLoading] = useState(!cachedTurnos);
   const [expandedShift, setExpandedShift] = useState<string | null>(null);
   const [isAddingMember, setIsAddingMember] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
-  useEffect(() => {
-    let mounted = true;
-    const init = async () => {
+  const refreshTeamData = useCallback(async (showLoading = false) => {
+    if (showLoading) setLoading(true);
+    try {
       const members = await getAllTeamMembers();
-      if (mounted) {
-        setTeam(members as any);
-        setLoading(false);
-      }
-    };
-    init();
-    return () => { mounted = false; };
-  }, []);
+      setTeam(members as any);
+      setCacheValue('turnos_data', members);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  }, [setCacheValue]);
 
-  const refreshTeamData = useCallback(async () => {
-    const members = await getAllTeamMembers();
-    setTeam(members as any);
-  }, []);
+  useEffect(() => {
+    void refreshTeamData(!cachedTurnos);
+  }, [refreshTeamData, cachedTurnos]);
 
   usePusher('main-updates', 'user-updated', () => {
-    void refreshTeamData();
+    void refreshTeamData(false);
   });
 
   // Função getShiftHierarchy CORRIGIDA
