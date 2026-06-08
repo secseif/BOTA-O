@@ -17,21 +17,27 @@ import {
   User as UserIcon,
   ListTodo
 } from 'lucide-react';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Modal } from '@/components/Modal';
 import { usePusher } from '@/hooks/usePusher';
 import { getRoutines, upsertRoutine, deleteRoutine } from '@/app/actions/routines';
 import { getAllTeamMembers } from '@/app/actions/users';
 import { useOfflineSync } from '@/hooks/useOfflineSync';
+import { useClientCache } from '@/lib/client-cache';
 import { Frequency } from '@prisma/client';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { motion } from 'motion/react';
 
 export default function RoutinesPage() {
-  const [routines, setRoutines] = useState<any[]>([]);
-  const [teamMembers, setTeamMembers] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { getCacheValue, setCacheValue } = useClientCache();
+
+  const cachedRoutines = getCacheValue<any[]>('rotinas_data');
+  const cachedMembers = getCacheValue<any[]>('rotinas_members');
+
+  const [routines, setRoutines] = useState<any[]>(cachedRoutines || []);
+  const [teamMembers, setTeamMembers] = useState<any[]>(cachedMembers || []);
+  const [loading, setLoading] = useState(!cachedRoutines);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isChecklistOpen, setIsChecklistOpen] = useState(false);
   const [selectedRoutine, setSelectedRoutine] = useState<any>(null);
@@ -60,8 +66,11 @@ export default function RoutinesPage() {
     }
   }, [searchQuery, isUrlLoaded]);
 
-  const loadData = async () => {
-    setLoading(true);
+  const loadData = useCallback(async (showLoading = true) => {
+    const hasCache = getCacheValue('rotinas_data');
+    if (showLoading && !hasCache) {
+      setLoading(true);
+    }
     try {
       const [routinesData, membersData] = await Promise.all([
         getRoutines(),
@@ -69,17 +78,19 @@ export default function RoutinesPage() {
       ]);
       setRoutines(routinesData);
       setTeamMembers(membersData);
+      setCacheValue('rotinas_data', routinesData);
+      setCacheValue('rotinas_members', membersData);
     } catch (error) {
       console.error('Error loading data:', error);
       toast.error('Erro ao carregar dados');
     } finally {
       setLoading(false);
     }
-  };
+  }, [getCacheValue, setCacheValue]);
 
   const { isOnline, pendingCount, addToQueue, processQueue } = useOfflineSync(() => {
     toast.success('Dados sincronizados com sucesso!');
-    void loadData();
+    void loadData(false);
   });
 
   useEffect(() => {
@@ -106,11 +117,11 @@ export default function RoutinesPage() {
 
   useEffect(() => {
     void loadData();
-  }, []);
+  }, [loadData]);
 
-  usePusher('main-updates', 'new-routine', () => void loadData())
-  usePusher('main-updates', 'routine-updated', () => void loadData())
-  usePusher('main-updates', 'routine-deleted', () => void loadData())
+  usePusher('main-updates', 'new-routine', () => void loadData(false))
+  usePusher('main-updates', 'routine-updated', () => void loadData(false))
+  usePusher('main-updates', 'routine-deleted', () => void loadData(false))
 
   const handleOpenModal = (routine?: any) => {
     if (routine) {
