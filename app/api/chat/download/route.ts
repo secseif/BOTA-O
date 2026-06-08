@@ -6,6 +6,7 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const format = searchParams.get('format') || 'excel';
     const reportType = searchParams.get('report') || 'actions';
+    const filter = searchParams.get('filter') || '';
 
     // Query data
     if (reportType === 'actions') {
@@ -13,34 +14,68 @@ export async function GET(req: Request) {
         include: {
           who: true,
           leader: true,
-          team: true
+          team: true,
+          event: true
         },
         orderBy: { createdAt: 'desc' }
       });
 
+      let filteredPlans = plans;
+      if (filter) {
+        const normalizedFilter = filter.toLowerCase().trim();
+        filteredPlans = plans.filter(p => {
+          const whatMatch = p.what?.toLowerCase().includes(normalizedFilter);
+          const whyMatch = p.why?.toLowerCase().includes(normalizedFilter);
+          const whereMatch = p.where?.toLowerCase().includes(normalizedFilter);
+          const howMatch = p.how?.toLowerCase().includes(normalizedFilter);
+          const codeMatch = p.code?.toLowerCase().includes(normalizedFilter);
+          const categoryMatch = p.category?.toLowerCase().includes(normalizedFilter);
+          
+          const whoMatch = p.who?.name?.toLowerCase().includes(normalizedFilter);
+          const leaderMatch = p.leader?.name?.toLowerCase().includes(normalizedFilter);
+          const teamMatch = p.team?.name?.toLowerCase().includes(normalizedFilter);
+          const eventMatch = p.event?.title?.toLowerCase().includes(normalizedFilter);
+
+          let dateMatch = false;
+          if (p.when) {
+            try {
+              const d = new Date(p.when);
+              const monthNames = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+              const monthName = monthNames[d.getMonth()];
+              const monthNum = String(d.getMonth() + 1);
+              dateMatch = monthName.includes(normalizedFilter) || monthNum === normalizedFilter || d.getFullYear().toString() === normalizedFilter;
+            } catch(e){}
+          }
+
+          return whatMatch || whyMatch || whereMatch || howMatch || codeMatch || categoryMatch || whoMatch || leaderMatch || teamMatch || eventMatch || dateMatch;
+        });
+      }
+
       if (format === 'excel') {
         let csv = '\uFEFF'; // Excel UTF-8 BOM
         csv += 'Código;O que;Por que;Onde;Quando;Como;Prioridade;Status;Responsável;Equipe;Orçamento\n';
-        plans.forEach(p => {
+        filteredPlans.forEach(p => {
           csv += `"${p.code || 'N/A'}";"${p.what?.replace(/"/g, '""') || ''}";"${p.why?.replace(/"/g, '""') || ''}";"${p.where?.replace(/"/g, '""') || ''}";"${p.when ? new Date(p.when).toLocaleDateString('pt-BR') : ''}";"${p.how?.replace(/"/g, '""') || ''}";"${p.priority || 'media'}";"${p.status || 'ABERTA'}";"${p.who?.name || 'N/A'}";"${p.team?.name || 'N/A'}";"${p.budget || 'R$ 0,00'}"\n`;
         });
 
+        const filename = filter ? `Planos_Acao_Filtrado_${filter.replace(/\s+/g, '_')}.csv` : 'Planilha_Planos_Acao_5W2H.csv';
         return new Response(csv, {
           headers: {
             'Content-Type': 'text/csv; charset=utf-8',
-            'Content-Disposition': 'attachment; filename="Planilha_Planos_Acao_5W2H.csv"'
+            'Content-Disposition': `attachment; filename="${filename}"`
           }
         });
       }
 
       if (format === 'word' || format === 'pdf') {
+        const reportTitle = filter ? `RELATÓRIO DE PLANOS DE AÇÃO - FILTRADO POR "${filter.toUpperCase()}"` : `RELATÓRIO DE PLANOS DE AÇÃO 5W2H`;
         // Simple and beautiful styled HTML
         let html = `
           <!DOCTYPE html>
           <html>
           <head>
             <meta charset="utf-8">
-            <title>Relatório de Planos de Ação 5W2H</title>
+            <title>${reportTitle}</title>
             <style>
               body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f8fafc; color: #1e293b; padding: 40px; }
               .header { border-bottom: 3px solid #3b82f6; padding-bottom: 20px; margin-bottom: 30px; }
@@ -61,7 +96,7 @@ export async function GET(req: Request) {
           <body>
             <button class="btn-print" onclick="window.print()">Imprimir / Salvar PDF</button>
             <div class="header">
-              <h1>RELATÓRIO DE PLANOS DE AÇÃO 5W2H</h1>
+              <h1>${reportTitle}</h1>
               <div class="meta">Exportado em ${new Date().toLocaleDateString('pt-BR')} ${new Date().toLocaleTimeString('pt-BR')} • BOTAÇÃO AI</div>
             </div>
             <table>
@@ -78,7 +113,7 @@ export async function GET(req: Request) {
               <tbody>
         `;
 
-        plans.forEach(p => {
+        filteredPlans.forEach(p => {
           const statusClass = p.status === 'CONCLUIDA' ? 'badge-done' : p.status === 'ATRASADA' ? 'badge-late' : 'badge-open';
           html += `
             <tr>
@@ -99,7 +134,7 @@ export async function GET(req: Request) {
           </html>
         `;
 
-        const filename = reportType === 'actions' ? 'Planos_Acao_5W2H.html' : 'Relatorio.html';
+        const filename = filter ? `Planos_Acao_Filtrado_${filter.replace(/\s+/g, '_')}.html` : 'Planos_Acao_5W2H.html';
         return new Response(html, {
           headers: {
             'Content-Type': format === 'word' ? 'application/msword; charset=utf-8' : 'text/html; charset=utf-8',
