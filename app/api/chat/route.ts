@@ -649,7 +649,7 @@ select: { id: true, title: true },
       dueDate:     p.when ? new Date(p.when).toLocaleDateString('pt-BR') : 'N/A',
       status:      p.status ?? 'ABERTA',
     }));
-
+const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://bota-o-two.vercel.app';
     return JSON.stringify({
       success: true,
       reportTitle: args.reportTitle,
@@ -657,7 +657,7 @@ select: { id: true, title: true },
       stats: { countAberta, countAndamento, countConcluida, countAtrasada, taxaConclusao },
       rankings: { topAbridores, topFechadores, topPontuadores },
       plansPreview,
-     const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://bota-o-two.vercel.app';
+     
 downloadExcelUrl: `${baseUrl}/api/chat/download?${filterParams.toString()}`,
 downloadPdfUrl:   `${baseUrl}/api/chat/download?${filterParams.toString().replace('format=excel', 'format=pdf')}`,
       chartData: {
