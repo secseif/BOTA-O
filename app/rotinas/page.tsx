@@ -110,6 +110,7 @@ export default function RoutinesPage() {
 
   usePusher('main-updates', 'new-routine', () => void loadData())
   usePusher('main-updates', 'routine-updated', () => void loadData())
+  usePusher('main-updates', 'routine-deleted', () => void loadData())
 
   const handleOpenModal = (routine?: any) => {
     if (routine) {
