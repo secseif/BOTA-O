@@ -657,8 +657,9 @@ select: { id: true, title: true },
       stats: { countAberta, countAndamento, countConcluida, countAtrasada, taxaConclusao },
       rankings: { topAbridores, topFechadores, topPontuadores },
       plansPreview,
-      downloadExcelUrl: `/api/chat/download?${filterParams.toString()}`,
-      downloadPdfUrl:   `/api/chat/download?${filterParams.toString().replace('format=excel', 'format=pdf')}`,
+     const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://bota-o-two.vercel.app';
+downloadExcelUrl: `${baseUrl}/api/chat/download?${filterParams.toString()}`,
+downloadPdfUrl:   `${baseUrl}/api/chat/download?${filterParams.toString().replace('format=excel', 'format=pdf')}`,
       chartData: {
         type: 'pie',
         title: `Status dos Planos — ${args.reportTitle}`,
