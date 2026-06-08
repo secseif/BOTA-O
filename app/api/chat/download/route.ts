@@ -141,8 +141,9 @@ export async function GET(req: Request) {
         const slug = (reportTitle || filterGeneric || 'Planos').replace(/\s+/g, '_');
         return new Response(csv, {
           headers: {
-            'Content-Type': 'text/csv; charset=utf-8',
-            'Content-Disposition': `attachment; filename="Planos_Acao_${slug}.csv"`,
+           // Para PDF (HTML para imprimir)
+'Content-Type': 'text/html; charset=utf-8',
+'Content-Disposition': `attachment; filename="${filename}"`,  // ← 'attachment' força o download
           },
         });
       }
