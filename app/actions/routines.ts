@@ -193,6 +193,7 @@ export async function deleteRoutine(id: string) {
       })
     })
     
+    await triggerPusherUpdate('main-updates', 'routine-deleted', { id })
     revalidatePath('/rotinas')
     return { success: true }
   } catch (error: any) {
