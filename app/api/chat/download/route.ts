@@ -138,14 +138,15 @@ export async function GET(req: Request) {
             `${escape(p.who?.name)};${escape(p.team?.name)};"${p.budget ?? 'R$ 0,00'}"\n`;
         });
 
-        const slug = (reportTitle || filterGeneric || 'Planos').replace(/\s+/g, '_');
-        return new Response(csv, {
-          headers: {
-           // Para PDF (HTML para imprimir)
-'Content-Type': 'text/html; charset=utf-8',
-'Content-Disposition': `attachment; filename="${filename}"`,  // ← 'attachment' força o download
-          },
-        });
+const slug = (reportTitle || filterGeneric || 'Planos').replace(/\s+/g, '_');
+const filename = `Planos_Acao_${slug}.csv`;
+
+return new Response(csv, {
+  headers: {
+    'Content-Type': 'text/csv; charset=utf-8',
+    'Content-Disposition': `attachment; filename="${filename}"`,
+  },
+});
       }
 
       // ── Word / PDF (HTML estilizado) ───────────────────────────────────────
