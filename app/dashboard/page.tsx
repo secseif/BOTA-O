@@ -14,7 +14,7 @@ import { toast } from 'sonner'
 
 export default function DashboardPage() {
   const [stats, setStats] = useState<any>(null)
-  const [setTeamStats] = useState<any[]>([])
+  const [teamStats, setTeamStats] = useState<any[]>([])
   const [dashboardActions, setDashboardActions] = useState<any[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isRefreshing, setIsRefreshing] = useState(false)
