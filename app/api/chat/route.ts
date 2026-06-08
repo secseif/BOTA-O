@@ -1,4 +1,3 @@
-// app/api/chat/route.ts
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
@@ -7,19 +6,11 @@ import OpenAI from 'openai';
 import { supabase } from '@/lib/supabase';
 import { triggerPusherUpdate } from '@/lib/pusher-server';
 
-// ============================================================
-// CONSTANTES
-// ============================================================
-
 const DEFAULT_ORG_ID = 'cmnenuh3z0000s6at7vf62i7b';
 
 function resolveOrg(orgId?: string | null): string {
   return (orgId && orgId.length > 5) ? orgId : DEFAULT_ORG_ID;
 }
-
-// ============================================================
-// FUNÇÕES DE USUÁRIO
-// ============================================================
 
 async function getLoggedBadgeUser() {
   try {
@@ -51,7 +42,7 @@ async function getCurrentUser() {
       return { 
         id: session.user.id, 
         name: session.user.name, 
-        organizationId: session.user.organizationId,
+        organizationId: (session.user as any).organizationId,
         role: (session.user as any).role,
         shift: (session.user as any).shift
       };
@@ -73,10 +64,6 @@ async function getCurrentUser() {
   return null;
 }
 
-// ============================================================
-// FUNÇÃO DE RELATÓRIO FILTRADO (SIMPLIFICADA E ROBUSTA)
-// ============================================================
-
 async function generateFilteredReport(filters: {
   eventName?: string;
   month?: string;
@@ -85,7 +72,6 @@ async function generateFilteredReport(filters: {
   
   console.log('📊 Gerando relatório com filtros:', JSON.stringify(filters, null, 2));
   
-  // Buscar todos os planos (vamos filtrar em memória para evitar SQL complexo)
   const allPlans = await prisma.actionPlan.findMany({
     where: { organizationId },
     include: {
@@ -99,30 +85,26 @@ async function generateFilteredReport(filters: {
   
   console.log(`📊 Total de planos na base: ${allPlans.length}`);
   
-  // Aplicar filtros em memória
   let filteredPlans = [...allPlans];
   
-  // Filtro por evento
   if (filters.eventName) {
     const searchEvent = filters.eventName.toLowerCase();
     filteredPlans = filteredPlans.filter(p => 
       p.event?.name?.toLowerCase().includes(searchEvent) ||
       p.event?.title?.toLowerCase().includes(searchEvent)
     );
-    console.log(`📊 Após filtro de evento "${filters.eventName}": ${filteredPlans.length} planos`);
+    console.log(`📊 Após filtro de evento: ${filteredPlans.length} planos`);
   }
   
-  // Filtro por mês
   if (filters.month) {
     const [year, month] = filters.month.split('-').map(Number);
     filteredPlans = filteredPlans.filter(p => {
       if (!p.createdAt) return false;
       return p.createdAt.getFullYear() === year && p.createdAt.getMonth() + 1 === month;
     });
-    console.log(`📊 Após filtro de mês "${filters.month}": ${filteredPlans.length} planos`);
+    console.log(`📊 Após filtro de mês: ${filteredPlans.length} planos`);
   }
   
-  // Filtro por área
   if (filters.area) {
     const searchArea = filters.area.toLowerCase();
     filteredPlans = filteredPlans.filter(p =>
@@ -130,10 +112,9 @@ async function generateFilteredReport(filters: {
       p.where?.toLowerCase().includes(searchArea) ||
       p.what?.toLowerCase().includes(searchArea)
     );
-    console.log(`📊 Após filtro de área "${filters.area}": ${filteredPlans.length} planos`);
+    console.log(`📊 Após filtro de área: ${filteredPlans.length} planos`);
   }
   
-  // Estatísticas
   const stats = {
     total: filteredPlans.length,
     abertas: filteredPlans.filter(p => p.status === 'ABERTA').length,
@@ -141,7 +122,6 @@ async function generateFilteredReport(filters: {
     concluidas: filteredPlans.filter(p => p.status === 'CONCLUIDA').length,
   };
   
-  // Ranking de quem mais abriu
   const openedBy: Record<string, { name: string; count: number }> = {};
   filteredPlans.forEach(p => {
     if (p.leader) {
@@ -150,7 +130,6 @@ async function generateFilteredReport(filters: {
     }
   });
   
-  // Ranking de quem mais fechou
   const closedBy: Record<string, { name: string; count: number }> = {};
   filteredPlans.forEach(p => {
     if (p.status === 'CONCLUIDA' && p.who) {
@@ -162,14 +141,12 @@ async function generateFilteredReport(filters: {
   const topOpeners = Object.values(openedBy).sort((a, b) => b.count - a.count).slice(0, 5);
   const topClosers = Object.values(closedBy).sort((a, b) => b.count - a.count).slice(0, 5);
   
-  // Dados para gráfico pizza
   const pieData = [
     { name: 'Concluídas', value: stats.concluidas, color: '#22c55e' },
     { name: 'Em Andamento', value: stats.andamento, color: '#eab308' },
     { name: 'Em Aberto', value: stats.abertas, color: '#ef4444' }
   ].filter(d => d.value > 0);
   
-  // Construir resposta markdown
   const filterDesc = [];
   if (filters.eventName) filterDesc.push(`🎯 Evento: **${filters.eventName}**`);
   if (filters.month) {
@@ -213,7 +190,7 @@ ${topClosers.length > 0 ? topClosers.map((u, i) => `${i+1}. **${u.name}** - ${u.
 
 ---
 
-📎 **Para baixar este relatório em PDF**, diga: *"baixar relatório"* ou clique no botão de download.
+📎 **Para baixar este relatório em PDF**, diga: *"baixar relatório"* ou use o botão de download.
 
 🤖 Gerado pelo BOTAÇÃO AI
 `;
@@ -221,16 +198,11 @@ ${topClosers.length > 0 ? topClosers.map((u, i) => `${i+1}. **${u.name}** - ${u.
   return { markdown, stats, pieData, topOpeners, topClosers, plans: filteredPlans };
 }
 
-// ============================================================
-// HANDLER PRINCIPAL
-// ============================================================
-
 export async function POST(req: Request) {
   const requestId = Math.random().toString(36).substring(7);
   console.log(`🚀 [CHAT:${requestId}] Iniciando...`);
   
   try {
-    // 1. Verificar API Key
     const apiKey = process.env.OPENAI_API_KEY;
     if (!apiKey) {
       console.error(`❌ [CHAT:${requestId}] API Key não configurada`);
@@ -239,7 +211,6 @@ export async function POST(req: Request) {
       }, { status: 500 });
     }
 
-    // 2. Parse do body
     const body = await req.json();
     const { messages, images } = body;
     
@@ -257,11 +228,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Parâmetro "messages" é obrigatório.' }, { status: 400 });
     }
 
-    // 3. Obter usuário
     const user = await getCurrentUser();
     console.log(`👤 [CHAT:${requestId}] Usuário: ${user?.name || 'anônimo'}`);
 
-    // 4. Construir contexto
     let contextPrompt = '';
     if (user) {
       contextPrompt = `\nUsuário atual:
@@ -274,7 +243,6 @@ export async function POST(req: Request) {
       contextPrompt = '\nNenhum usuário logado (acesso anônimo).';
     }
 
-    // 5. Configurar OpenAI
     const openai = new OpenAI({ apiKey });
     
     const currentDate = new Date();
@@ -285,7 +253,6 @@ export async function POST(req: Request) {
       day: 'numeric' 
     });
 
-    // 6. System Instruction
     const systemInstruction = `Você é o "BOTAÇÃO AI", assistente do Sistema de Gestão 5W2H.
 
 **REGRAS IMPORTANTES:**
@@ -300,13 +267,11 @@ export async function POST(req: Request) {
 
 Responda de forma prestativa, profissional e motivadora!`;
 
-    // 7. Construir mensagens (CORRIGIDO para imagens)
     const openaiMessages: OpenAI.Chat.ChatCompletionMessageParam[] = [
       { role: 'system', content: systemInstruction },
       ...messages.map((m: any, idx: number) => {
         const role = m.role === 'assistant' ? 'assistant' : 'user';
         
-        // Extrair texto da mensagem
         let textContent = '';
         if (typeof m === 'string') textContent = m;
         else if (m.text) textContent = m.text;
@@ -320,7 +285,6 @@ Responda de forma prestativa, profissional e motivadora!`;
           }
         }
         
-        // Verificar se esta é a última mensagem do usuário COM imagens
         const isLastUserMessage = idx === messages.length - 1 && role === 'user';
         const hasImages = isLastUserMessage && images && images.length > 0;
         
@@ -331,7 +295,6 @@ Responda de forma prestativa, profissional e motivadora!`;
             { type: 'text', text: textContent || 'Analise as imagens anexadas.' },
             ...images.map((img: any) => {
               let rawData = img.data || '';
-              // Garantir que o data URL está correto
               if (!rawData.startsWith('data:')) {
                 const mimeType = img.mimeType || 'image/jpeg';
                 rawData = `data:${mimeType};base64,${rawData}`;
@@ -349,7 +312,6 @@ Responda de forma prestativa, profissional e motivadora!`;
       })
     ];
 
-    // 8. Tools
     const tools: OpenAI.Chat.ChatCompletionTool[] = [
       {
         type: 'function',
@@ -387,7 +349,6 @@ Responda de forma prestativa, profissional e motivadora!`;
       }
     ];
 
-    // 9. Chamar OpenAI com streaming
     console.log(`🤖 [CHAT:${requestId}] Chamando OpenAI...`);
     
     const responseStream = await openai.chat.completions.create({
@@ -399,7 +360,6 @@ Responda de forma prestativa, profissional e motivadora!`;
       stream: true,
     });
 
-    // 10. Processar stream
     const stream = new ReadableStream({
       async start(controller) {
         const encoder = new TextEncoder();
@@ -424,7 +384,6 @@ Responda de forma prestativa, profissional e motivadora!`;
             }
           }
 
-          // Processar tool call após o stream
           if (hasToolCall && toolArgsRaw) {
             let toolCallArgs = {};
             try {
