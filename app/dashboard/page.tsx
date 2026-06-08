@@ -9,18 +9,24 @@ import { cn } from '@/lib/utils'
 import { LayoutDashboard, CheckCircle2, TrendingUp, Calendar, Clock, Trophy, FileDown } from 'lucide-react'
 import { FormattedDate } from '@/components/FormattedDate'
 import { usePusher } from '@/hooks/usePusher'
+import { useClientCache } from '@/lib/client-cache'
 import Image from 'next/image'
 import { toast } from 'sonner'
 
 export default function DashboardPage() {
-  const [stats, setStats] = useState<any>(null)
-  const [teamStats, setTeamStats] = useState<any[]>([])
-  const [dashboardActions, setDashboardActions] = useState<any[]>([])
-  const [isLoading, setIsLoading] = useState(true)
+  const { getCacheValue, setCacheValue } = useClientCache()
+
+  const cachedStats = getCacheValue<any>('dashboard_stats')
+  const cachedTeamStats = getCacheValue<any[]>('dashboard_team_stats')
+  const cachedActions = getCacheValue<any[]>('dashboard_actions')
+
+  const [stats, setStats] = useState<any>(cachedStats)
+  const [teamStats, setTeamStats] = useState<any[]>(cachedTeamStats || [])
+  const [dashboardActions, setDashboardActions] = useState<any[]>(cachedActions || [])
+  const [isLoading, setIsLoading] = useState(!cachedStats)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [isGeneratingReport, setIsGeneratingReport] = useState(false)
 
-  
   const handleGenerateReport = async () => {
     setIsGeneratingReport(true)
     toast.message('Construindo relatório e enviando e-mails...', {
@@ -52,7 +58,8 @@ export default function DashboardPage() {
   }
 
   const loadData = useCallback(async (showLoading = true) => {
-    if (showLoading) setIsLoading(true)
+    const hasCache = getCacheValue('dashboard_stats')
+    if (showLoading && !hasCache) setIsLoading(true)
     else setIsRefreshing(true)
     
     try {
@@ -63,14 +70,18 @@ export default function DashboardPage() {
       ])
       setStats(dashboardStats)
       setTeamStats(tStats)
-      setDashboardActions(actions)
+      setDashboardActions(actions || [])
+      
+      setCacheValue('dashboard_stats', dashboardStats)
+      setCacheValue('dashboard_team_stats', tStats)
+      setCacheValue('dashboard_actions', actions || [])
     } catch (error) {
       console.error('Error loading dashboard stats:', error)
     } finally {
       setIsLoading(false)
       setIsRefreshing(false)
     }
-  }, [])
+  }, [getCacheValue, setCacheValue])
 
   useEffect(() => {
     loadData()
