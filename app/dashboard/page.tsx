@@ -20,6 +20,7 @@ export default function DashboardPage() {
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [isGeneratingReport, setIsGeneratingReport] = useState(false)
 
+  
   const handleGenerateReport = async () => {
     setIsGeneratingReport(true)
     toast.message('Construindo relatório e enviando e-mails...', {
