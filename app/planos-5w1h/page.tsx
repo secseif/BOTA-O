@@ -33,6 +33,7 @@ import { cn } from '@/lib/utils';
 import { TeamMember, initialTeam } from '@/lib/data';
 import { usePusher } from '@/hooks/usePusher';
 import { useOfflineSync } from '@/hooks/useOfflineSync';
+import { useClientCache } from '@/lib/client-cache';
 import { getActionPlans, createActionPlan, updateActionPlan, deleteActionPlan } from '@/app/actions/plans';
 import { getResponsibles, getAllTeamMembers } from '@/app/actions/users';
 import { getEvents } from '@/app/actions/events';
@@ -40,14 +41,21 @@ import { FormattedDate } from '@/components/FormattedDate';
 import { GoogleGenAI } from '@google/genai';
 
 export default function ActionPlansPage() {
+  const { getCacheValue, setCacheValue } = useClientCache();
+
+  const cachedPlans = getCacheValue<any[]>('5w1h_plans');
+  const cachedTeam = getCacheValue<any[]>('5w1h_team');
+  const cachedResponsibles = getCacheValue<any[]>('5w1h_responsibles');
+  const cachedEvents = getCacheValue<any[]>('5w1h_events');
+
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [plans, setPlans] = useState<any[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [plans, setPlans] = useState<any[]>(cachedPlans || []);
+  const [isLoading, setIsLoading] = useState(!cachedPlans);
   const [isPending, startTransition] = useTransition();
   const [editingPlan, setEditingPlan] = useState<any | null>(null);
-  const [team, setTeam] = useState<any[]>([]);
-  const [responsibles, setResponsibles] = useState<any[]>([]);
-  const [events, setEvents] = useState<any[]>([]);
+  const [team, setTeam] = useState<any[]>(cachedTeam || []);
+  const [responsibles, setResponsibles] = useState<any[]>(cachedResponsibles || []);
+  const [events, setEvents] = useState<any[]>(cachedEvents || []);
   const [selectedParticipants, setSelectedParticipants] = useState<string[]>([]);
   const [attachments, setAttachments] = useState<File[]>([]);
   const [statusMenuOpen, setStatusMenuOpen] = useState<string | null>(null);
@@ -104,7 +112,8 @@ export default function ActionPlansPage() {
   };
 
   const loadData = useCallback(async (silent = false) => {
-    if (!silent) setIsLoading(true);
+    const hasCache = getCacheValue('5w1h_plans');
+    if (!silent && !hasCache) setIsLoading(true);
     try {
       const [plansData, teamData, responsiblesData, eventsData] = await Promise.all([
         getActionPlans(),
@@ -115,13 +124,19 @@ export default function ActionPlansPage() {
       setPlans(plansData);
       setTeam(teamData);
       setResponsibles(responsiblesData);
-      setEvents(Array.isArray(eventsData) ? eventsData : []);
+      const sanitisedEvents = Array.isArray(eventsData) ? eventsData : [];
+      setEvents(sanitisedEvents);
+
+      setCacheValue('5w1h_plans', plansData);
+      setCacheValue('5w1h_team', teamData);
+      setCacheValue('5w1h_responsibles', responsiblesData);
+      setCacheValue('5w1h_events', sanitisedEvents);
     } catch (error) {
       console.error('Error loading data:', error);
     } finally {
-      if (!silent) setIsLoading(false);
+      setIsLoading(false);
     }
-  }, []);
+  }, [getCacheValue, setCacheValue]);
 
   const { isOnline, pendingCount, addToQueue, processQueue } = useOfflineSync(() => {
     loadData(true);
