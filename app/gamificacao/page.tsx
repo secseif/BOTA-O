@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { MainLayout } from '@/components/MainLayout';
 import { usePusher } from '@/hooks/usePusher';
+import { useClientCache } from '@/lib/client-cache';
 import { 
   Trophy, Rocket, CheckCircle2, Users, Medal, 
   ShieldCheck, Star, Lock, Info, BookOpen, Filter, Loader2, Settings2
@@ -18,11 +19,20 @@ import Image from 'next/image';
 import Link from 'next/link';
 
 export default function GamificationPage() {
-  const [data, setData] = useState<any>(null);
-  const [events, setEvents] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { getCacheValue, setCacheValue } = useClientCache();
+
   const [activeSector, setActiveSector] = useState<string>('Todos');
   const [activeEvent, setActiveEvent] = useState<string>('Todos');
+
+  const cacheKeyData = `gamificacao_data_${activeSector}_${activeEvent}`;
+  const cacheKeyEvents = 'gamificacao_events';
+
+  const cachedData = getCacheValue<any>(cacheKeyData);
+  const cachedEvents = getCacheValue<any[]>(cacheKeyEvents);
+
+  const [data, setData] = useState<any>(cachedData);
+  const [events, setEvents] = useState<any[]>(cachedEvents || []);
+  const [loading, setLoading] = useState(!cachedData);
   const [isEventModalOpen, setIsEventModalOpen] = useState(false);
   const [isUrlLoaded, setIsUrlLoaded] = useState(false);
 
@@ -54,7 +64,8 @@ export default function GamificationPage() {
   }, [activeSector, activeEvent, isUrlLoaded]);
 
   const loadLeaderboard = useCallback(async () => {
-    setLoading(true);
+    const hasCache = getCacheValue(cacheKeyData);
+    if (!hasCache) setLoading(true);
     try {
       const [leaderboard, eventsData] = await Promise.all([
         getGamificationLeaderboard(
@@ -65,12 +76,14 @@ export default function GamificationPage() {
       ]);
       setData(leaderboard);
       setEvents(eventsData);
+      setCacheValue(cacheKeyData, leaderboard);
+      setCacheValue(cacheKeyEvents, eventsData);
     } catch (error) {
       console.error('Error loading gamification data:', error);
     } finally {
       setLoading(false);
     }
-  }, [activeSector, activeEvent]);
+  }, [activeSector, activeEvent, getCacheValue, setCacheValue, cacheKeyData, cacheKeyEvents]);
 
   useEffect(() => {
     void loadLeaderboard();
