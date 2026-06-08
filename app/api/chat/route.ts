@@ -593,7 +593,7 @@ async function executeTool(
         who:    { select: { id: true, name: true } },
         leader: { select: { id: true, name: true } },
         team:   { select: { name: true } },
-        event:  { select: { name: true } },
+        event:  { select: { title: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
