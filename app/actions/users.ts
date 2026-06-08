@@ -3,6 +3,7 @@
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import { getLoggedBadgeUser } from './auth'
+import { triggerPusherUpdate } from '@/lib/pusher-server'
 
 async function getCurrentUser() {
   const session = await auth()
@@ -243,14 +244,18 @@ export async function upsertTeamMember(data: any) {
 
   try {
     if (id) {
-      return await prisma.user.update({
+      const result = await prisma.user.update({
         where: { id },
         data: userData
       })
+      await triggerPusherUpdate('main-updates', 'user-updated', { id: result.id, name: result.name, shift: result.shift })
+      return result
     } else {
-      return await prisma.user.create({
+      const result = await prisma.user.create({
         data: userData
       })
+      await triggerPusherUpdate('main-updates', 'user-updated', { id: result.id, name: result.name, shift: result.shift })
+      return result
     }
   } catch (error: any) {
     console.error('CRITICAL ERROR saving member:', error)
@@ -264,9 +269,11 @@ export async function deleteTeamMember(id: string) {
   const userSession = await getCurrentUser()
   if (!userSession) throw new Error('Unauthorized')
 
-  return await prisma.user.delete({
+  const result = await prisma.user.delete({
     where: { id }
   })
+  await triggerPusherUpdate('main-updates', 'user-updated', { id, deleted: true })
+  return result
 }
 
 export async function getAllTeamMembers() {
