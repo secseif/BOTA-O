@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { MainLayout } from '@/components/MainLayout';
+import { usePusher } from '@/hooks/usePusher';
 import { 
   Trophy, Rocket, CheckCircle2, Users, Medal, 
   ShieldCheck, Star, Lock, Info, BookOpen, Filter, Loader2, Settings2
@@ -74,6 +75,16 @@ export default function GamificationPage() {
   useEffect(() => {
     void loadLeaderboard();
   }, [loadLeaderboard]);
+
+  // Listen for real-time updates via Pusher
+  usePusher('main-updates', 'new-action', () => void loadLeaderboard());
+  usePusher('main-updates', 'action-updated', () => void loadLeaderboard());
+  usePusher('main-updates', 'action-deleted', () => void loadLeaderboard());
+  usePusher('main-updates', 'user-updated', () => void loadLeaderboard());
+  usePusher('main-updates', 'event-created', () => void loadLeaderboard());
+  usePusher('main-updates', 'event-updated', () => void loadLeaderboard());
+  usePusher('main-updates', 'event-completed', () => void loadLeaderboard());
+  usePusher('main-updates', 'event-joined', () => void loadLeaderboard());
 
   const filteredEventsForSelect = events.filter(event => {
     if (activeSector === 'Todos') return true;
