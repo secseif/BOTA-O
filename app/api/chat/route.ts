@@ -5,7 +5,6 @@ import { cookies } from 'next/headers';
 import OpenAI from 'openai';
 import { supabase } from '@/lib/supabase';
 import { triggerPusherUpdate } from '@/lib/pusher-server';
-import { upsertTeamMember } from '@/app/actions/users';
 
 // ─── TIPOS ────────────────────────────────────────────────────────────────────
 
@@ -768,33 +767,115 @@ select: { id: true, title: true },
     }
 
     try {
-      const response = await upsertTeamMember({
-        name: args.name,
-        role: args.role,
-        setor: args.setor ?? 'produção',
-        shift: args.shift ?? 'A',
-        email: args.email ?? null,
-        whatsapp: args.whatsapp ?? null,
-        badgeNumber: args.badgeNumber ?? null,
-        isManagement: args.isManagement ?? false,
-        admissionDate: args.admissionDate ?? null,
-        birthDate: args.birthDate ?? null,
+      // 1. Mapear a role
+      const roleMapping: Record<string, string> = {
+        'ADMIN': 'ADMIN',
+        'GERENTE': 'GERENTE',
+        'SUPERVISOR': 'SUPERVISOR',
+        'COORDENADOR': 'COORDENADOR',
+        'COORDENACAO': 'COORDENACAO',
+        'LIDER': 'LIDER',
+        'ANALISTA': 'ANALISTA',
+        'DIRETOR': 'DIRETOR',
+        'OPERADOR_III': 'OPERADOR_III',
+        'OPERADOR_II': 'OPERADOR_II',
+        'OPERADOR_I': 'OPERADOR_I',
+        'AUXILIAR_OPERACAO': 'AUXILIAR_OPERACAO',
+        'AUXILIAR_LABORATORIO': 'AUXILIAR_LABORATORIO',
+        'LABORATORISTA_III': 'LABORATORISTA_III',
+        'LABORATORISTA_II': 'LABORATORISTA_II',
+        'LABORATORISTA_I': 'LABORATORISTA_I',
+        'TECNICO_QUIMICO': 'TECNICO_QUIMICO'
+      };
+
+      let mappedRole = 'OPERADOR_I';
+      const roleInput = args.role;
+      if (roleMapping[roleInput]) {
+        mappedRole = roleMapping[roleInput];
+      } else {
+        const roleUpper = roleInput.toUpperCase();
+        if (roleUpper.includes('OPERADOR III')) mappedRole = 'OPERADOR_III';
+        else if (roleUpper.includes('OPERADOR II')) mappedRole = 'OPERADOR_II';
+        else if (roleUpper.includes('OPERADOR I')) mappedRole = 'OPERADOR_I';
+        else if (roleUpper.includes('OPERADOR')) mappedRole = 'OPERADOR_I';
+        else if (roleUpper.includes('LABORATORISTA III')) mappedRole = 'LABORATORISTA_III';
+        else if (roleUpper.includes('LABORATORISTA II')) mappedRole = 'LABORATORISTA_II';
+        else if (roleUpper.includes('LABORATORISTA I')) mappedRole = 'LABORATORISTA_I';
+        else if (roleUpper.includes('LABORATORISTA')) mappedRole = 'LABORATORISTA_I';
+        else if (roleUpper.includes('TECNICO QUIMICO')) mappedRole = 'TECNICO_QUIMICO';
+        else if (roleUpper.includes('TECNICO') || roleUpper.includes('TÉCNICO')) mappedRole = 'TECNICO_QUIMICO';
+        else if (roleUpper.includes('GERENTE')) mappedRole = 'GERENTE';
+        else if (roleUpper.includes('SUPERVISOR')) mappedRole = 'SUPERVISOR';
+        else if (roleUpper.includes('COORDENADOR')) mappedRole = 'COORDENADOR';
+        else if (roleUpper.includes('LIDER') || roleUpper.includes('LÍDER')) mappedRole = 'LIDER';
+        else if (roleUpper.includes('ANALISTA')) mappedRole = 'ANALISTA';
+        else if (roleUpper.includes('DIRETOR')) mappedRole = 'DIRETOR';
+        else if (roleUpper.includes('AUXILIAR LABORATORIO') || roleUpper.includes('AUXILIAR LAB')) mappedRole = 'AUXILIAR_LABORATORIO';
+        else if (roleUpper.includes('AUXILIAR')) mappedRole = 'AUXILIAR_OPERACAO';
+      }
+
+      // 2. Setor e área
+      const setorValue = args.setor && args.setor.trim() !== '' ? args.setor : 'produção';
+      
+      // Mapear área para o enum area se corresponder, se não, deixar null ou mapear para um valor válido
+      let areaValue: any = null;
+      if (setorValue.toLowerCase() === 'laboratório' || setorValue.toLowerCase() === 'laboratorio') {
+        areaValue = 'Laboratorio_Industrial';
+      }
+
+      // 3. Organização
+      const resolvedOrgId = resolveOrg(user?.organizationId);
+
+      // 4. Datas
+      const parseDate = (dateStr?: string) => {
+        if (!dateStr) return null;
+        const date = new Date(dateStr);
+        if (isNaN(date.getTime())) return null;
+        return date;
+      };
+
+      const birthDate = parseDate(args.birthDate);
+      const admissionDate = parseDate(args.admissionDate);
+
+      // 5. Salvar usuário no Banco via prisma
+      const createdUser = await prisma.user.create({
+        data: {
+          name: args.name.trim(),
+          role: mappedRole as any,
+          setor: setorValue,
+          area: areaValue,
+          shift: args.shift || 'A',
+          email: args.email || null,
+          whatsapp: args.whatsapp || null,
+          badgeNumber: args.badgeNumber || null,
+          isManagement: args.isManagement || false,
+          birthDate,
+          admissionDate,
+          organizationId: resolvedOrgId,
+        }
       });
+
+      // 6. Pusher trigger
+      await triggerPusherUpdate('main-updates', 'user-updated', {
+        id: createdUser.id,
+        name: createdUser.name,
+        shift: createdUser.shift,
+      }).catch(err => console.error('[Pusher Error]', err));
 
       return JSON.stringify({
         success: true,
         member: {
-          id: response.id,
-          name: response.name,
-          role: response.role,
-          setor: response.setor,
-          shift: response.shift,
-          email: response.email,
+          id: createdUser.id,
+          name: createdUser.name,
+          role: createdUser.role,
+          setor: createdUser.setor,
+          shift: createdUser.shift,
+          email: createdUser.email,
         }
       });
-    } catch (err: any) {
-      console.error('[register_new_member] Erro ao cadastrar:', err);
-      return JSON.stringify({ success: false, error: err.message || 'Erro desconhecido ao cadastrar membro.' });
+    } catch (error: any) {
+      console.error('[register_new_member error]', error);
+      return JSON.stringify({ success: false, error: error.message || 'Erro inesperado ao cadastrar membro.' });
     }
   }
 
