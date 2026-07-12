@@ -70,6 +70,7 @@ interface ToolCallArgs {
   // register_new_member
   name?: string;
   role?: string;
+  setor?: string;
   whatsapp?: string;
   badgeNumber?: string;
   isManagement?: boolean;
@@ -321,20 +322,21 @@ const TOOLS: OpenAI.Chat.ChatCompletionTool[] = [
     type: 'function',
     function: {
       name: 'register_new_member',
-      description: 'Cadastra um novo colaborador/membro de equipe no sistema de forma oficial.',
+      description: 'Cadastra um novo colaborador/membro de equipe no sistema de forma oficial. Trate as informações de forma flexível e inteligente (ex: "auxiliar de produção" mapeia para o setor de "produção" e role "AUXILIAR_OPERACAO").',
       parameters: {
         type: 'object',
         properties: {
           name:         { type: 'string', description: 'Nome completo do novo colaborador.' },
           role:         { type: 'string', description: 'Cargo ou função (Ex: Gerente, Supervisor, Analista, Operador I, Operador II, Operador III, Técnico Químico, Laboratorista I, Auxiliar de Operação).' },
-          setor:        { type: 'string', description: 'Setor de trabalho ("produção" ou "laboratório").' },
-          shift:        { type: 'string', description: 'Turno de trabalho (A, B, C, D ou ADM).' },
+          setor:        { type: 'string', description: 'Setor de trabalho ("produção" ou "laboratório", derivado de forma inteligente se não fornecido).' },
+          area:         { type: 'string', description: 'Área de atuação (Ex: Biodiesel, Mecânica, Elétrica, Instrumentação, Destilaria, Armazém, Apoio, Segurança, Moenda, Caldeira, Evaporação, etc.).' },
+          shift:        { type: 'string', description: 'Turno de trabalho (A, B, C, ou ADM).' },
           email:        { type: 'string', description: 'Endereço de e-mail (opcional).' },
           whatsapp:     { type: 'string', description: 'Número do WhatsApp para contato (opcional).' },
           badgeNumber:  { type: 'string', description: 'Número do crachá para login/identificação (opcional).' },
           isManagement: { type: 'boolean', description: 'Define se é um cargo de gestão (opcional).' },
-          admissionDate:{ type: 'string', description: 'Data de admissão no formato ISO YYYY-MM-DD (opcional).' },
-          birthDate:    { type: 'string', description: 'Data de nascimento no formato ISO YYYY-MM-DD (opcional).' },
+          admissionDate:{ type: 'string', description: 'Data de admissão no formato YYYY-MM-DD ou formato livre (opcional).' },
+          birthDate:    { type: 'string', description: 'Data de nascimento no formato YYYY-MM-DD ou formato livre (opcional).' },
         },
         required: ['name', 'role'],
       },
@@ -767,77 +769,157 @@ select: { id: true, title: true },
     }
 
     try {
-      // 1. Mapear a role
-      const roleMapping: Record<string, string> = {
-        'ADMIN': 'ADMIN',
-        'GERENTE': 'GERENTE',
-        'SUPERVISOR': 'SUPERVISOR',
-        'COORDENADOR': 'COORDENADOR',
-        'COORDENACAO': 'COORDENACAO',
-        'LIDER': 'LIDER',
-        'ANALISTA': 'ANALISTA',
-        'DIRETOR': 'DIRETOR',
-        'OPERADOR_III': 'OPERADOR_III',
-        'OPERADOR_II': 'OPERADOR_II',
-        'OPERADOR_I': 'OPERADOR_I',
-        'AUXILIAR_OPERACAO': 'AUXILIAR_OPERACAO',
-        'AUXILIAR_LABORATORIO': 'AUXILIAR_LABORATORIO',
-        'LABORATORISTA_III': 'LABORATORISTA_III',
-        'LABORATORISTA_II': 'LABORATORISTA_II',
-        'LABORATORISTA_I': 'LABORATORISTA_I',
-        'TECNICO_QUIMICO': 'TECNICO_QUIMICO'
-      };
-
+      // 1. Mapear a role de forma inteligente
+      const roleInput = args.role.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9\s_]/g, "");
       let mappedRole = 'OPERADOR_I';
-      const roleInput = args.role;
-      if (roleMapping[roleInput]) {
-        mappedRole = roleMapping[roleInput];
+
+      if (roleInput.includes("auxiliar") || roleInput.includes("aux")) {
+        if (roleInput.includes("lab")) {
+          mappedRole = "AUXILIAR_LABORATORIO";
+        } else if (roleInput.includes("carregamento")) {
+          mappedRole = "AUXILIAR_CARREGAMENTO";
+        } else {
+          // "auxiliar de produção" ou "auxiliar de operacao" ou "auxiliar"
+          mappedRole = "AUXILIAR_OPERACAO";
+        }
+      } else if (roleInput.includes("tecnico") || roleInput.includes("teq")) {
+        mappedRole = "TECNICO_QUIMICO";
+      } else if (roleInput.includes("laboratorista") || roleInput.includes("lab")) {
+        if (roleInput.includes("iii") || roleInput.includes("3")) {
+          mappedRole = "LABORATORISTA_III";
+        } else if (roleInput.includes("ii") || roleInput.includes("2")) {
+          mappedRole = "LABORATORISTA_II";
+        } else {
+          mappedRole = "LABORATORISTA_I";
+        }
+      } else if (roleInput.includes("operador") || roleInput.includes("op")) {
+        if (roleInput.includes("carregamento")) {
+          if (roleInput.includes("iii") || roleInput.includes("3")) {
+            mappedRole = "OPERADOR_CARREGAMENTO_III";
+          } else if (roleInput.includes("ii") || roleInput.includes("2")) {
+            mappedRole = "OPERADOR_CARREGAMENTO_II";
+          } else {
+            mappedRole = "OPERADOR_CARREGAMENTO_I";
+          }
+        } else {
+          if (roleInput.includes("iii") || roleInput.includes("3")) {
+            mappedRole = "OPERADOR_III";
+          } else if (roleInput.includes("ii") || roleInput.includes("2")) {
+            mappedRole = "OPERADOR_II";
+          } else {
+            mappedRole = "OPERADOR_I";
+          }
+        }
+      } else if (roleInput.includes("diretor")) {
+        mappedRole = "DIRETOR";
+      } else if (roleInput.includes("gerente") || roleInput.includes("ger")) {
+        mappedRole = "GERENTE";
+      } else if (roleInput.includes("supervisor") || roleInput.includes("sup")) {
+        mappedRole = "SUPERVISOR";
+      } else if (roleInput.includes("coordenador") || roleInput.includes("coordenacao") || roleInput.includes("coord")) {
+        mappedRole = "COORDENADOR";
+      } else if (roleInput.includes("lider")) {
+        mappedRole = "LIDER";
+      } else if (roleInput.includes("analista") || roleInput.includes("ana")) {
+        mappedRole = "ANALISTA";
+      } else if (roleInput.includes("admin")) {
+        mappedRole = "ADMIN";
       } else {
-        const roleUpper = roleInput.toUpperCase();
-        if (roleUpper.includes('OPERADOR III')) mappedRole = 'OPERADOR_III';
-        else if (roleUpper.includes('OPERADOR II')) mappedRole = 'OPERADOR_II';
-        else if (roleUpper.includes('OPERADOR I')) mappedRole = 'OPERADOR_I';
-        else if (roleUpper.includes('OPERADOR')) mappedRole = 'OPERADOR_I';
-        else if (roleUpper.includes('LABORATORISTA III')) mappedRole = 'LABORATORISTA_III';
-        else if (roleUpper.includes('LABORATORISTA II')) mappedRole = 'LABORATORISTA_II';
-        else if (roleUpper.includes('LABORATORISTA I')) mappedRole = 'LABORATORISTA_I';
-        else if (roleUpper.includes('LABORATORISTA')) mappedRole = 'LABORATORISTA_I';
-        else if (roleUpper.includes('TECNICO QUIMICO')) mappedRole = 'TECNICO_QUIMICO';
-        else if (roleUpper.includes('TECNICO') || roleUpper.includes('TÉCNICO')) mappedRole = 'TECNICO_QUIMICO';
-        else if (roleUpper.includes('GERENTE')) mappedRole = 'GERENTE';
-        else if (roleUpper.includes('SUPERVISOR')) mappedRole = 'SUPERVISOR';
-        else if (roleUpper.includes('COORDENADOR')) mappedRole = 'COORDENADOR';
-        else if (roleUpper.includes('LIDER') || roleUpper.includes('LÍDER')) mappedRole = 'LIDER';
-        else if (roleUpper.includes('ANALISTA')) mappedRole = 'ANALISTA';
-        else if (roleUpper.includes('DIRETOR')) mappedRole = 'DIRETOR';
-        else if (roleUpper.includes('AUXILIAR LABORATORIO') || roleUpper.includes('AUXILIAR LAB')) mappedRole = 'AUXILIAR_LABORATORIO';
-        else if (roleUpper.includes('AUXILIAR')) mappedRole = 'AUXILIAR_OPERACAO';
+        // Se já vier no formato exato do Enum, ex: AUXILIAR_OPERACAO
+        const upperRole = args.role.toUpperCase().trim();
+        const validRoles = [
+          "ADMIN", "GERENTE", "SUPERVISOR", "COORDENADOR", "COORDENACAO", "LIDER", "ANALISTA", "DIRETOR",
+          "OPERADOR_I", "OPERADOR_II", "OPERADOR_III", "LABORATORISTA_I", "LABORATORISTA_II", "LABORATORISTA_III",
+          "AUXILIAR_LABORATORIO", "TECNICO_QUIMICO", "AUXILIAR_OPERACAO", "AUXILIAR_CARREGAMENTO",
+          "OPERADOR_CARREGAMENTO_I", "OPERADOR_CARREGAMENTO_II", "OPERADOR_CARREGAMENTO_III"
+        ];
+        if (validRoles.includes(upperRole)) {
+          mappedRole = upperRole;
+        }
       }
 
-      // 2. Setor e área
-      const setorValue = args.setor && args.setor.trim() !== '' ? args.setor : 'produção';
-      
-      // Mapear área para o enum area se corresponder, se não, deixar null ou mapear para um valor válido
+      // 2. Mapear o Setor de forma inteligente
+      // Se não vier especificado, derivamos da Role mapeada!
+      let setorValue = 'produção';
+      if (args.setor && args.setor.trim() !== '') {
+        const normSetor = args.setor.toLowerCase();
+        if (normSetor.includes('lab') || normSetor.includes('qualidade')) {
+          setorValue = 'laboratório';
+        } else {
+          setorValue = 'produção';
+        }
+      } else {
+        // Derivação automática baseada na role!
+        const labRoles = ['AUXILIAR_LABORATORIO', 'LABORATORISTA_I', 'LABORATORISTA_II', 'LABORATORISTA_III', 'TECNICO_QUIMICO'];
+        if (labRoles.includes(mappedRole)) {
+          setorValue = 'laboratório';
+        }
+      }
+
+      // 3. Mapear a Área de forma inteligente
       let areaValue: any = null;
-      if (setorValue.toLowerCase() === 'laboratório' || setorValue.toLowerCase() === 'laboratorio') {
+      if (args.area && args.area.trim() !== '') {
+        const normArea = args.area.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9\s]/g, "");
+
+        if (normArea.includes("biodiesel") || normArea === "bio") areaValue = "Biodiesel";
+        else if (normArea.includes("mecanica") || normArea.includes("manutencao")) areaValue = "Mecanica";
+        else if (normArea.includes("eletrica")) areaValue = "Eletrica";
+        else if (normArea.includes("instrumentacao")) areaValue = "Instrumentacao";
+        else if (normArea.includes("destilaria") || normArea.includes("destilar")) areaValue = "Destilaria";
+        else if (normArea.includes("armazem") || normArea.includes("estoque")) areaValue = "Armazem";
+        else if (normArea === "apoio") areaValue = "Apoio";
+        else if (normArea.includes("seguranca") || normArea.includes("sms")) areaValue = "Seguranca";
+        else if (normArea.includes("moenda")) areaValue = "Moenda";
+        else if (normArea.includes("calderaria") || normArea.includes("caldeiraria")) areaValue = "Calderaria";
+        else if (normArea.includes("evaporacao")) areaValue = "Evaporacao";
+        else if (normArea.includes("caldeira")) areaValue = "Caldeira";
+        else if (normArea === "ti" || normArea.includes("tecnologia") || normArea.includes("informatica")) areaValue = "TI";
+        else if (normArea.includes("portaria") || normArea.includes("vigilancia")) areaValue = "Portaria";
+        else if (normArea.includes("carregamento") || normArea.includes("expedicao") || normArea.includes("logistica")) areaValue = "Carregamento";
+        else if (normArea.includes("agricola") || normArea.includes("campo")) areaValue = "Agricola";
+        else if (normArea === "rh" || normArea.includes("recursos humanos")) areaValue = "RH";
+        else if (normArea === "dp" || normArea.includes("departamento pessoal")) areaValue = "DP";
+        else if (normArea.includes("ambulatorio") || normArea.includes("saude") || normArea.includes("medico")) areaValue = "Ambulatorio";
+        else if (normArea.includes("sacarose")) areaValue = "Sacarose";
+        else if (normArea.includes("laboratorio") || normArea.includes("lab") || normArea.includes("qualidade")) areaValue = "Laboratorio_Industrial";
+      }
+
+      // Fallback inteligente de área caso não tenha sido especificada mas o setor seja laboratório
+      if (!areaValue && setorValue === 'laboratório') {
         areaValue = 'Laboratorio_Industrial';
       }
 
-      // 3. Organização
+      // 4. Organização
       const resolvedOrgId = resolveOrg(user?.organizationId);
 
-      // 4. Datas
-      const parseDate = (dateStr?: string) => {
+      // 5. Datas (Tratamento tolerante de datas no formato livre)
+      const parseFlexibleDate = (dateStr?: string) => {
         if (!dateStr) return null;
-        const date = new Date(dateStr);
-        if (isNaN(date.getTime())) return null;
-        return date;
+        
+        // Se já estiver no formato ISO YYYY-MM-DD
+        if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+          const date = new Date(dateStr);
+          if (!isNaN(date.getTime())) return date;
+        }
+
+        // Se estiver em formato PT-BR DD/MM/YYYY ou similar
+        const ptBrMatch = dateStr.match(/^(\d{1,2})[\/\- ](\d{1,2})[\/\- ](\d{4})$/);
+        if (ptBrMatch) {
+          const [_, day, month, year] = ptBrMatch;
+          const date = new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
+          if (!isNaN(date.getTime())) return date;
+        }
+
+        const parsed = new Date(dateStr);
+        if (!isNaN(parsed.getTime())) return parsed;
+
+        return null;
       };
 
-      const birthDate = parseDate(args.birthDate);
-      const admissionDate = parseDate(args.admissionDate);
+      const birthDate = parseFlexibleDate(args.birthDate);
+      const admissionDate = parseFlexibleDate(args.admissionDate);
 
-      // 5. Salvar usuário no Banco via prisma
+      // 6. Cadastrar no Banco de Dados
       const createdUser = await prisma.user.create({
         data: {
           name: args.name.trim(),
@@ -855,7 +937,7 @@ select: { id: true, title: true },
         }
       });
 
-      // 6. Pusher trigger
+      // 7. Pusher trigger
       await triggerPusherUpdate('main-updates', 'user-updated', {
         id: createdUser.id,
         name: createdUser.name,
@@ -869,6 +951,7 @@ select: { id: true, title: true },
           name: createdUser.name,
           role: createdUser.role,
           setor: createdUser.setor,
+          area: createdUser.area,
           shift: createdUser.shift,
           email: createdUser.email,
         }
@@ -952,7 +1035,7 @@ Suas diretrizes específicas de comportamento:
 1. Sempre ajude o usuário a estruturar ideias na metodologia 5W2H (O que, Por que, Onde, Quem, Quando, Como, Quanto).
 2. Se o usuário fornecer FOTOS/IMAGENS, quer dizer que ele tirou fotos de anotações ou cenários industriais. Analise atentamente a imagem enviada, extraia as informações e sugira a criação de um plano 5W2H estruturado. Peça confirmação antes de criar oficialmente.
 3. Se o usuário pedir para gerar ou sugerir um plano de ação, ofereça um rascunho completo e polido.
-4. Você pode alterar o turno de colaboradores (change_user_shift), criar novas equipes (create_team), atribuir planos de ação a equipes (assign_action_plan_to_team) e cadastrar/registrar novos colaboradores no sistema (register_new_member).
+4. Você pode alterar o turno de colaboradores (change_user_shift), criar novas equipes (create_team), e atribuir planos de ação a equipes (assign_action_plan_to_team).
 5. Se o usuário pedir gráficos ou análises das equipes, use a ferramenta 'get_team_report'. Retorne a resposta com o bloco '[CHART_DATA: <json>]' para que a tela renderize um gráfico interativo.
 6. Se o usuário pedir arquivos para baixar (Excel/XLSX, PDF, Word) DE FORMA GENÉRICA (sem filtros), use a ferramenta 'generate_download_file'.
 7. ⭐ Se o usuário pedir relatórios FILTRADOS (por evento/nome específico, por mês, por área, por status, por responsável, etc.), use OBRIGATORIAMENTE a ferramenta 'generate_filtered_report'. Nunca responda um relatório filtrado com dados genéricos.
