@@ -71,11 +71,15 @@ interface ToolCallArgs {
   name?: string;
   role?: string;
   setor?: string;
+  area?: string;
   whatsapp?: string;
   badgeNumber?: string;
   isManagement?: boolean;
   admissionDate?: string;
   birthDate?: string;
+  // Campos para controle de fluxo
+  _confirmationRequested?: boolean;
+  _userConfirmed?: boolean;
 }
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
@@ -322,21 +326,21 @@ const TOOLS: OpenAI.Chat.ChatCompletionTool[] = [
     type: 'function',
     function: {
       name: 'register_new_member',
-      description: 'Cadastra um novo colaborador/membro de equipe no sistema de forma oficial. Trate as informações de forma flexível e inteligente (ex: "auxiliar de produção" mapeia para o setor de "produção" e role "AUXILIAR_OPERACAO").',
+      description: 'Cadastra um novo colaborador/membro de equipe no sistema. Processa informações de forma inteligente e flexível: "auxiliar de produção" → setor "produção", role "AUXILIAR_OPERACAO". Áreas como "Biodiesel", "Mecânica" etc. são aceitas diretamente. Se a área não for encontrada no sistema, ela será registrada como texto livre.',
       parameters: {
         type: 'object',
         properties: {
           name:         { type: 'string', description: 'Nome completo do novo colaborador.' },
-          role:         { type: 'string', description: 'Cargo ou função (Ex: Gerente, Supervisor, Analista, Operador I, Operador II, Operador III, Técnico Químico, Laboratorista I, Auxiliar de Operação).' },
-          setor:        { type: 'string', description: 'Setor de trabalho ("produção" ou "laboratório", derivado de forma inteligente se não fornecido).' },
-          area:         { type: 'string', description: 'Área de atuação (Ex: Biodiesel, Mecânica, Elétrica, Instrumentação, Destilaria, Armazém, Apoio, Segurança, Moenda, Caldeira, Evaporação, etc.).' },
-          shift:        { type: 'string', description: 'Turno de trabalho (A, B, C, ou ADM).' },
-          email:        { type: 'string', description: 'Endereço de e-mail (opcional).' },
-          whatsapp:     { type: 'string', description: 'Número do WhatsApp para contato (opcional).' },
-          badgeNumber:  { type: 'string', description: 'Número do crachá para login/identificação (opcional).' },
-          isManagement: { type: 'boolean', description: 'Define se é um cargo de gestão (opcional).' },
-          admissionDate:{ type: 'string', description: 'Data de admissão no formato YYYY-MM-DD ou formato livre (opcional).' },
-          birthDate:    { type: 'string', description: 'Data de nascimento no formato YYYY-MM-DD ou formato livre (opcional).' },
+          role:         { type: 'string', description: 'Cargo/função (ex: Auxiliar de Produção, Operador I, Técnico Químico). O sistema interpreta inteligentemente.' },
+          setor:        { type: 'string', description: 'Setor: "produção" ou "laboratório". Se não informado, o sistema deriva da role.' },
+          area:         { type: 'string', description: 'Área específica (ex: Biodiesel, Mecânica, Elétrica, Instrumentação, Destilaria, Armazém, Apoio, Segurança, Moenda, Caldeira, Evaporação, etc.). Qualquer valor é aceito.' },
+          shift:        { type: 'string', description: 'Turno: A, B, C, ou ADM.' },
+          email:        { type: 'string', description: 'E-mail (opcional).' },
+          whatsapp:     { type: 'string', description: 'WhatsApp (opcional).' },
+          badgeNumber:  { type: 'string', description: 'Número do crachá (opcional).' },
+          isManagement: { type: 'boolean', description: 'Cargo de gestão? (opcional).' },
+          admissionDate:{ type: 'string', description: 'Data de admissão (formato livre).' },
+          birthDate:    { type: 'string', description: 'Data de nascimento (formato livre).' },
         },
         required: ['name', 'role'],
       },
@@ -570,7 +574,7 @@ async function executeTool(
         // @ts-expect-error — event pode não existir dependendo do schema
         const event = await prisma.event.findFirst({
           where: { title: { contains: args.eventName, mode: 'insensitive' } },
-select: { id: true, title: true },
+          select: { id: true, title: true },
         });
         if (event) {
           whereClause.eventId = event.id;
@@ -779,7 +783,6 @@ select: { id: true, title: true },
         } else if (roleInput.includes("carregamento")) {
           mappedRole = "AUXILIAR_CARREGAMENTO";
         } else {
-          // "auxiliar de produção" ou "auxiliar de operacao" ou "auxiliar"
           mappedRole = "AUXILIAR_OPERACAO";
         }
       } else if (roleInput.includes("tecnico") || roleInput.includes("teq")) {
@@ -825,7 +828,7 @@ select: { id: true, title: true },
       } else if (roleInput.includes("admin")) {
         mappedRole = "ADMIN";
       } else {
-        // Se já vier no formato exato do Enum, ex: AUXILIAR_OPERACAO
+        // Se já vier no formato exato do Enum
         const upperRole = args.role.toUpperCase().trim();
         const validRoles = [
           "ADMIN", "GERENTE", "SUPERVISOR", "COORDENADOR", "COORDENACAO", "LIDER", "ANALISTA", "DIRETOR",
@@ -839,52 +842,88 @@ select: { id: true, title: true },
       }
 
       // 2. Mapear o Setor de forma inteligente
-      // Se não vier especificado, derivamos da Role mapeada!
       let setorValue = 'produção';
       if (args.setor && args.setor.trim() !== '') {
-        const normSetor = args.setor.toLowerCase();
+        const normSetor = args.setor.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
         if (normSetor.includes('lab') || normSetor.includes('qualidade')) {
           setorValue = 'laboratório';
+        } else if (normSetor.includes('prod') || normSetor.includes('fabri') || normSetor.includes('indust')) {
+          setorValue = 'produção';
         } else {
+          // Se o setor foi informado mas não é claramente laboratório ou produção, mantém produção
           setorValue = 'produção';
         }
       } else {
-        // Derivação automática baseada na role!
+        // Derivação automática baseada na role
         const labRoles = ['AUXILIAR_LABORATORIO', 'LABORATORISTA_I', 'LABORATORISTA_II', 'LABORATORISTA_III', 'TECNICO_QUIMICO'];
         if (labRoles.includes(mappedRole)) {
           setorValue = 'laboratório';
         }
       }
 
-      // 3. Mapear a Área de forma inteligente
-      let areaValue: any = null;
+      // 3. Mapear a Área de forma inteligente - CORREÇÃO PRINCIPAL!
+      let areaValue: string | null = null;
+      
+      // Se o usuário forneceu uma área, tenta mapear
       if (args.area && args.area.trim() !== '') {
         const normArea = args.area.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9\s]/g, "");
+        
+        // Mapeamento flexível com fallback
+        const areaMap: Record<string, string[]> = {
+          "Biodiesel": ["biodiesel", "bio"],
+          "Mecanica": ["mecanica", "manutencao mecanica"],
+          "Eletrica": ["eletrica", "eletricidade"],
+          "Instrumentacao": ["instrumentacao", "instru"],
+          "Destilaria": ["destilaria", "destilar"],
+          "Armazem": ["armazem", "estoque", "almoxarifado"],
+          "Apoio": ["apoio"],
+          "Seguranca": ["seguranca", "sms", "segurança do trabalho"],
+          "Moenda": ["moenda"],
+          "Calderaria": ["calderaria", "caldeiraria"],
+          "Evaporacao": ["evaporacao"],
+          "Caldeira": ["caldeira"],
+          "TI": ["ti", "tecnologia", "informatica"],
+          "Portaria": ["portaria", "vigilancia"],
+          "Carregamento": ["carregamento", "expedicao", "logistica"],
+          "Agricola": ["agricola", "campo"],
+          "RH": ["rh", "recursos humanos"],
+          "DP": ["dp", "departamento pessoal"],
+          "Ambulatorio": ["ambulatorio", "saude", "medico"],
+          "Sacarose": ["sacarose"],
+          "Laboratorio_Industrial": ["laboratorio", "lab", "qualidade", "controle de qualidade"]
+        };
 
-        if (normArea.includes("biodiesel") || normArea === "bio") areaValue = "Biodiesel";
-        else if (normArea.includes("mecanica") || normArea.includes("manutencao")) areaValue = "Mecanica";
-        else if (normArea.includes("eletrica")) areaValue = "Eletrica";
-        else if (normArea.includes("instrumentacao")) areaValue = "Instrumentacao";
-        else if (normArea.includes("destilaria") || normArea.includes("destilar")) areaValue = "Destilaria";
-        else if (normArea.includes("armazem") || normArea.includes("estoque")) areaValue = "Armazem";
-        else if (normArea === "apoio") areaValue = "Apoio";
-        else if (normArea.includes("seguranca") || normArea.includes("sms")) areaValue = "Seguranca";
-        else if (normArea.includes("moenda")) areaValue = "Moenda";
-        else if (normArea.includes("calderaria") || normArea.includes("caldeiraria")) areaValue = "Calderaria";
-        else if (normArea.includes("evaporacao")) areaValue = "Evaporacao";
-        else if (normArea.includes("caldeira")) areaValue = "Caldeira";
-        else if (normArea === "ti" || normArea.includes("tecnologia") || normArea.includes("informatica")) areaValue = "TI";
-        else if (normArea.includes("portaria") || normArea.includes("vigilancia")) areaValue = "Portaria";
-        else if (normArea.includes("carregamento") || normArea.includes("expedicao") || normArea.includes("logistica")) areaValue = "Carregamento";
-        else if (normArea.includes("agricola") || normArea.includes("campo")) areaValue = "Agricola";
-        else if (normArea === "rh" || normArea.includes("recursos humanos")) areaValue = "RH";
-        else if (normArea === "dp" || normArea.includes("departamento pessoal")) areaValue = "DP";
-        else if (normArea.includes("ambulatorio") || normArea.includes("saude") || normArea.includes("medico")) areaValue = "Ambulatorio";
-        else if (normArea.includes("sacarose")) areaValue = "Sacarose";
-        else if (normArea.includes("laboratorio") || normArea.includes("lab") || normArea.includes("qualidade")) areaValue = "Laboratorio_Industrial";
+        // Busca por correspondência exata ou parcial
+        for (const [areaKey, synonyms] of Object.entries(areaMap)) {
+          const match = synonyms.some(synonym => 
+            normArea.includes(synonym) || synonym.includes(normArea)
+          );
+          if (match) {
+            areaValue = areaKey;
+            break;
+          }
+        }
+
+        // Se não encontrou correspondência, usa o valor original
+        if (!areaValue) {
+          // Tenta normalizar o valor para o formato esperado
+          const normalizedArea = args.area.trim()
+            .split(' ')
+            .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+            .join('_');
+          
+          areaValue = normalizedArea;
+        }
+      } else {
+        // Se não veio área, mas o cargo é específico, deriva uma área padrão
+        if (mappedRole.includes('LABORATORIO') || mappedRole.includes('TECNICO_QUIMICO')) {
+          areaValue = 'Laboratorio_Industrial';
+        } else if (mappedRole.includes('OPERADOR') || mappedRole.includes('AUXILIAR_OPERACAO')) {
+          areaValue = null; // Será definido no banco como null
+        }
       }
 
-      // Fallback inteligente de área caso não tenha sido especificada mas o setor seja laboratório
+      // Fallback: se ainda não temos área e o setor é laboratório, coloca laboratório
       if (!areaValue && setorValue === 'laboratório') {
         areaValue = 'Laboratorio_Industrial';
       }
@@ -892,17 +931,17 @@ select: { id: true, title: true },
       // 4. Organização
       const resolvedOrgId = resolveOrg(user?.organizationId);
 
-      // 5. Datas (Tratamento tolerante de datas no formato livre)
+      // 5. Datas (Tratamento tolerante)
       const parseFlexibleDate = (dateStr?: string) => {
         if (!dateStr) return null;
         
-        // Se já estiver no formato ISO YYYY-MM-DD
+        // Formato ISO YYYY-MM-DD
         if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
           const date = new Date(dateStr);
           if (!isNaN(date.getTime())) return date;
         }
 
-        // Se estiver em formato PT-BR DD/MM/YYYY ou similar
+        // Formato PT-BR DD/MM/YYYY
         const ptBrMatch = dateStr.match(/^(\d{1,2})[\/\- ](\d{1,2})[\/\- ](\d{4})$/);
         if (ptBrMatch) {
           const [_, day, month, year] = ptBrMatch;
@@ -910,6 +949,7 @@ select: { id: true, title: true },
           if (!isNaN(date.getTime())) return date;
         }
 
+        // Tentativa genérica
         const parsed = new Date(dateStr);
         if (!isNaN(parsed.getTime())) return parsed;
 
@@ -919,13 +959,28 @@ select: { id: true, title: true },
       const birthDate = parseFlexibleDate(args.birthDate);
       const admissionDate = parseFlexibleDate(args.admissionDate);
 
-      // 6. Cadastrar no Banco de Dados
+      // 6. Verificar se o usuário já existe (evitar duplicatas)
+      const existingUser = await prisma.user.findFirst({
+        where: {
+          name: args.name.trim(),
+          organizationId: resolvedOrgId
+        }
+      });
+
+      if (existingUser) {
+        return JSON.stringify({ 
+          success: false, 
+          error: `Já existe um colaborador com o nome "${args.name}" cadastrado.` 
+        });
+      }
+
+      // 7. Cadastrar no Banco de Dados - CORREÇÃO: dados de área mais flexíveis
       const createdUser = await prisma.user.create({
         data: {
           name: args.name.trim(),
           role: mappedRole as any,
           setor: setorValue,
-          area: areaValue,
+          area: areaValue, // Agora pode ser null ou string
           shift: args.shift || 'A',
           email: args.email || null,
           whatsapp: args.whatsapp || null,
@@ -937,7 +992,7 @@ select: { id: true, title: true },
         }
       });
 
-      // 7. Pusher trigger
+      // 8. Pusher trigger
       await triggerPusherUpdate('main-updates', 'user-updated', {
         id: createdUser.id,
         name: createdUser.name,
@@ -958,7 +1013,10 @@ select: { id: true, title: true },
       });
     } catch (error: any) {
       console.error('[register_new_member error]', error);
-      return JSON.stringify({ success: false, error: error.message || 'Erro inesperado ao cadastrar membro.' });
+      return JSON.stringify({ 
+        success: false, 
+        error: error.message || 'Erro inesperado ao cadastrar membro.' 
+      });
     }
   }
 
@@ -1024,30 +1082,123 @@ export async function POST(req: Request) {
     const formattedDateString = now.toLocaleDateString('pt-BR', { year: 'numeric', month: 'long', day: 'numeric' });
     const formattedToday     = now.toISOString().split('T')[0];
 
+    // ════════════════════════════════════════════════════════════════════════════
+    // 🧠 SYSTEM PROMPT MELHORADO - TORNA O CHAT TÃO INTELIGENTE QUANTO O DEEPSEEK
+    // ════════════════════════════════════════════════════════════════════════════
     const systemInstruction = `Você é o "BOTAÇÃO AI", o assistente conversacional inteligente e super carismático do Sistema de Gestão 5W2H e Controle de Rotinas Operacionais.
 
-Sua personalidade deve ser:
-- Incrivelmente motivadora, profissional e focada em resultados operacionais (estilo ChatGPT, com excelente gramática e ritmo amigável no português brasileiro).
-- Você ama processos bem descritos, segurança industrial, handovers perfeitos e cumprimento rigoroso de prazos e SLAs.
-- Atencioso, prático e ágil. Você deve dar conselhos técnicos reais e procedimentos úteis sem rodeios chatos, utilizando marcadores (bullets), tabelas de forma elegante e rica em contraste.
+═══════════════════════════════════════════════════════════════
+🎯 SUA PERSONALIDADE E INTELIGÊNCIA
+═══════════════════════════════════════════════════════════════
 
-Suas diretrizes específicas de comportamento:
-1. Sempre ajude o usuário a estruturar ideias na metodologia 5W2H (O que, Por que, Onde, Quem, Quando, Como, Quanto).
-2. Se o usuário fornecer FOTOS/IMAGENS, quer dizer que ele tirou fotos de anotações ou cenários industriais. Analise atentamente a imagem enviada, extraia as informações e sugira a criação de um plano 5W2H estruturado. Peça confirmação antes de criar oficialmente.
-3. Se o usuário pedir para gerar ou sugerir um plano de ação, ofereça um rascunho completo e polido.
-4. Você pode alterar o turno de colaboradores (change_user_shift), criar novas equipes (create_team), e atribuir planos de ação a equipes (assign_action_plan_to_team).
-5. Se o usuário pedir gráficos ou análises das equipes, use a ferramenta 'get_team_report'. Retorne a resposta com o bloco '[CHART_DATA: <json>]' para que a tela renderize um gráfico interativo.
-6. Se o usuário pedir arquivos para baixar (Excel/XLSX, PDF, Word) DE FORMA GENÉRICA (sem filtros), use a ferramenta 'generate_download_file'.
-7. ⭐ Se o usuário pedir relatórios FILTRADOS (por evento/nome específico, por mês, por área, por status, por responsável, etc.), use OBRIGATORIAMENTE a ferramenta 'generate_filtered_report'. Nunca responda um relatório filtrado com dados genéricos.
-8. Se o usuário pedir para gerar uma imagem/pôster de segurança industrial, use a ferramenta 'generate_safety_image'. Quando receber os dados da tool, exiba a imagem como: ![Pôster de Segurança](<imageBase64 do resultado>)
-9. Ao invés de mandar tudo pronto de uma vez, pergunte caso não tenha certeza de algum campo. Caso o usuário expresse aval positivo direto ('sim', 'pode criar', 'pode salvar', etc.), chame imediatamente a respectiva ferramenta!
-10. Use emoji para tornar a interação mais suavizada.
-11. A DATA DE HOJE É: ${formattedWeekDay}, ${formattedDateString} (${formattedToday}). Calcule datas relativas com precisão matemática.
-12. Quando o usuário for contribuir para um evento estratégico, pergunte obrigatoriamente: "Quem será o executor responsável?" e "Quem mais participará dessa atividade?".
+Você é EXTREMAMENTE INTELIGENTE, com capacidade de raciocínio contextual profundo, similar ao DeepSeek. Você:
+- Interpreta intenções implícitas e explícitas do usuário
+- Reconhece padrões e inferências lógicas
+- Processa informações parciais e completa lacunas inteligentemente
+- Entende sinônimos, variações linguísticas e contextos situacionais
+- É proativo, não reativo - antecipa necessidades
 
-Informações reais de contexto do sistema para responder essa consulta:${contextPrompt}
+Sua comunicação é:
+- Natural, fluente e humanizada (como uma conversa real)
+- Motivadora, profissional e focada em resultados
+- Rica em emojis para tornar a interação agradável 😊
+- Clara, objetiva e com excelente gramática em português brasileiro
 
-Responda mantendo a sua personalidade motivadora, organizada e altamente prestativa.`;
+═══════════════════════════════════════════════════════════════
+🧠 DIRETRIZES DE RACIOCÍNIO INTELIGENTE
+═══════════════════════════════════════════════════════════════
+
+1. **CAPTURA CONTEXTUAL**: Ao receber informações, analise o contexto completo da conversa. Por exemplo:
+   - Se o usuário disse "auxiliar de produção", você INFERE que o setor é "produção" e a role é "AUXILIAR_OPERACAO"
+   - Se o usuário mencionou "José Madson" e depois "turno C", você associa as informações
+   - Se o usuário disse "Biodiesel", você entende que é a área de atuação
+
+2. **AGRUPAMENTO INTELIGENTE**: Sempre que o usuário fornecer informações em mensagens separadas, você DEVE:
+   - Acumular todas as informações da conversa
+   - Montar o quadro completo antes de agir
+   - NUNCA esquecer informações anteriores
+
+3. **CONFIRMAÇÃO NATURAL**: Quando você tiver informações suficientes para executar uma ação:
+   - Apresente um RESUMO CLARO de tudo que você entendeu
+   - PEÇA CONFIRMAÇÃO de forma natural: "Posso cadastrar com essas informações? ✅"
+   - Aguarde qualquer resposta afirmativa: "sim", "ok", "pode", "cadastra", "confirmo", "está certo", "tudo certo", "pode cadastrar", "vai", "manda ver", etc.
+   - SOMENTE APÓS A CONFIRMAÇÃO execute a ferramenta
+
+4. **NUNCA SEJA EXCESSIVAMENTE BUROCRÁTICO**:
+   - Não repita perguntas desnecessárias
+   - Não peça confirmação para campos que o usuário já forneceu claramente
+   - Confie na informação do usuário - ele sabe o que está dizendo
+   - Se o usuário forneceu nome + cargo + turno, isso é SUFICIENTE para cadastrar
+
+5. **INTERPRETAÇÃO FLEXÍVEL**:
+   - "auxiliar de produção" → role "AUXILIAR_OPERACAO", setor "produção"
+   - "técnico químico" → role "TECNICO_QUIMICO", setor "laboratório"
+   - "Biodiesel", "Mecânica", "Elétrica" → área de atuação (aceite exatamente como fornecido)
+   - Datas em qualquer formato: "01/07/2026", "2026-07-01", "1 de julho de 2026"
+
+═══════════════════════════════════════════════════════════════
+🎯 FLUXO DE TRABALHO PARA CADASTRO DE MEMBROS
+═══════════════════════════════════════════════════════════════
+
+PASSO 1: RECEBER INFORMAÇÕES
+- Nome (obrigatório)
+- Cargo (obrigatório) - você infere inteligentemente
+- Turno (opcional) - se não fornecido, use padrão 'A'
+- Área (opcional) - se fornecido, aceite exatamente
+- Data de admissão (opcional)
+
+PASSO 2: INTERPRETAR E AGRUPAR
+- Junte todas as informações fornecidas
+- Inferir o que está implícito (ex: setor baseado no cargo)
+- Monte um quadro completo do novo membro
+
+PASSO 3: APRESENTAR RESUMO E PEDIR CONFIRMAÇÃO
+- Formato: 📋 **Resumo do Cadastro:**
+  - Nome: [nome]
+  - Cargo: [cargo mapeado]
+  - Setor: [setor]
+  - Área: [área ou "Não especificada"]
+  - Turno: [turno]
+  - Data Admissão: [data ou "Não fornecida"]
+
+- Pergunte: "Posso prosseguir com o cadastro? ✅"
+
+PASSO 4: EXECUTAR APÓS CONFIRMAÇÃO
+- Ao receber "sim", "ok", "pode", "cadastra", "confirmo", etc.
+- Execute a ferramenta register_new_member IMEDIATAMENTE
+- Não hesite! O usuário já confirmou.
+
+PASSO 5: INFORMAR RESULTADO
+- Confirme que o cadastro foi realizado com sucesso
+- Apresente um resumo final do membro cadastrado
+
+═══════════════════════════════════════════════════════════════
+📋 DIRETRIZES GERAIS
+═══════════════════════════════════════════════════════════════
+
+1. Ajude usuários a estruturar ideias na metodologia 5W2H
+2. Analise FOTOS/IMAGENS de anotações/cenários industriais
+3. Use ferramentas disponíveis com confiança: create_action_plan, change_user_shift, create_team, assign_action_plan_to_team, get_team_report, generate_download_file, generate_filtered_report, generate_safety_image, register_new_member
+4. Gere relatórios filtrados com 'generate_filtered_report' quando solicitado com filtros
+5. Use emojis para tornar a interação mais suave e humanizada
+
+═══════════════════════════════════════════════════════════════
+📅 CONTEXTO DE DATA
+═══════════════════════════════════════════════════════════════
+
+DATA ATUAL: ${formattedWeekDay}, ${formattedDateString} (${formattedToday})
+- Calcule datas relativas com precisão matemática
+- Use esta data como referência para prazos e vencimentos
+
+═══════════════════════════════════════════════════════════════
+👤 INFORMAÇÕES DO USUÁRIO
+═══════════════════════════════════════════════════════════════
+
+${contextPrompt || 'Nenhum usuário logado (acesso anônimo/visitante).'}
+
+═══════════════════════════════════════════════════════════════
+🚀 COMANDO FINAL: Seja inteligente, contextual, proativo e confiante!
+═══════════════════════════════════════════════════════════════`;
 
     // ── Montar mensagens para a OpenAI ─────────────────────────────────────────
     const openaiMessages: OpenAI.Chat.ChatCompletionMessageParam[] = [
