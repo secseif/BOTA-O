@@ -37,7 +37,10 @@ const RESPONSIBLE_ROLES = [
   'TECNICO_QUIMICO'
 ]
 
-// users.ts - Corrigir a função getResponsibles
+// Configurações (podem vir do .env)
+const MAX_AVATAR_SIZE = parseInt(process.env.MAX_AVATAR_SIZE || '5242880') // 5MB default
+const ALLOWED_AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
+
 export async function getResponsibles() {
   const userSession = await getCurrentUser()
   const organizationId = userSession?.organizationId
@@ -48,12 +51,9 @@ export async function getResponsibles() {
   }
 
   try {
-    // Buscar todos os usuários da organização, não apenas responsáveis
     const allUsers = await prisma.user.findMany({
       where: {
         organizationId: organizationId,
-        // Remover o filtro de role ou torná-lo mais inclusivo
-        // OU garantir que todos os cargos estão na lista
       },
       select: {
         id: true,
@@ -84,7 +84,6 @@ export async function getResponsibles() {
   }
 }
 
-// users.ts - Corrigir o mapeamento de roles no upsertTeamMember
 export async function upsertTeamMember(data: any) {
   const userSession = await getCurrentUser()
   if (!userSession) throw new Error('Unauthorized')
@@ -98,7 +97,6 @@ export async function upsertTeamMember(data: any) {
 
   const { id, ...rest } = data
   
-  // CORREÇÃO: Mapeamento mais robusto
   const roleMapping: Record<string, any> = {
     'ADMIN': 'ADMIN',
     'Admin': 'ADMIN',
@@ -144,7 +142,7 @@ export async function upsertTeamMember(data: any) {
     'LABORATORISTA 2': 'LABORATORISTA_II',
     'Laboratorista 2': 'LABORATORISTA_II',
     'LABORATORISTA_I': 'LABORATORISTA_I',
-     'LABORATORISTA I': 'LABORATORISTA_II',
+    'LABORATORISTA I': 'LABORATORISTA_II',
     'LABORATORISTA 1': 'LABORATORISTA_I',
     'Laboratorista 1': 'LABORATORISTA_I',
     'TECNICO_QUIMICO': 'TECNICO_QUIMICO'
@@ -153,11 +151,9 @@ export async function upsertTeamMember(data: any) {
   let mappedRole = 'OPERADOR_I'
   const roleInput = rest.role || ''
   
-  // Tentar mapeamento direto primeiro
   if (roleMapping[roleInput]) {
     mappedRole = roleMapping[roleInput]
   } else {
-    // Mapeamento por palavras-chave (mais específico primeiro)
     const roleUpper = roleInput.toUpperCase()
     if (roleUpper.includes('OPERADOR III')) mappedRole = 'OPERADOR_III'
     else if (roleUpper.includes('OPERADOR II')) mappedRole = 'OPERADOR_II'
@@ -179,9 +175,8 @@ export async function upsertTeamMember(data: any) {
     else if (roleUpper.includes('AUXILIAR')) mappedRole = 'AUXILIAR_OPERACAO'
   }
   
-  // Garantir que setor tem valor padrão
   const setorValue = rest.setor && rest.setor.trim() !== '' ? rest.setor : 'produção'
-  const areaValue = rest.area && rest.area.trim() !== '' ? rest.area : setorValue // Fallback para setor se área não for informada
+  const areaValue = rest.area && rest.area.trim() !== '' ? rest.area : setorValue
   
   const userData: any = {
     name: (rest.name || `${rest.firstName || ''} ${rest.lastName || ''}`).trim(),
@@ -196,24 +191,20 @@ export async function upsertTeamMember(data: any) {
     whatsapp: rest.whatsapp || null,
     badgeNumber: rest.badgeNumber || null,
     isManagement: rest.isManagement === true || rest.isManagement === 'true',
-
   }
 
-  // Use relation connectors for organization
   if (currentUser.organizationId) {
     userData.organization = {
       connect: { id: currentUser.organizationId }
     }
   }
 
-  // Use relation connectors for team (only if teamId is a valid string)
   if (rest.teamId && typeof rest.teamId === 'string' && rest.teamId.length > 5) {
     userData.team = {
       connect: { id: rest.teamId }
     }
   }
 
-  // Handle age (must be Int or null)
   if (rest.age !== undefined && rest.age !== null && rest.age !== '') {
     const parsedAge = parseInt(rest.age.toString())
     if (!isNaN(parsedAge)) {
@@ -221,13 +212,11 @@ export async function upsertTeamMember(data: any) {
     }
   }
 
-  // Handle dates with better year detection
   const parseDate = (dateStr: any) => {
     if (!dateStr) return null
     const date = new Date(dateStr)
     if (isNaN(date.getTime())) return null
     
-    // Fix 2-digit years or very low years (e.g., 86 -> 1986)
     let year = date.getFullYear()
     if (year < 1000) {
       const currentYear = new Date().getFullYear()
@@ -261,7 +250,6 @@ export async function upsertTeamMember(data: any) {
     }
   } catch (error: any) {
     console.error('CRITICAL ERROR saving member:', error)
-    // Log the data that caused the error (safely)
     console.log('Attempted data:', JSON.stringify({ ...userData, organization: 'HIDDEN', team: userData.team ? 'PRESENT' : 'ABSENT' }))
     throw error
   }
@@ -303,7 +291,6 @@ export async function getAllTeamMembers() {
         badgeNumber: true,
         isManagement: true,
         admissionDate: true,
- 
       },
       orderBy: { name: 'asc' }
     })
@@ -347,10 +334,13 @@ export async function getProfile() {
       isManagement: true,
       points: true,
       xp: true,
-  
     }
   })
 }
+
+// ============================================
+// 🚀 UPLOAD AVATAR MELHORADO
+// ============================================
 
 export async function uploadAvatar(formData: FormData) {
   const file = formData.get('avatar') as File
@@ -360,85 +350,122 @@ export async function uploadAvatar(formData: FormData) {
     return { error: 'Arquivo ou ID do usuário não fornecido' }
   }
 
-  // Validar tipo de arquivo
-  const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
-  if (!allowedTypes.includes(file.type)) {
-    return { error: 'Formato de imagem não suportado' }
+  // VALIDAÇÃO: Tipo de arquivo
+  if (!ALLOWED_AVATAR_TYPES.includes(file.type)) {
+    return { 
+      error: `Formato de imagem não suportado. Use: ${ALLOWED_AVATAR_TYPES.join(', ')}` 
+    }
   }
 
-  // Validar tamanho (max 5MB)
-  if (file.size > 5 * 1024 * 1024) {
-    return { error: 'Arquivo muito grande. Máximo 5MB' }
+  // VALIDAÇÃO: Tamanho do arquivo
+  if (file.size > MAX_AVATAR_SIZE) {
+    const maxMB = (MAX_AVATAR_SIZE / 1024 / 1024).toFixed(1)
+    const currentMB = (file.size / 1024 / 1024).toFixed(1)
+    return { 
+      error: `Arquivo muito grande. (${currentMB}MB) Máximo: ${maxMB}MB` 
+    }
   }
 
   try {
-    // Converter File para Buffer/Blob
+    // Converter File para Buffer
     const arrayBuffer = await file.arrayBuffer()
     const buffer = new Uint8Array(arrayBuffer)
 
-    // Opcional: deletar avatares antigos do usuário no Supabase Storage para economizar espaço
+    // ==========================================
+    // 🧹 LIMPEZA DE AVATARES ANTIGOS
+    // ==========================================
     try {
       const { data: files } = await supabase.storage
         .from('avatars')
         .list(userId)
 
       if (files && files.length > 0) {
+        // Deletar apenas arquivos que começam com 'avatar-'
         const oldFiles = files.filter(f => f.name.startsWith('avatar-'))
         if (oldFiles.length > 0) {
+          const oldPaths = oldFiles.map(f => `${userId}/${f.name}`)
           await supabase.storage
             .from('avatars')
-            .remove(oldFiles.map(f => `${userId}/${f.name}`))
+            .remove(oldPaths)
+          
+          console.log(`🗑️ Deletados ${oldPaths.length} avatares antigos para usuário ${userId}`)
         }
       }
     } catch (cleanError) {
-      console.warn('Erro ao limpar avatares antigos (não bloqueante):', cleanError)
+      // Erro não bloqueante
+      console.warn('⚠️ Erro ao limpar avatares antigos (não bloqueante):', cleanError)
     }
 
-    // Upload para o Supabase Storage
+    // ==========================================
+    // 📤 UPLOAD PARA SUPABASE STORAGE
+    // ==========================================
     const fileExt = file.name.split('.').pop() || 'png'
-    const filePath = `${userId}/avatar-${Date.now()}.${fileExt}`
+    const timestamp = Date.now()
+    const filePath = `${userId}/avatar-${timestamp}.${fileExt}`
     
     const { data, error } = await supabase.storage
       .from('avatars')
       .upload(filePath, buffer, {
         contentType: file.type,
-        upsert: true // Substitui se já existir
+        upsert: true,
+        cacheControl: '3600', // Cache por 1 hora
       })
 
-    if (error) throw error
+    if (error) {
+      console.error('❌ Erro no upload Supabase:', error)
+      throw new Error('Falha ao enviar imagem para o storage')
+    }
 
-    // Obter URL pública
+    // ==========================================
+    // 🔗 GERAR URL PÚBLICA
+    // ==========================================
     const { data: urlData } = supabase.storage
       .from('avatars')
       .getPublicUrl(filePath)
 
     const publicUrl = urlData.publicUrl
 
-    // Atualizar o campo image do usuário no banco de dados
+    // Adicionar timestamp para cache busting (evita imagens antigas no cache do navegador)
+    const finalUrl = `${publicUrl}?t=${timestamp}`
+
+    // ==========================================
+    // 💾 ATUALIZAR BANCO DE DADOS
+    // ==========================================
     await prisma.user.update({
       where: { id: userId },
-      data: { image: publicUrl }
+      data: { image: finalUrl }
     })
 
+    // ==========================================
+    // 🔄 REVALIDAR CACHE DO NEXT.JS
+    // ==========================================
     revalidatePath('/dashboard')
     revalidatePath('/')
+    revalidatePath('/profile')
 
-    // Enviar atualização Pusher em tempo real
+    // ==========================================
+    // 📡 ENVIAR ATUALIZAÇÃO PUSHER EM TEMPO REAL
+    // ==========================================
     await triggerPusherUpdate('main-updates', 'user-updated', {
       id: userId,
-      image: publicUrl
+      image: finalUrl,
+      timestamp: timestamp
     })
 
+    // ==========================================
+    // ✅ RETORNAR SUCESSO
+    // ==========================================
     return { 
       success: true, 
-      url: publicUrl,
-      message: 'Avatar atualizado com sucesso!' 
+      url: finalUrl,
+      message: 'Avatar atualizado com sucesso! ✨',
+      timestamp: timestamp
     }
 
-  } catch (error) {
-    console.error('Erro no upload:', error)
+  } catch (error: any) {
+    console.error('❌ Erro crítico no upload:', error)
     return { 
-      error: 'Erro ao fazer upload da imagem. Tente novamente.' 
+      error: error.message || 'Erro ao fazer upload da imagem. Tente novamente.' 
     }
   }
 }
