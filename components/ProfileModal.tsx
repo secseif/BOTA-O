@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Modal } from './Modal';
 import { UserCircle, Camera, Mail, Phone, Calendar, Hash, Send, ShieldCheck, Loader2 } from 'lucide-react';
-import { getProfile, updateUserImage } from '@/app/actions/users';
+import { getProfile, updateUserImage, uploadAvatar } from '@/app/actions/users';
 import { useSession } from 'next-auth/react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
@@ -43,19 +43,27 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    if (!profile?.id) {
+      console.error('User ID not loaded');
+      return;
+    }
+
     setIsUploading(true);
     try {
-      const reader = new FileReader();
-      reader.onloadend = async () => {
-        const base64String = reader.result as string;
-        await updateUserImage(base64String);
+      const formData = new FormData();
+      formData.append('avatar', file);
+      formData.append('userId', profile.id);
+
+      const result = await uploadAvatar(formData);
+      if (result.error) {
+        alert(result.error);
+      } else {
         await update(); // Atualiza a sessão do next-auth
         await loadProfile(); // Recarrega os dados locais
-        setIsUploading(false);
-      };
-      reader.readAsDataURL(file);
+      }
     } catch (error) {
       console.error('Error uploading image:', error);
+    } finally {
       setIsUploading(false);
     }
   };
