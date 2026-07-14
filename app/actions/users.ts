@@ -372,31 +372,6 @@ export async function uploadAvatar(formData: FormData) {
     const buffer = new Uint8Array(arrayBuffer)
 
     // ==========================================
-    // 🧹 LIMPEZA DE AVATARES ANTIGOS
-    // ==========================================
-    try {
-      const { data: files } = await supabase.storage
-        .from('avatars')
-        .list(userId)
-
-      if (files && files.length > 0) {
-        // Deletar apenas arquivos que começam com 'avatar-'
-        const oldFiles = files.filter(f => f.name.startsWith('avatar-'))
-        if (oldFiles.length > 0) {
-          const oldPaths = oldFiles.map(f => `${userId}/${f.name}`)
-          await supabase.storage
-            .from('avatars')
-            .remove(oldPaths)
-          
-          console.log(`🗑️ Deletados ${oldPaths.length} avatares antigos para usuário ${userId}`)
-        }
-      }
-    } catch (cleanError) {
-      // Erro não bloqueante
-      console.warn('⚠️ Erro ao limpar avatares antigos (não bloqueante):', cleanError)
-    }
-
-    // ==========================================
     // 📤 UPLOAD PARA SUPABASE STORAGE
     // ==========================================
     const fileExt = file.name.split('.').pop() || 'png'
@@ -414,6 +389,31 @@ export async function uploadAvatar(formData: FormData) {
     if (error) {
       console.error('❌ Erro no upload Supabase:', error)
       throw new Error('Falha ao enviar imagem para o storage')
+    }
+
+    // ==========================================
+    // 🧹 LIMPEZA DE AVATARES ANTIGOS (PÓS-UPLOAD SEGURO)
+    // ==========================================
+    try {
+      const { data: files } = await supabase.storage
+        .from('avatars')
+        .list(userId)
+
+      if (files && files.length > 0) {
+        // Deletar apenas arquivos que começam com 'avatar-' E não sejam a nova imagem que acabou de ser enviada
+        const oldFiles = files.filter(f => f.name.startsWith('avatar-') && !f.name.includes(timestamp.toString()))
+        if (oldFiles.length > 0) {
+          const oldPaths = oldFiles.map(f => `${userId}/${f.name}`)
+          await supabase.storage
+            .from('avatars')
+            .remove(oldPaths)
+          
+          console.log(`🗑️ Deletados ${oldPaths.length} avatares antigos para usuário ${userId}`)
+        }
+      }
+    } catch (cleanError) {
+      // Erro não bloqueante
+      console.warn('⚠️ Erro ao limpar avatares antigos (não bloqueante):', cleanError)
     }
 
     // ==========================================
