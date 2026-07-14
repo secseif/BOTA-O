@@ -4,6 +4,8 @@ import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import { getLoggedBadgeUser } from './auth'
 import { triggerPusherUpdate } from '@/lib/pusher-server'
+import { supabase } from '@/lib/supabase'
+import { revalidatePath } from 'next/cache'
 
 async function getCurrentUser() {
   const session = await auth()
@@ -348,4 +350,95 @@ export async function getProfile() {
   
     }
   })
+}
+
+export async function uploadAvatar(formData: FormData) {
+  const file = formData.get('avatar') as File
+  const userId = formData.get('userId') as string
+
+  if (!file || !userId) {
+    return { error: 'Arquivo ou ID do usuário não fornecido' }
+  }
+
+  // Validar tipo de arquivo
+  const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
+  if (!allowedTypes.includes(file.type)) {
+    return { error: 'Formato de imagem não suportado' }
+  }
+
+  // Validar tamanho (max 5MB)
+  if (file.size > 5 * 1024 * 1024) {
+    return { error: 'Arquivo muito grande. Máximo 5MB' }
+  }
+
+  try {
+    // Converter File para Buffer/Blob
+    const arrayBuffer = await file.arrayBuffer()
+    const buffer = new Uint8Array(arrayBuffer)
+
+    // Opcional: deletar avatares antigos do usuário no Supabase Storage para economizar espaço
+    try {
+      const { data: files } = await supabase.storage
+        .from('avatars')
+        .list(userId)
+
+      if (files && files.length > 0) {
+        const oldFiles = files.filter(f => f.name.startsWith('avatar-'))
+        if (oldFiles.length > 0) {
+          await supabase.storage
+            .from('avatars')
+            .remove(oldFiles.map(f => `${userId}/${f.name}`))
+        }
+      }
+    } catch (cleanError) {
+      console.warn('Erro ao limpar avatares antigos (não bloqueante):', cleanError)
+    }
+
+    // Upload para o Supabase Storage
+    const fileExt = file.name.split('.').pop() || 'png'
+    const filePath = `${userId}/avatar-${Date.now()}.${fileExt}`
+    
+    const { data, error } = await supabase.storage
+      .from('avatars')
+      .upload(filePath, buffer, {
+        contentType: file.type,
+        upsert: true // Substitui se já existir
+      })
+
+    if (error) throw error
+
+    // Obter URL pública
+    const { data: urlData } = supabase.storage
+      .from('avatars')
+      .getPublicUrl(filePath)
+
+    const publicUrl = urlData.publicUrl
+
+    // Atualizar o campo image do usuário no banco de dados
+    await prisma.user.update({
+      where: { id: userId },
+      data: { image: publicUrl }
+    })
+
+    revalidatePath('/dashboard')
+    revalidatePath('/')
+
+    // Enviar atualização Pusher em tempo real
+    await triggerPusherUpdate('main-updates', 'user-updated', {
+      id: userId,
+      image: publicUrl
+    })
+
+    return { 
+      success: true, 
+      url: publicUrl,
+      message: 'Avatar atualizado com sucesso!' 
+    }
+
+  } catch (error) {
+    console.error('Erro no upload:', error)
+    return { 
+      error: 'Erro ao fazer upload da imagem. Tente novamente.' 
+    }
+  }
 }
